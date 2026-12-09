@@ -1,0 +1,7 @@
+_hid: Field__string.6b1670c0e81ef94706fa2873
+type: field
+fieldType: string
+bundle: Bundle.6b166fc79df068864b25f42b
+name: precedingInvoiceNumber
+label: Number
+optional: true

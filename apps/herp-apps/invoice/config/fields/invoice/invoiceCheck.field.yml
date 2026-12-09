@@ -1,0 +1,11 @@
+_hid: Field__document.6b1670ca96b67dd6cea93bc7
+type: field
+fieldType: document
+bundle: Bundle.6b166fc79df068864b25f42b
+name: invoiceCheck
+label: Finding
+optional: false
+fields:
+  checkRule: Field__string.6b1670cae8332ac68b95d13f
+  checkSeverity: Field__enumeration.6b1670cad47c033a8b31293b
+  checkMessage: Field__string.6b1670caf87fa354248ec8f3

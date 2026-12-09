@@ -1,0 +1,8 @@
+_hid: Field__string.6b1670cdd47a3848158a85ee
+type: field
+fieldType: string
+bundle: Bundle.6b166fc79df068864b25f42b
+name: unit
+label: Unit
+description: The herp unit key, for example piece or m2.
+optional: true

@@ -1,0 +1,25 @@
+_hid: Field__document.6b190fe7eabf85add69380d4
+type: field
+fieldType: document
+bundle: Bundle.6b166fc79df068864b25f42b
+name: line
+label: Line
+optional: false
+fields:
+  positionNumber: Field__number.6b1670cceb7082d6cf36837c
+  positionVariant: Field__reference.6b1670cc9150c707213bbade
+  positionOrderPosition: Field__reference.6b1670cce56c164a94500070
+  sku: Field__string.6b1670ccfcbd0cc0118af665
+  buyerItemId: Field__string.6b1670cc47b39368a6c56669
+  itemName: Field__string.6b1670cc8087b13556b289ee
+  itemDescription: Field__string.6b1670cd3d1ae7a46be4d216
+  quantity: Field__number.6b1670cd029a751bb9f22c96
+  unit: Field__string.6b1670cdd47a3848158a85ee
+  unitCode: Field__string.6b1670cd2f8a46787c5caf0f
+  priceBase: Field__number.6b1670ce11f58ceec177bf30
+  unitPrice: Field__number.6b1670ce7686780e5cd617d0
+  lineDiscounts: Field__multiple.6b1670cfd0eea13f60504cf9
+  lineNet: Field__measure.6b1670cf6f479956e4fb0ce3
+  positionTax: Field__document.6b1670cf0a9490a545a4f79c
+  deliveryNoteNumber: Field__string.6b1670cfb0f48041dfe282f7
+  deliveryDate: Field__dateOnly.6b1670d01069b75e623feb98

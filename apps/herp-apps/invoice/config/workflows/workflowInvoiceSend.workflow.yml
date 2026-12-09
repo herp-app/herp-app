@@ -1,0 +1,287 @@
+_hid: Workflow.6b1672bafd0e395d3de57015
+type: workflow
+bundle: Bundle.6b166fc79df068864b25f42b
+name: workflowInvoiceSend
+label: Send invoice
+description: >-
+  Menu action on an invoice that is ready: shows the mail to the buyer with its recipient and text,
+  which can be changed, then sends the invoice PDF (with the e-invoice inside) through the email app
+  and marks the invoice as sent. An XRechnung (an invoice to a public buyer) also carries the XML
+  file, because the XML is the invoice there. The mailbox is the email app's mailbox with the key
+  "invoices", the mail template the one with the key "invoice".
+icon: send
+concurrency:
+  policy: queue
+  key: '{{context(trigger:/contentId;)}}'
+nodes:
+  - id: trigger
+    nodeType: workflow/trigger/menu
+    label: Send invoice
+    position:
+      x: -300
+      'y': 0
+    config:
+      key: invoice-send
+      bundle: invoice
+      entity: invoice
+      description: Sends the invoice PDF to the buyer and marks the invoice as sent
+      weight: 20
+  - id: load
+    nodeType: workflow/data/fetch
+    label: Load invoice
+    position:
+      x: 0
+      'y': 0
+    config:
+      bundle: invoice
+      entity: invoice
+    inputs:
+      id: '{{context(trigger:/contentId;)}}'
+  - id: sendable
+    nodeType: workflow/logic/if
+    label: Ready, with PDF?
+    position:
+      x: 300
+      'y': 0
+    config:
+      conditions:
+        nodes.load.content.invoiceStatus:
+          $eq: ready
+        nodes.load.content.invoicePdf:
+          $nin:
+            - null
+            - ''
+  - id: notSendable
+    nodeType: workflow/utility/message
+    label: Not sendable
+    position:
+      x: 600
+      'y': 250
+    config:
+      level: warning
+    inputs:
+      recipients: '{{context(trigger:/actor;)}}'
+      title: Invoice not sent
+      message: >-
+        Only an invoice in the status "Ready" with its PDF is sent. Create the invoice documents first.
+  - id: review
+    nodeType: workflow/data/askUser
+    label: Review the mail
+    position:
+      x: 600
+      'y': 0
+    config:
+      # The preview shows the mail as it goes out. The texts its template marks as editable (`slot`)
+      # can be changed there, what is typed reaches sendMail as overrides.
+      # The fields and the widget of this form exist only inside the workflow, so they carry plain
+      # names: a hid here would be read as a reference to a document that does not exist.
+      formSchema:
+        fields:
+          - _hid: Field.workflow_invoiceSendTo
+            type: field
+            fieldType: string
+            bundle: Bundle.6b166fc79df068864b25f42b
+            name: to
+            label: To
+            description: Addresses, separated by commas
+            optional: false
+          - _hid: Field.workflow_invoiceSendCc
+            type: field
+            fieldType: string
+            bundle: Bundle.6b166fc79df068864b25f42b
+            name: cc
+            label: Cc
+            description: Addresses, separated by commas
+            optional: true
+          - _hid: Field.workflow_invoiceSendPreview
+            type: field
+            fieldType: string
+            bundle: Bundle.6b166fc79df068864b25f42b
+            name: preview
+            label: Mail
+            optional: true
+            defaultInputWidget: FieldWidget.workflow_invoiceSendPreview
+        form:
+          _hid: Form.workflowUserForm
+          type: form
+          bundle: Bundle.6b166fc79df068864b25f42b
+          name: workflowInvoiceSendReviewForm
+          label: Send invoice
+          entity:
+            _hid: Entity.workflowUserForm
+            type: entity
+            bundle: Bundle.60225c7f7b6d3248e45a5f00
+            name: workflowUserForm
+            label: Form fields
+            fields:
+              to: Field.workflow_invoiceSendTo
+              cc: Field.workflow_invoiceSendCc
+              preview: Field.workflow_invoiceSendPreview
+          layouts:
+            - layout: Layout.70866b7a6a08f4edbfecbce8
+              slots:
+                - slotId: main
+                  element:
+                    field:
+                      fieldReference: Field.workflow_invoiceSendTo
+                - slotId: main
+                  element:
+                    field:
+                      fieldReference: Field.workflow_invoiceSendCc
+                - slotId: main
+                  element:
+                    field:
+                      fieldReference: Field.workflow_invoiceSendPreview
+          actions: []
+        layout:
+          _hid: Layout.70866b7a6a08f4edbfecbce8
+          type: layout
+          bundle: Bundle.60225c7f7b6d3248e45a5f00
+          name: one_column
+          label: One Column
+          template: true
+          root:
+            id: root
+            layout: stack
+            gap: md
+            elements:
+              - slot:
+                  id: main
+        widgets:
+          - _hid: FieldWidget.workflow_invoiceSendPreview
+            type: fieldWidget
+            bundle: Bundle.6b166fc79df068864b25f42b
+            name: invoiceMailPreview
+            label: Invoice mail preview
+            widgetType: FieldWidgetType.6adbdc5829e5108ff245a061
+            configuration:
+              templateKey: invoice
+              tenant: '{{context(trigger:/tenant;)}}'
+              # Resolved per run: the preview renders exactly the invoice the mail is about.
+              data: '{{context(nodes:/load/content;)}}'
+      mode: triggerDevice
+      dialogSize: large
+      buttons:
+        - key: submit
+          label: Send
+          icon: send
+          submit: true
+        - key: cancel
+          label: Cancel
+          submit: false
+    inputs:
+      title: 'Send invoice {{context(nodes:/load/content/invoiceNumber;defaultValue:-)}}'
+      description: >-
+        Check the recipient and the mail. The invoice PDF is attached, for an XRechnung the XML file too.
+      initialValues:
+        to: '{{context(nodes:/load/content/document/buyer/partyEmail;)}}'
+      assigneeRole: '{{context(trigger:/actor;)}}'
+  - id: cancelled
+    nodeType: workflow/utility/end
+    label: Cancelled
+    position:
+      x: 900
+      'y': 250
+    config:
+      status: success
+  - id: xrechnung
+    nodeType: workflow/logic/if
+    label: XRechnung?
+    position:
+      x: 900
+      'y': 0
+    config:
+      conditions:
+        nodes.load.content.document.buyer.partyBuyerReference:
+          $nin:
+            - null
+            - ''
+  - id: sendPdf
+    nodeType: workflow/app/email.herp.app/nodes/sendMail
+    label: Send PDF
+    position:
+      x: 1200
+      'y': 100
+    config:
+      templateKey: invoice
+    inputs:
+      mailboxKey: invoices
+      to: '{{context(nodes:/review/values/to;)}}'
+      cc: '{{context(nodes:/review/values/cc;)}}'
+      data: '{{context(nodes:/load/content;)}}'
+      overrides: '{{context(nodes:/review/values/preview;)}}'
+      attachments:
+        - '{{context(nodes:/load/content/invoicePdf;)}}'
+  - id: sendPdfAndXml
+    nodeType: workflow/app/email.herp.app/nodes/sendMail
+    label: Send PDF and XML
+    position:
+      x: 1200
+      'y': -100
+    config:
+      templateKey: invoice
+    inputs:
+      mailboxKey: invoices
+      to: '{{context(nodes:/review/values/to;)}}'
+      cc: '{{context(nodes:/review/values/cc;)}}'
+      data: '{{context(nodes:/load/content;)}}'
+      overrides: '{{context(nodes:/review/values/preview;)}}'
+      attachments:
+        - '{{context(nodes:/load/content/invoicePdf;)}}'
+        - '{{context(nodes:/load/content/eInvoiceXml;)}}'
+  - id: sentPdf
+    nodeType: workflow/data/update
+    label: Mark as sent
+    position:
+      x: 1500
+      'y': 100
+    config:
+      bundle: invoice
+      entity: invoice
+    inputs:
+      id: '{{context(trigger:/contentId;)}}'
+      content:
+        invoiceStatus: sent
+        sentAt: '{{date(now)}}'
+        sentTo: '{{context(nodes:/review/values/to;)}}'
+  - id: sentPdfAndXml
+    nodeType: workflow/data/update
+    label: Mark as sent
+    position:
+      x: 1500
+      'y': -100
+    config:
+      bundle: invoice
+      entity: invoice
+    inputs:
+      id: '{{context(trigger:/contentId;)}}'
+      content:
+        invoiceStatus: sent
+        sentAt: '{{date(now)}}'
+        sentTo: '{{context(nodes:/review/values/to;)}}'
+edges:
+  - from: trigger
+    to: load
+  - from: load
+    to: sendable
+  - from: sendable
+    fromBranch: 'false'
+    to: notSendable
+  - from: sendable
+    fromBranch: 'true'
+    to: review
+  - from: review
+    to: xrechnung
+  - from: review
+    fromBranch: cancel
+    to: cancelled
+  - from: xrechnung
+    fromBranch: 'false'
+    to: sendPdf
+  - from: xrechnung
+    fromBranch: 'true'
+    to: sendPdfAndXml
+  - from: sendPdf
+    to: sentPdf
+  - from: sendPdfAndXml
+    to: sentPdfAndXml

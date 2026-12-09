@@ -1,0 +1,10 @@
+# The payment terms as the invoice prints them.
+_hid: FieldWidget.6b196382f4bb0ace26ff7951
+type: fieldWidget
+bundle: Bundle.6b166fc79df068864b25f42b
+name: invoicePaymentTermsLineDisplay
+label: Payment terms in one line
+forField: Field__document.6b1670c264dcfc69c369e07d
+widgetType: FieldWidgetType.627cd741d0872e395735d841
+configuration:
+  template: '{{context(documentValues:/paymentTermsText;)}}'

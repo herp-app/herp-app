@@ -1,0 +1,11 @@
+# One line in one row: position, article, quantity and line net (the measure shows formatted).
+_hid: FieldWidget.6b1963807916a3d0f9e77484
+type: fieldWidget
+bundle: Bundle.6b166fc79df068864b25f42b
+name: invoiceLineRowDisplay
+label: Invoice line row
+forField: Field__document.6b190fe7eabf85add69380d4
+widgetType: FieldWidgetType.627cd741d0872e395735d841
+configuration:
+  displayLabel: disable
+  template: '{{context(documentValues:/positionNumber;)}} · {{context(documentValues:/itemName;)}} · {{context(documentValues:/quantity;)}} {{context(documentValues:/unit;)}} · {{context(documentValues:/lineNet;)}}'

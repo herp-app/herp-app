@@ -1,0 +1,8 @@
+_hid: Field__string.6b1670c3aab9d4e7664f3bb6
+type: field
+fieldType: string
+bundle: Bundle.6b166fc79df068864b25f42b
+name: chargeReasonCode
+label: Reason code
+description: UNTDID 7161 for charges, UNTDID 5189 for allowances.
+optional: true

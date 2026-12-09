@@ -1,0 +1,10 @@
+# The charges and allowances of the document, one row each.
+_hid: FieldWidget.6b1963807041e31cd64ceec0
+type: fieldWidget
+bundle: Bundle.6b166fc79df068864b25f42b
+name: invoiceChargesDisplay
+label: Invoice charges
+forField: Field__multiple.6b1670c41ebd422a68a386e1
+widgetType: FieldWidgetType.6283a677b7f8f87363a48597
+configuration:
+  itemWidget: FieldWidget.6b196380fc5c42cf1f00cd16

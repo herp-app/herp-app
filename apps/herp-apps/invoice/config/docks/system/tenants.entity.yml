@@ -1,0 +1,8 @@
+# Docked into the system's entity of the tenants: the seller data of a tenant, the company that
+# issues its invoices. The file of the instance holds only this field, the tenant keeps its own.
+_hid: Entity.69f0e00100000000000000b1
+type: entity
+bundle: Bundle.60225c7f7b6d3248e45a5f00
+name: tenants
+fields:
+  seller: Field__document.6b190fe56c2271d25e40fe0a

@@ -1,0 +1,628 @@
+{
+    "locale": "en-GB",
+    "currency": "EUR",
+    "data": {
+        "record": {
+            "label": "The invoice with its document",
+            "required": true
+        },
+        "payment": {
+            "label": "The GiroCode text of the invoice; an empty text prints no code",
+            "node": "invoice.herp.app/paymentQr"
+        }
+    },
+    "page": {
+        "size": "A4",
+        "margin": [20, 20, 22, 25],
+        "firstPage": {
+            "marginTop": 45
+        },
+        "footer": [
+            {
+                "text": "No. {{context(record:/invoiceNumber;)}}",
+                "align": "left",
+                "size": 7
+            },
+            {
+                "text": "Page {{page}} / {{pages}}",
+                "align": "right",
+                "size": 7
+            }
+        ]
+    },
+    "styles": {
+        "title": {
+            "size": 14,
+            "bold": true
+        },
+        "label": {
+            "size": 8,
+            "bold": true
+        }
+    },
+    "blocks": [
+        {
+            "type": "columns",
+            "className": "header",
+            "columns": [
+                {
+                    "width": 9,
+                    "blocks": [
+                        {
+                            "type": "text",
+                            "className": "sender-line",
+                            "value": [
+                                { "text": "{{context(record:/document/seller/partyName;)}}" },
+                                { "text": " · " },
+                                { "text": "{{context(record:/document/seller/partyAddressLine1;)}}" },
+                                { "text": " · " },
+                                { "text": "{{context(record:/document/seller/partyPostalCode;)}}" },
+                                { "text": " " },
+                                { "text": "{{context(record:/document/seller/partyCity;)}}" }
+                            ]
+                        },
+                        {
+                            "type": "table",
+                            "className": "plain window",
+                            "headerRepeat": false,
+                            "repeat": "{{context(record:/;;hids)}}",
+                            "columns": [
+                                {
+                                    "cell": [
+                                        { "text": "{{context(record:/document/buyer/partyName;)}}" },
+                                        { "text": "{{context(record:/document/buyer/partyContactName;)}}" },
+                                        { "text": "{{context(record:/document/buyer/partyAddressLine1;)}}" },
+                                        { "text": "{{context(record:/document/buyer/partyAddressLine2;)}}" },
+                                        { "text": "{{context(record:/document/buyer/partyPostalCode;)}} {{context(record:/document/buyer/partyCity;)}}" },
+                                        {
+                                            "text": "{{context(record:/document/buyer/partyCountryCode;)}}",
+                                            "labels": {
+                                                "DE": "",
+                                                "AT": "AUSTRIA",
+                                                "BE": "BELGIUM",
+                                                "BG": "BULGARIA",
+                                                "CH": "SWITZERLAND",
+                                                "CY": "CYPRUS",
+                                                "CZ": "CZECHIA",
+                                                "DK": "DENMARK",
+                                                "EE": "ESTONIA",
+                                                "ES": "SPAIN",
+                                                "FI": "FINLAND",
+                                                "FR": "FRANCE",
+                                                "GB": "UNITED KINGDOM",
+                                                "GR": "GREECE",
+                                                "HR": "CROATIA",
+                                                "HU": "HUNGARY",
+                                                "IE": "IRELAND",
+                                                "IS": "ICELAND",
+                                                "IT": "ITALY",
+                                                "LI": "LIECHTENSTEIN",
+                                                "LT": "LITHUANIA",
+                                                "LU": "LUXEMBOURG",
+                                                "LV": "LATVIA",
+                                                "MT": "MALTA",
+                                                "NL": "NETHERLANDS",
+                                                "NO": "NORWAY",
+                                                "PL": "POLAND",
+                                                "PT": "PORTUGAL",
+                                                "RO": "ROMANIA",
+                                                "SE": "SWEDEN",
+                                                "SI": "SLOVENIA",
+                                                "SK": "SLOVAKIA",
+                                                "US": "UNITED STATES"
+                                            }
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "width": 8,
+                    "blocks": [
+                        {
+                            "type": "text",
+                            "className": "meta",
+                            "value": [
+                                { "text": "Date: " },
+                                { "text": "{{context(record:/invoiceDate;)}}", "format": "date" }
+                            ]
+                        },
+                        {
+                            "type": "text",
+                            "className": "meta",
+                            "value": [
+                                { "text": "Delivery date: " },
+                                { "text": "{{context(record:/document/serviceDate;)}}", "format": "date" }
+                            ]
+                        },
+                        {
+                            "type": "text",
+                            "className": "meta",
+                            "value": [
+                                { "text": "Service period: " },
+                                { "text": "{{context(record:/document/servicePeriodStart;)}}", "format": "date" },
+                                { "text": " – " },
+                                { "text": "{{context(record:/document/servicePeriodEnd;)}}", "format": "date" }
+                            ]
+                        },
+                        {
+                            "type": "text",
+                            "className": "meta",
+                            "value": [
+                                { "text": "Customer no.: " },
+                                { "text": "{{context(record:/document/buyer/partyCustomerNumber;)}}" }
+                            ]
+                        },
+                        {
+                            "type": "text",
+                            "className": "meta",
+                            "value": [
+                                { "text": "Your order no.: " },
+                                { "text": "{{context(record:/document/customerOrderNumber;)}}" }
+                            ]
+                        },
+                        {
+                            "type": "text",
+                            "className": "meta",
+                            "value": [
+                                { "text": "Delivery notes: " },
+                                { "text": "{{context(record:/document/deliveryNoteNumbers;)}}" }
+                            ]
+                        },
+                        {
+                            "type": "text",
+                            "className": "meta",
+                            "value": [
+                                { "text": "Buyer reference: " },
+                                { "text": "{{context(record:/document/buyer/partyBuyerReference;)}}" }
+                            ]
+                        },
+                        {
+                            "type": "text",
+                            "className": "meta",
+                            "value": [
+                                { "text": "Your VAT ID: " },
+                                { "text": "{{context(record:/document/buyer/partyVatId;)}}" }
+                            ]
+                        },
+                        {
+                            "type": "text",
+                            "className": "meta",
+                            "value": [
+                                { "text": "Preceding invoice: " },
+                                { "text": "{{context(record:/document/precedingInvoice/precedingInvoiceNumber;)}}" }
+                            ]
+                        },
+                        {
+                            "type": "text",
+                            "className": "meta",
+                            "value": [
+                                { "text": "Preceding invoice date: " },
+                                { "text": "{{context(record:/document/precedingInvoice/precedingInvoiceDate;)}}", "format": "date" }
+                            ]
+                        },
+                        {
+                            "type": "address",
+                            "className": "delivery-address",
+                            "lines": [
+                                [
+                                    { "text": "Delivery address: " },
+                                    { "text": "{{context(record:/document/deliveryParty/partyName;)}}" }
+                                ],
+                                "{{context(record:/document/deliveryParty/partyAddressLine1;)}}",
+                                "{{context(record:/document/deliveryParty/partyAddressLine2;)}}",
+                                [
+                                    { "text": "{{context(record:/document/deliveryParty/partyPostalCode;)}}" },
+                                    { "text": " " },
+                                    { "text": "{{context(record:/document/deliveryParty/partyCity;)}}" }
+                                ],
+                                "{{context(record:/document/deliveryParty/partyCountryCode;)}}"
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "table",
+            "style": "title",
+            "className": "plain document-title",
+            "headerRepeat": false,
+            "repeat": "{{context(record:/;;hids)}}",
+            "columns": [
+                {
+                    "cell": [
+                        {
+                            "text": "{{context(record:/invoiceType;)}}",
+                            "fallback": "Invoice",
+                            "labels": {
+                                "invoice": "Invoice",
+                                "creditNote": "Credit note",
+                                "correction": "Corrected invoice",
+                                "prepayment": "Prepayment invoice",
+                                "partial": "Partial invoice"
+                            }
+                        },
+                        { "text": "{{context(record:/invoiceNumber;)}}" }
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "text",
+            "className": "intro",
+            "slot": "intro",
+            "value": "{{context(record:/document/introText;)}}"
+        },
+        {
+            "type": "table",
+            "className": "items",
+            "repeat": "{{context(record:/document/lines;)}}",
+            "columns": [
+                {
+                    "label": "Pos.",
+                    "width": 0.7,
+                    "cell": [
+                        { "text": "{{context(item:/positionNumber;)}}" }
+                    ]
+                },
+                {
+                    "label": "Article",
+                    "width": 5.2,
+                    "cell": [
+                        { "text": "{{context(item:/itemName;)}}", "bold": true },
+                        {
+                            "text": "Art. no. {{context(item:/sku;)}}",
+                            "labels": { "Art. no. ": "" },
+                            "className": "sub"
+                        },
+                        { "text": "{{context(item:/itemDescription;)}}" },
+                        {
+                            "text": "Your item no. {{context(item:/buyerItemId;)}}",
+                            "labels": { "Your item no. ": "" },
+                            "className": "sub"
+                        },
+                        {
+                            "text": "Delivery note {{context(item:/deliveryNoteNumber;)}}",
+                            "labels": { "Delivery note ": "" },
+                            "className": "sub"
+                        },
+                        {
+                            "text": "Delivered on {{context(item:/deliveryDate;)}}",
+                            "labels": { "Delivered on ": "" },
+                            "className": "sub"
+                        }
+                    ]
+                },
+                {
+                    "label": "Quantity",
+                    "width": 1.2,
+                    "align": "right",
+                    "cell": [
+                        { "text": "{{context(item:/quantity;)}}", "format": "number" }
+                    ]
+                },
+                {
+                    "label": "Unit",
+                    "width": 0.9,
+                    "cell": [
+                        {
+                            "text": "{{context(item:/unit;)}}",
+                            "labels": { "piece": "pc", "mm2": "mm²", "cm2": "cm²", "m2": "m²", "m3": "m³" }
+                        }
+                    ]
+                },
+                {
+                    "label": "Unit price",
+                    "width": 1.8,
+                    "align": "right",
+                    "cell": [
+                        { "text": "{{context(item:/unitPrice;)}}", "format": "price" },
+                        {
+                            "text": "per {{context(item:/priceBase;)}}",
+                            "labels": { "per ": "", "per 1": "" },
+                            "className": "sub"
+                        },
+                        {
+                            "text": "{{context(record:/document/priceMode;)}}",
+                            "labels": { "gross": "incl. VAT", "net": "excl. VAT" },
+                            "className": "sub"
+                        }
+                    ]
+                },
+                {
+                    "label": "Discount",
+                    "width": 1.3,
+                    "align": "right",
+                    "cell": [
+                        { "text": "{{context(item:/lineDiscounts/0/lineDiscountPercent;)}}", "format": "percent" },
+                        { "text": "{{context(item:/lineDiscounts/0/lineDiscountAmount;)}}", "format": "currency", "className": "sub" }
+                    ]
+                },
+                {
+                    "label": "VAT",
+                    "width": 1,
+                    "align": "right",
+                    "cell": [
+                        {
+                            "text": "{{context(item:/positionTax/taxKey;)}}",
+                            "fallback": "{{context(item:/positionTax/vatRate;)}}",
+                            "format": "percent"
+                        }
+                    ]
+                },
+                {
+                    "label": "Net amount",
+                    "width": 1.8,
+                    "align": "right",
+                    "cell": [
+                        { "text": "{{context(item:/lineNet;)}}", "format": "currency" }
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "totals",
+            "className": "subtotal",
+            "rows": [
+                {
+                    "label": "Total of positions",
+                    "value": "{{context(record:/document/totals/lineTotal;)}}",
+                    "format": "currency"
+                }
+            ]
+        },
+        {
+            "type": "table",
+            "className": "plain charges",
+            "headerRepeat": false,
+            "repeat": "{{context(record:/document/charges;)}}",
+            "columns": [
+                {
+                    "width": 3,
+                    "cell": [
+                        {
+                            "text": "{{context(item:/chargeKind;)}}",
+                            "labels": { "charge": "plus", "allowance": "less" },
+                            "className": "charge-kind"
+                        },
+                        { "text": "{{context(item:/chargeReason;)}}" }
+                    ]
+                },
+                {
+                    "width": 1.4,
+                    "align": "right",
+                    "cell": [
+                        { "text": "{{context(item:/chargeAmount;)}}", "format": "currency" }
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "totals",
+            "className": "summary",
+            "rows": [
+                {
+                    "label": "Net total",
+                    "value": "{{context(record:/document/totals/netTotal;)}}",
+                    "format": "currency"
+                },
+                {
+                    "repeat": "{{context(record:/document/taxBreakdown;)}}",
+                    "label": [
+                        { "text": "VAT " },
+                        { "text": "{{context(item:/vatRate;)}}", "format": "percent" },
+                        { "text": " on " },
+                        { "text": "{{context(item:/breakdownTaxable;)}}", "format": "currency" }
+                    ],
+                    "value": "{{context(item:/breakdownTax;)}}",
+                    "format": "currency"
+                },
+                {
+                    "label": "Total",
+                    "value": "{{context(record:/document/totals/grossTotal;)}}",
+                    "format": "currency",
+                    "strong": true
+                },
+                {
+                    "label": "Paid in advance",
+                    "value": "{{context(record:/document/totals/prepaidAmount;)}}",
+                    "format": "currency"
+                },
+                {
+                    "label": "Rounding",
+                    "value": "{{context(record:/document/totals/roundingAmount;)}}",
+                    "format": "currency"
+                },
+                {
+                    "label": "Amount due",
+                    "value": "{{context(record:/document/totals/payableAmount;)}}",
+                    "format": "currency",
+                    "strong": true
+                }
+            ]
+        },
+        {
+            "type": "table",
+            "className": "plain tax-notes",
+            "headerRepeat": false,
+            "repeat": "{{context(record:/document/taxBreakdown;)}}",
+            "columns": [
+                {
+                    "cell": [
+                        { "text": "{{context(item:/exemptionReason;)}}" }
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "text",
+            "className": "note",
+            "value": "{{context(record:/document/invoiceNote;)}}"
+        },
+        {
+            "type": "columns",
+            "className": "payment",
+            "columns": [
+                {
+                    "width": 3,
+                    "blocks": [
+                        {
+                            "type": "text",
+                            "value": "{{context(record:/document/paymentTerms/paymentTermsText;)}}"
+                        },
+                        {
+                            "type": "table",
+                            "className": "plain discounts",
+                            "headerRepeat": false,
+                            "repeat": "{{context(record:/document/paymentTerms/paymentDiscounts;)}}",
+                            "columns": [
+                                {
+                                    "cell": [
+                                        { "text": "{{context(item:/discountPercent;)}}", "format": "percent" },
+                                        { "text": "cash discount if paid within {{context(item:/discountDays;)}} days" }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "type": "text",
+                            "value": [
+                                { "text": "Due date: " },
+                                { "text": "{{context(record:/document/dueDate;)}}", "format": "date" }
+                            ]
+                        },
+                        {
+                            "type": "text",
+                            "value": [
+                                { "text": "Paid by SEPA direct debit, mandate reference: " },
+                                { "text": "{{context(record:/document/paymentTerms/mandateReference;)}}" }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "width": 2.4,
+                    "blocks": [
+                        {
+                            "type": "text",
+                            "style": "label",
+                            "value": "Bank details"
+                        },
+                        {
+                            "type": "address",
+                            "lines": [
+                                "{{context(record:/document/seller/bankName;)}}",
+                                [
+                                    { "text": "IBAN: " },
+                                    { "text": "{{context(record:/document/seller/bankIban;)}}" }
+                                ],
+                                [
+                                    { "text": "BIC: " },
+                                    { "text": "{{context(record:/document/seller/bankBic;)}}" }
+                                ],
+                                [
+                                    { "text": "Account holder: " },
+                                    { "text": "{{context(record:/document/seller/bankAccountHolder;)}}" }
+                                ]
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "blocks": [
+                        {
+                            "type": "qrCode",
+                            "value": "{{context(payment:/text;)}}",
+                            "size": 26
+                        },
+                        {
+                            "type": "text",
+                            "className": "qr-caption",
+                            "value": "Pay with your banking app"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "text",
+            "className": "closing",
+            "slot": "closing",
+            "value": ""
+        },
+        {
+            "type": "columns",
+            "className": "seller-footer",
+            "columns": [
+                {
+                    "width": 1,
+                    "blocks": [
+                        {
+                            "type": "address",
+                            "lines": [
+                                "{{context(record:/document/seller/partyName;)}}",
+                                "{{context(record:/document/seller/partyAddressLine1;)}}",
+                                "{{context(record:/document/seller/partyAddressLine2;)}}",
+                                [
+                                    { "text": "{{context(record:/document/seller/partyPostalCode;)}}" },
+                                    { "text": " " },
+                                    { "text": "{{context(record:/document/seller/partyCity;)}}" }
+                                ],
+                                "{{context(record:/document/seller/partyCountryCode;)}}"
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "width": 1,
+                    "blocks": [
+                        {
+                            "type": "address",
+                            "lines": [
+                                [
+                                    { "text": "Contact: " },
+                                    { "text": "{{context(record:/document/seller/partyContactName;)}}" }
+                                ],
+                                [
+                                    { "text": "Phone: " },
+                                    { "text": "{{context(record:/document/seller/partyPhone;)}}" }
+                                ],
+                                [
+                                    { "text": "Email: " },
+                                    { "text": "{{context(record:/document/seller/partyEmail;)}}" }
+                                ]
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "width": 1.2,
+                    "blocks": [
+                        {
+                            "type": "address",
+                            "lines": [
+                                [
+                                    { "text": "VAT ID: " },
+                                    { "text": "{{context(record:/document/seller/partyVatId;)}}" }
+                                ],
+                                [
+                                    { "text": "Tax no.: " },
+                                    { "text": "{{context(record:/document/seller/sellerTaxNumber;)}}" }
+                                ],
+                                [
+                                    { "text": "Register: " },
+                                    { "text": "{{context(record:/document/seller/sellerRegistrationId;)}}" }
+                                ],
+                                "{{context(record:/document/seller/sellerLegalInfo;)}}"
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "css": "/* Lines and blocks without a value take no room. An empty slot stays in the preview, where it is typed, and is left out of the PDF. */ .block-text:empty:not([data-slot]) { display: none; } .block-text[data-slot]:empty:not([contenteditable]) { display: none; } .block-address:has(> .address:empty) { display: none; } /* Helper tables (title, address window, charges, notes, cash discounts) have no lines. */ .plain table.positions td { padding: 0; border: none; } /* Window envelope (DIN 5008 form B, the window 45 to 90 mm from the top): the sender line and the address sit in it, the title below it. */ .header { min-height: 46mm; margin-bottom: 5mm; } .header .columns { gap: 12mm; } .sender-line { font-size: 7pt; text-decoration: underline; white-space: nowrap; overflow: hidden; margin-bottom: 3mm; } .window td { line-height: 1.4; } .block-text.meta { margin-bottom: 0.6mm; } .delivery-address { margin-top: 2mm; } /* The title: the type and the number on one line. */ .document-title td > div { display: inline; } .document-title td > div + div { margin-left: 2mm; } /* Positions */ .items table.positions { font-size: 8.5pt; } .items table.positions th { font-weight: 600; border-bottom: 0.3mm solid #111; padding: 1.5mm; } .items table.positions td { padding: 1.5mm; border-bottom: 0.2mm solid #bbb; } .items table.positions tbody tr:last-child td { border-bottom: 0.3mm solid #111; } .items .sub { font-size: 7pt; color: #555; } .block-table.items { margin-bottom: 2mm; } /* Positions total, charges and the summary read as one column on the right. */ .subtotal, .charges { margin-bottom: 0; } .subtotal table.totals, .summary table.totals, .charges table.positions { width: 62%; margin-left: auto; } .charges table.positions td { padding: 1mm 2mm; } .charges td > div { display: inline; } .charges .charge-kind { margin-right: 1mm; } /* Without charges the positions total is the net total, so neither is printed twice. */ .block-table.charges:has(tbody:empty) { display: none; } .subtotal:has(+ .charges tbody:empty) { display: none; } /* A total row without a value is left out (nothing paid in advance, no rounding), and so is the amount due when it is the total. */ table.totals tr:has(> td:last-child:empty) { display: none; } .summary tr.strong + tr:has(> td:last-child:empty) + tr:has(> td:last-child:empty) + tr.strong { display: none; } .summary table.totals tr.strong td { border-top: 0.3mm solid #111; } .subtotal table.totals td, .summary table.totals td { padding: 0.7mm 2mm; } .summary { break-inside: avoid; } /* Notes */ .tax-notes table.positions td { padding-bottom: 1mm; } .tax-notes table.positions td:empty { padding: 0; } .block-table.tax-notes:not(:has(td:not(:empty))) { display: none; } /* Payment terms, the bank details and the GiroCode next to them. Without a code its column and caption go. */ .payment { margin-top: 2mm; break-inside: avoid; } .payment .block { margin-bottom: 1mm; } .payment .block-address { font-size: 8pt; } .payment .columns > div:last-child { flex: 0 0 28mm; } .payment .columns > div:last-child:not(:has(.block-qrCode)) { display: none; } .discounts td > div { display: inline; } .discounts td > div + div { margin-left: 1mm; } .qr-caption { font-size: 6pt; white-space: nowrap; color: #555; margin-top: 1mm; } .qr-caption:first-child { display: none; } .closing { margin-top: 2mm; } /* Seller footer: address, contact and legal data. */ .seller-footer { font-size: 7.5pt; border-top: 0.2mm solid #999; padding-top: 3mm; margin-top: 5mm; break-inside: avoid; } .seller-footer .block { margin-bottom: 0; } .seller-footer .address { line-height: 1.35; }"
+}

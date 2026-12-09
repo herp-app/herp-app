@@ -1,0 +1,7 @@
+type: counter
+_hid: Counter.6b190fe489b9b79b66e1e7ff
+bundle: Bundle.6b166fc79df068864b25f42b
+name: invoiceNumber
+label: Invoice number
+# Starts again at 1 every year: the number format of "Create invoice documents" carries the year.
+period: year

@@ -1,0 +1,12 @@
+_hid: Menu.6b16712eb13563261fa21f4d
+type: menu
+bundle: Bundle.6b166fc79df068864b25f42b
+name: show_invoice
+label: Show
+icon: remove_red_eye
+parent: Menu.6b16712d266cc8f984d8f628
+hiddenInLeftSidebar: true
+tabLabel: "{{context(contentValues:/invoiceNumber;defaultValue:Invoice)}}"
+action:
+  _hid: Field_block_619f681c87672b759323153f_display.6b16712e82f07aef07dac32c
+  display: Display.6b16712d2f49b8afaef648f5

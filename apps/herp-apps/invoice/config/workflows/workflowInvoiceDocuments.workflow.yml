@@ -1,0 +1,410 @@
+_hid: Workflow.6b1672b9d8de3ada0234e94e
+type: workflow
+bundle: Bundle.6b166fc79df068864b25f42b
+name: workflowInvoiceDocuments
+label: Create invoice documents
+description: >-
+  Menu action on an invoice. An invoice made in herp that has no number yet gets the next one of the
+  counter "invoiceNumber" first. The seller data of the tenant is frozen into the invoice's document.
+  Then the workflow builds the e-invoice from that document and checks it against the EN 16931 rules. An invoice
+  with errors is blocked and gets the findings. Otherwise a preview shows the invoice, where the intro
+  and the closing text can be typed. Then the invoice PDF is rendered as PDF/A-3 with the e-invoice
+  XML inside and the payment QR code, both files are filed on the invoice, and the invoice is ready
+  to send. A sent, paid or cancelled invoice is never rendered again.
+icon: receipt_long
+concurrency:
+  policy: queue
+  key: '{{context(trigger:/contentId;)}}'
+nodes:
+  - id: trigger
+    nodeType: workflow/trigger/menu
+    # Label, description and weight shape the button in the invoice's list of workflow actions.
+    label: Create invoice documents
+    position:
+      x: -1500
+      'y': 0
+    config:
+      key: invoice-documents
+      bundle: invoice
+      entity: invoice
+      description: Checks the invoice, builds the e-invoice and renders the invoice PDF
+      weight: 10
+  - id: peek
+    nodeType: workflow/data/fetch
+    label: Look at the invoice
+    position:
+      x: -1200
+      'y': 0
+    config:
+      bundle: invoice
+      entity: invoice
+    inputs:
+      id: '{{context(trigger:/contentId;)}}'
+  - id: open
+    nodeType: workflow/logic/if
+    label: Not sent yet?
+    position:
+      x: -900
+      'y': 0
+    config:
+      conditions:
+        nodes.peek.content.invoiceStatus:
+          $nin:
+            - sent
+            - paid
+            - cancelled
+  # An invoice made in herp gets its number when it is issued, not as a draft: a draft that is
+  # thrown away leaves no gap. An imported invoice keeps the number of the system it came from.
+  - id: needsNumber
+    nodeType: workflow/logic/if
+    label: Made in herp, without a number?
+    position:
+      x: -600
+      'y': 0
+    config:
+      conditions:
+        nodes.peek.content.invoiceSource:
+          $eq: herp
+        nodes.peek.content.invoiceNumber:
+          $in:
+            - null
+            - ''
+  - id: number
+    nodeType: workflow/data/nextNumber
+    label: Next invoice number
+    position:
+      x: -300
+      'y': -150
+    config:
+      # The year and five digits of the counter "invoiceNumber", which starts again every year.
+      # Change the format here to number invoices your way.
+      format: 'R{{date(YY)}}{{index(invoiceNumber;5)}}'
+  # Written at once: the number is drawn for good, so it stands on the invoice also when a later
+  # step fails, and the next run uses it again.
+  - id: numbered
+    nodeType: workflow/data/update
+    label: Number the invoice
+    position:
+      x: 0
+      'y': -150
+    config:
+      bundle: invoice
+      entity: invoice
+    inputs:
+      id: '{{context(trigger:/contentId;)}}'
+      content:
+        invoiceNumber: '{{context(nodes:/number/number;)}}'
+  - id: alreadySent
+    nodeType: workflow/utility/message
+    label: Already sent
+    position:
+      x: -600
+      'y': 250
+    config:
+      level: warning
+    inputs:
+      recipients: '{{context(trigger:/actor;)}}'
+      title: Invoice already sent
+      message: A sent, paid or cancelled invoice keeps its documents. Correct it with a credit note.
+  # The seller data is part of the tenant the run is for. Every user reads the tenants.
+  - id: tenant
+    nodeType: workflow/data/fetch
+    label: Load seller of the tenant
+    position:
+      x: 300
+      'y': 0
+    config:
+      bundle: system
+      entity: tenants
+    inputs:
+      id: '{{context(trigger:/tenant;)}}'
+  # The invoice states the seller it is issued by: the tenant's seller data goes into its document
+  # now, and stays there once the invoice is sent. The rest of the document is kept.
+  - id: freezeSeller
+    nodeType: workflow/data/update
+    label: Freeze the seller
+    position:
+      x: 600
+      'y': 0
+    config:
+      bundle: invoice
+      entity: invoice
+    inputs:
+      id: '{{context(trigger:/contentId;)}}'
+      content:
+        document:
+          seller: '{{context(nodes:/tenant/content/seller;)}}'
+  - id: load
+    nodeType: workflow/data/fetch
+    label: Load invoice
+    position:
+      x: 900
+      'y': 0
+    config:
+      bundle: invoice
+      entity: invoice
+    inputs:
+      id: '{{context(trigger:/contentId;)}}'
+  - id: einvoice
+    nodeType: workflow/app/invoice.herp.app/nodes/eInvoice
+    label: Build e-invoice
+    position:
+      x: 1200
+      'y': 0
+    inputs:
+      invoice: '{{context(nodes:/load/content;)}}'
+  - id: valid
+    nodeType: workflow/logic/if
+    label: Without errors?
+    position:
+      x: 1500
+      'y': 0
+    config:
+      conditions:
+        nodes.einvoice.valid:
+          $eq: true
+  - id: block
+    nodeType: workflow/data/update
+    label: Block invoice
+    position:
+      x: 1800
+      'y': 200
+    config:
+      bundle: invoice
+      entity: invoice
+      skipVersion: true
+    inputs:
+      id: '{{context(trigger:/contentId;)}}'
+      content:
+        invoiceStatus: blocked
+        invoiceChecks: '{{context(nodes:/einvoice/checks;)}}'
+  - id: blocked
+    nodeType: workflow/utility/message
+    label: Tell why
+    position:
+      x: 2100
+      'y': 200
+    config:
+      level: error
+    inputs:
+      recipients: '{{context(trigger:/actor;)}}'
+      title: Invoice blocked
+      message: The e-invoice breaks rules that a receiver would reject. The findings are on the invoice.
+  - id: qr
+    nodeType: workflow/app/invoice.herp.app/nodes/paymentQr
+    label: Payment QR code
+    position:
+      x: 1800
+      'y': 0
+    inputs:
+      invoice: '{{context(nodes:/load/content;)}}'
+  - id: review
+    nodeType: workflow/data/askUser
+    label: Review the invoice
+    position:
+      x: 2100
+      'y': 0
+    config:
+      # The preview shows the invoice as it is printed. The intro and the closing text are marked as
+      # editable in the template (`slot`): what is typed there reaches the PDF as overrides and is
+      # not stored on the invoice. The e-invoice does not carry these two texts.
+      # The fields and the widget of this form exist only inside the workflow, so they carry plain
+      # names: a hid here would be read as a reference to a document that does not exist.
+      formSchema:
+        fields:
+          - _hid: Field.workflow_invoiceTexts
+            type: field
+            fieldType: string
+            bundle: Bundle.6b166fc79df068864b25f42b
+            name: invoiceTexts
+            label: Invoice
+            optional: true
+            defaultInputWidget: FieldWidget.workflow_invoicePreview
+        form:
+          _hid: Form.workflowUserForm
+          type: form
+          bundle: Bundle.6b166fc79df068864b25f42b
+          name: workflowInvoiceReviewForm
+          label: Review invoice
+          entity:
+            _hid: Entity.workflowUserForm
+            type: entity
+            bundle: Bundle.60225c7f7b6d3248e45a5f00
+            name: workflowUserForm
+            label: Form fields
+            fields:
+              invoiceTexts: Field.workflow_invoiceTexts
+          layouts:
+            - layout: Layout.70866b7a6a08f4edbfecbce8
+              slots:
+                - slotId: main
+                  element:
+                    field:
+                      fieldReference: Field.workflow_invoiceTexts
+          actions: []
+        layout:
+          _hid: Layout.70866b7a6a08f4edbfecbce8
+          type: layout
+          bundle: Bundle.60225c7f7b6d3248e45a5f00
+          name: one_column
+          label: One Column
+          template: true
+          root:
+            id: root
+            layout: stack
+            gap: md
+            elements:
+              - slot:
+                  id: main
+        widgets:
+          - _hid: FieldWidget.workflow_invoicePreview
+            type: fieldWidget
+            bundle: Bundle.6b166fc79df068864b25f42b
+            name: invoicePreview
+            label: Invoice preview
+            widgetType: FieldWidgetType.6aad2fe9c2d8d202fd6368f5
+            configuration:
+              templateKey: invoice
+              tenant: '{{context(trigger:/tenant;)}}'
+              # Resolved per run: the preview renders exactly the data the PDF will get.
+              data: '{{context(nodes:/load/content;)}}'
+              scopes:
+                payment: '{{context(nodes:/qr;)}}'
+      mode: triggerDevice
+      # The preview is a whole A4 sheet: the default form width would make it scroll sideways.
+      dialogSize: full
+      buttons:
+        - key: submit
+          label: Create invoice documents
+          icon: picture_as_pdf
+        - key: cancel
+          label: Cancel
+          submit: false
+    inputs:
+      title: 'Invoice {{context(nodes:/load/content/invoiceNumber;defaultValue:-)}}'
+      description: Check the invoice and type the intro and the closing text before the PDF is created.
+      assigneeRole: '{{context(trigger:/actor;)}}'
+  - id: cancelled
+    nodeType: workflow/utility/end
+    label: Cancelled
+    position:
+      x: 2400
+      'y': 200
+    config:
+      status: success
+  - id: pdf
+    nodeType: workflow/app/pdf.herp.app/nodes/createPdf
+    label: Render invoice
+    position:
+      x: 2400
+      'y': 0
+    config:
+      # By key: every tenant keeps its own "invoice" template with its stationery.
+      templateKey: invoice
+      pdfa: PDF/A-3b
+    inputs:
+      tenant: '{{context(trigger:/tenant;)}}'
+      data: '{{context(nodes:/load/content;)}}'
+      scopes:
+        payment: '{{context(nodes:/qr;)}}'
+      attachments: '{{context(nodes:/einvoice/attachments;)}}'
+      xmp: '{{context(nodes:/einvoice/xmp;)}}'
+      overrides: '{{context(nodes:/review/values/invoiceTexts;)}}'
+      filename: 'Invoice {{context(nodes:/load/content/invoiceNumber;)}}'
+  - id: filePdf
+    nodeType: workflow/data/addAsset
+    label: File the PDF
+    position:
+      x: 2700
+      'y': 0
+    config:
+      assetType: AssetType.6b0000000000000000000121
+      bundle: invoice
+      entity: invoice
+      field: invoicePdf
+      # Same filename = same invoice: a re-run before sending stores a new version.
+      mode: version
+    inputs:
+      file: '{{context(nodes:/pdf/pdf;)}}'
+      id: '{{context(trigger:/contentId;)}}'
+  - id: fileXml
+    nodeType: workflow/data/addAsset
+    label: File the XML
+    position:
+      x: 3000
+      'y': 0
+    config:
+      assetType: AssetType.6b1670c94a28dc615d8d8765
+      bundle: invoice
+      entity: invoice
+      field: eInvoiceXml
+      mode: version
+    inputs:
+      file: '{{context(nodes:/einvoice/xmlFile;)}}'
+      id: '{{context(trigger:/contentId;)}}'
+  - id: ready
+    nodeType: workflow/data/update
+    label: Ready to send
+    position:
+      x: 3300
+      'y': 0
+    config:
+      bundle: invoice
+      entity: invoice
+      skipVersion: true
+    inputs:
+      id: '{{context(trigger:/contentId;)}}'
+      content:
+        invoiceStatus: ready
+        # The warnings of the check stay visible on the invoice.
+        invoiceChecks: '{{context(nodes:/einvoice/checks;)}}'
+edges:
+  - from: trigger
+    to: peek
+  - from: peek
+    to: open
+  - from: open
+    fromBranch: 'false'
+    to: alreadySent
+  - from: open
+    fromBranch: 'true'
+    to: needsNumber
+  - from: needsNumber
+    fromBranch: 'true'
+    to: number
+  - from: number
+    to: numbered
+  - from: numbered
+    to: tenant
+  - from: needsNumber
+    fromBranch: 'false'
+    to: tenant
+  - from: tenant
+    to: freezeSeller
+  - from: freezeSeller
+    to: load
+  - from: load
+    to: einvoice
+  - from: einvoice
+    to: valid
+  - from: valid
+    fromBranch: 'false'
+    to: block
+  - from: block
+    to: blocked
+  - from: valid
+    fromBranch: 'true'
+    to: qr
+  - from: qr
+    to: review
+  - from: review
+    to: pdf
+  - from: review
+    fromBranch: cancel
+    to: cancelled
+  - from: pdf
+    to: filePdf
+  - from: filePdf
+    to: fileXml
+  - from: fileXml
+    to: ready

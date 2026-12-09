@@ -1,0 +1,12 @@
+_hid: Menu.6b1671316a0cffc408261fdc
+type: menu
+bundle: Bundle.6b166fc79df068864b25f42b
+name: show_seller
+label: Show
+icon: remove_red_eye
+parent: Menu.6b167130b551202d4fad531b
+hiddenInLeftSidebar: true
+tabLabel: "{{context(contentValues:/seller.partyName;defaultValue:Seller)}}"
+action:
+  _hid: Field_block_619f681c87672b759323153f_display.6b16713102c4b2727a1f756a
+  display: Display.6b167131bbe62bbe066e4b1e

@@ -1,0 +1,16 @@
+_hid: Field__enumeration.6b1670c3e2b8024004a04157
+type: field
+fieldType: enumeration
+bundle: Bundle.6b166fc79df068864b25f42b
+name: priceMode
+label: Prices
+description: Whether the unit prices exclude or include VAT. The e-invoice always states net amounts.
+optional: false
+items:
+  net:
+    label: Net prices
+    color: primary
+  gross:
+    label: Gross prices
+    color: secondary
+defaultValue: net

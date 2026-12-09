@@ -1,0 +1,17 @@
+_hid: Display.636b74691606ffa469894d25
+type: display
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: customerDisplay
+layouts:
+  - layout: Layout.69bd3a7b5c04d4d4f2bd88a3
+    slots:
+      - slotId: contact
+        _hid: Item.6b16730a6a52bf2cd3d9915f
+        element:
+          field:
+            fieldReference: Field__string.6b18272293493adb4b53750c
+      - slotId: contact
+        _hid: Item.6b16730adafbb27bc766a6bc
+        element:
+          field:
+            fieldReference: Field__string.6b1673093b7d5985b4b20fda

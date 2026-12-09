@@ -1,0 +1,12 @@
+_hid: Field__measure.6b1670c3afe54d26f8b1f60b
+type: field
+fieldType: measure
+bundle: Bundle.6b166fc79df068864b25f42b
+name: chargeAmount
+label: Amount
+description: "The net amount, always positive: the kind says whether it is added or taken off."
+optional: false
+options:
+  dimension: "currency"
+  units:
+    - EUR

@@ -1,0 +1,8 @@
+_hid: Field__string.6b1670c2242523a5e6651b83
+type: field
+fieldType: string
+bundle: Bundle.6b166fc79df068864b25f42b
+name: mandateReference
+label: Mandate reference
+description: The SEPA mandate for a direct debit (BT-89).
+optional: true

@@ -1,0 +1,9 @@
+_hid: Field__number.6b1670c1555c5157686395d3
+type: field
+fieldType: number
+bundle: Bundle.6b166fc79df068864b25f42b
+name: paymentDueDays
+label: Due in days
+optional: true
+options:
+  min: 0

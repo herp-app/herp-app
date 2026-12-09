@@ -1,0 +1,12 @@
+_hid: Field__measure.6b1670c5bc73f2f019af33d6
+type: field
+fieldType: measure
+bundle: Bundle.6b166fc79df068864b25f42b
+name: taxTotal
+label: VAT
+optional: true
+options:
+  disabled: true
+  dimension: "currency"
+  units:
+    - EUR

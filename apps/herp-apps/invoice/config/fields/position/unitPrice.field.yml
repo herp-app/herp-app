@@ -1,0 +1,8 @@
+_hid: Field__number.6b1670ce7686780e5cd617d0
+type: field
+fieldType: number
+bundle: Bundle.6b166fc79df068864b25f42b
+name: unitPrice
+label: Unit price
+description: The net price (or gross price in gross mode) per price base, up to four decimals.
+optional: true

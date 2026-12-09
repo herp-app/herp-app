@@ -1,0 +1,12 @@
+_hid: Field__measure.6b1670c9978b7c77d466991d
+type: field
+fieldType: measure
+bundle: Bundle.6b166fc79df068864b25f42b
+name: openAmount
+label: Open amount
+optional: true
+options:
+  disabled: true
+  dimension: "currency"
+  units:
+    - EUR

@@ -1,0 +1,12 @@
+_hid: Field__multiple.6b1670c7dcea2882ec2759dd
+type: field
+fieldType: multiple
+bundle: Bundle.6b166fc79df068864b25f42b
+name: taxBreakdown
+label: VAT breakdown
+description: The VAT per category and rate (BG-23).
+optional: true
+items: Field__document.6b1670c65c10376d918e0aae
+options:
+  disabled: true
+defaultValue: []

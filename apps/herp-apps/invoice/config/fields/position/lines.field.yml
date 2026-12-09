@@ -1,0 +1,10 @@
+_hid: Field__multiple.6b190fe61fc6112e712f3d52
+type: field
+fieldType: multiple
+bundle: Bundle.6b166fc79df068864b25f42b
+name: lines
+label: Lines
+description: "The lines of the invoice (BG-25): article, quantity, unit price, discounts, net amount and VAT."
+optional: true
+items: Field__document.6b190fe7eabf85add69380d4
+defaultValue: []

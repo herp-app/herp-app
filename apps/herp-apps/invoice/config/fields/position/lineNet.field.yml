@@ -1,0 +1,12 @@
+_hid: Field__measure.6b1670cf6f479956e4fb0ce3
+type: field
+fieldType: measure
+bundle: Bundle.6b166fc79df068864b25f42b
+name: lineNet
+label: Net amount
+description: The line amount after discounts, without VAT (BT-131).
+optional: true
+options:
+  dimension: "currency"
+  units:
+    - EUR

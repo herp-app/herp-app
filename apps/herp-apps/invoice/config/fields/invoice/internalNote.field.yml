@@ -1,0 +1,20 @@
+_hid: Field__string.6b1670c877bd8b55dbd602bf
+type: field
+fieldType: string
+bundle: Bundle.6b166fc79df068864b25f42b
+name: internalNote
+label: Internal note
+optional: true
+defaultInputWidget: FieldWidget.6b1670c897746cbae73af878
+
+---
+_hid: FieldWidget.6b1670c897746cbae73af878
+type: fieldWidget
+bundle: Bundle.6b166fc79df068864b25f42b
+name: internalNoteInput
+label: Internal note input
+forField: Field__string.6b1670c877bd8b55dbd602bf
+widgetType: FieldWidgetType.61b9e2a62bc24cb4aa9440e7
+configuration:
+  autoResize: true
+  minRows: 3

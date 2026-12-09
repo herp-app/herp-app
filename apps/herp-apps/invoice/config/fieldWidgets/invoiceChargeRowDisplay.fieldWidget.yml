@@ -1,0 +1,11 @@
+# One charge or allowance in one row: its reason and amount.
+_hid: FieldWidget.6b196380fc5c42cf1f00cd16
+type: fieldWidget
+bundle: Bundle.6b166fc79df068864b25f42b
+name: invoiceChargeRowDisplay
+label: Invoice charge row
+forField: Field__document.6b190fe678d5c2611613d8c3
+widgetType: FieldWidgetType.627cd741d0872e395735d841
+configuration:
+  displayLabel: disable
+  template: '{{context(documentValues:/chargeReason;)}} · {{context(documentValues:/chargeAmount;)}}'

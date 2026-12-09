@@ -1,0 +1,58 @@
+_hid: Entity.6b16712cda4f57810d92db1d
+type: entity
+bundle: Bundle.6b166fc79df068864b25f42b
+name: invoice
+label: Invoice
+description: "An invoice or credit note: who it is for and what it bills, the document as it is issued (buyer, lines, VAT and totals), its PDF and e-invoice, and its course. An imported invoice keeps the numbers and amounts of the system it came from."
+defaultMenu: Menu.6b16712eb13563261fa21f4d
+defaultDisplay: Display.6b16712d2f49b8afaef648f5
+defaultReferenceLabel: "{{context(referencedContent:/invoiceNumber;defaultValue:-)}} - {{context(referencedContent:/document.buyer.partyName;defaultValue:-)}}"
+fields:
+  invoiceNumber: Field__string.6b1670bcb90971a12b31bb36
+  invoiceType: Field__enumeration.6b1670bdfd1d7d6f00398df5
+  invoiceStatus: Field__enumeration.6b1670bd4337db1dbf695736
+  invoiceSource: Field__enumeration.6b1670bdfe35eb6090d1a936
+  externalId: Field__string.6b1670baab9d5efdaf5159f3
+  invoiceDate: Field__dateOnly.6b1670bdd16ffacf23a9fdda
+  invoiceCustomer: Field__reference.6b1670be04a2687e1409dd5d
+  invoiceBillingAddress: Field__reference.6b1670be42f34b63177c7210
+  invoicePaymentCondition: Field__reference.6b1670c01cbb578239dd401c
+  internalNote: Field__string.6b1670c877bd8b55dbd602bf
+  document: Field__document.6b190fe673514b7e0dd0aff9
+  invoicePdf: Field__asset.6b1670c81a68121ae41b4f82
+  eInvoiceXml: Field__asset.6b1670c83a2bda78ae518a3d
+  sentAt: Field__date.6b1670c99a9a25961200a2ca
+  sentTo: Field__string.6b1670c9ce1ebffd38b306c7
+  paidAt: Field__date.6b1670c913093656a6f8f671
+  openAmount: Field__measure.6b1670c9978b7c77d466991d
+  invoiceChecks: Field__multiple.6b1670caafb34daf165f87dd
+  accountingExportedAt: Field__date.6b1670cb9c451eb1eb6d67d5
+  accountingExportRef: Field__string.6b1670cbf430c42fb783eac7
+  createdBy: Field__reference.6075957b7867c07d94d7c841
+  createdAt: Field__date.6075958f7f15687dd627c75e
+  updatedBy: Field__reference.607599f7fab2fd835017bd59
+  updatedAt: Field__date.60759a42b274fe83b67b6671
+  deleted: Field__boolean.60758af6c22ee9738dd0898f
+search:
+  enabled: true
+  fields:
+    - path: invoiceNumber
+      sortable: true
+      as: exact
+    - path: invoiceStatus
+      sortable: true
+    - path: invoiceType
+    - path: invoiceDate
+      sortable: true
+    - path: invoiceCustomer
+    - path: externalId
+      as: exact
+    - path: document.buyer
+    - path: document.customerOrderNumber
+      as: exact
+    - path: document.totals.grossTotal
+      sortable: true
+    - path: createdAt
+      sortable: true
+    - path: updatedAt
+      sortable: true

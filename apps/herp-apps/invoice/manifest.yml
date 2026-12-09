@@ -1,0 +1,50 @@
+# What this app is. Read by herp-app at startup and by anyone opening the file.
+name: invoice.herp.app
+label: Invoices
+description: Invoices and credit notes with their positions, the e-invoice (ZUGFeRD / XRechnung) inside the invoice PDF, and the delivery of the invoice by mail.
+
+hid: App.6b166fc7c8357e5a6332f8fa
+bundle: Bundle.6b166fc79df068864b25f42b
+
+# The version the core compares against what is installed: it decides whether an update is pending
+# and which migrations that update covers. Raise it in the same commit that adds the release notes.
+version: 0.1.0
+
+# What the app asks to be allowed to do. Its nodes read nothing themselves: the workflows hand them
+# the invoice, its positions and the seller data of the tenant, and write with the identity of the
+# user who triggered them.
+permissions:
+  - label: Invoices
+    type: allow
+    schema: Content__invoice
+    actions: [read]
+  # Customers and addresses the invoice points at, for the buyer data of a herp invoice.
+  - label: Masterdata
+    type: allow
+    schema: Content__masterdata
+    actions: [read]
+  # The task "Create default PDF templates" reads which template keys are taken and creates the
+  # missing templates of the pdf app. It never changes or removes a template.
+  - label: PDF templates
+    type: allow
+    schema: Content__pdf__pdfTemplate
+    actions: [read, create]
+
+# What every user gets on the content of this app. The first install adds it to the default user
+# role, the operator sees it in the install review and can switch it off there.
+# Users read and create invoices. An invoice is changed and deleted only until it is sent: a sent,
+# paid or cancelled invoice says what its documents say and is corrected with a credit note. An app
+# gives access and takes none away, so the lock is the record filter of the allow, not a disallow.
+# Administrators are not bound by it.
+userRolePermissions:
+  - label: Invoices
+    type: allow
+    schema: Content__invoice
+    actions: [read, create]
+  - label: Invoices until they are sent
+    type: allow
+    schema: Content__invoice__invoice
+    actions: [update, delete]
+    filter: '{"invoiceStatus":{"$nin":["sent","paid","cancelled"]}}'
+
+# The default folders are used as they are, so `paths` is left out.

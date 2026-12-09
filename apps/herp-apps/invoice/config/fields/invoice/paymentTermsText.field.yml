@@ -1,0 +1,7 @@
+_hid: Field__string.6b1670c1795afe471141ce62
+type: field
+fieldType: string
+bundle: Bundle.6b166fc79df068864b25f42b
+name: paymentTermsText
+label: Payment terms
+optional: true

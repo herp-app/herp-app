@@ -1,0 +1,10 @@
+_hid: Field__percentage.6b1670cefa393fd3b2e53a7e
+type: field
+fieldType: percentage
+bundle: Bundle.6b166fc79df068864b25f42b
+name: lineDiscountPercent
+label: Percent
+optional: true
+options:
+  min: 0
+  precision: 4

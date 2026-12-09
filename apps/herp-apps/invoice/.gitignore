@@ -1,0 +1,4 @@
+# Validator jars and configurations downloaded by scripts/validate-einvoice.sh
+/.validators/
+# Fixture XMLs and validator reports written by scripts/validate-einvoice.sh
+/.einvoice-out/

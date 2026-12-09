@@ -1,0 +1,28 @@
+# What the invoice page shows of the document in its positions card: the dates and references side
+# by side, then the lines and the charges, one per row.
+_hid: Layout.6b19637dc33405a10b618400
+type: layout
+bundle: Bundle.6b166fc79df068864b25f42b
+name: invoiceDocumentLayout
+label: Invoice Document Layout
+root:
+  id: root
+  layout: stack
+  gap: md
+  elements:
+    - slot:
+        id: details
+        layout: grid
+        gap: sm
+        minColumnWidth: 160
+        labelPlacement: top
+    - slot:
+        id: lines
+        layout: stack
+        gap: xs
+        labelPlacement: top
+    - slot:
+        id: charges
+        layout: stack
+        gap: xs
+        labelPlacement: top

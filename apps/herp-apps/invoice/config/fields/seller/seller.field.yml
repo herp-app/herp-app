@@ -1,0 +1,29 @@
+_hid: Field__document.6b190fe56c2271d25e40fe0a
+type: field
+fieldType: document
+bundle: Bundle.6b166fc79df068864b25f42b
+name: seller
+label: Seller
+description: "The company that issues the invoices of this tenant: name, address, tax ids, register, contact and bank. The e-invoice and the invoice template read it."
+optional: true
+fields:
+  partyName: Field__string.6b1670ba79af2d38c7cd78df
+  partyAddressLine1: Field__string.6b1670ba51a3ef67da61bd13
+  partyAddressLine2: Field__string.6b1670bb5fa3bba8c938cc75
+  partyPostalCode: Field__string.6b1670bbeed8f4d53ac4b5b0
+  partyCity: Field__string.6b1670bb9c38b4e6868db494
+  partyCountryCode: Field__string.6b1670bb039b14bd41412528
+  partyVatId: Field__string.6b1670bb272c8df2e926d42a
+  sellerTaxNumber: Field__string.6b1670d05db52332e6fc32e4
+  sellerRegistrationId: Field__string.6b1670d010feb5b1fac26ee1
+  sellerLegalInfo: Field__string.6b1670d0f03f178256ea8ff3
+  partyContactName: Field__string.6b1670bccae440d4dabb4fc8
+  partyPhone: Field__string.6b1670bc6eb7b7a8a7ca5e18
+  partyEmail: Field__string.6b1670bc43c9812a89cac30a
+  sellerElectronicAddress: Field__string.6b1670d138b365230785b5f9
+  bankName: Field__string.6b1670d16f02b62eecc7bd40
+  bankIban: Field__string.6b1670d1c657da5d850389bb
+  bankBic: Field__string.6b1670d1f368075b637fc0c3
+  bankAccountHolder: Field__string.6b1670d1154782f7f6c26420
+  sepaCreditorId: Field__string.6b1670d14611ce6135b33cba
+  paymentMeans: Field__enumeration.6b1670c073c9bae34901e924

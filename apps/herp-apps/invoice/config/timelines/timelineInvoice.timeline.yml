@@ -1,0 +1,14 @@
+_hid: Timeline.6b16712c7d4b75f701ed4e7e
+type: timeline
+bundle: Bundle.6b166fc79df068864b25f42b
+name: timelineInvoice
+label: Invoice
+description: Version history and comments of an invoice
+pageSize: 50
+collapseThreshold: 4
+collapseVisibleBefore: 1
+collapseVisibleAfter: 1
+target: Entity.6b16712cda4f57810d92db1d
+sources:
+  versions: true
+  comments: true

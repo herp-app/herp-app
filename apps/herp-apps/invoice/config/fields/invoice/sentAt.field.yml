@@ -1,0 +1,7 @@
+_hid: Field__date.6b1670c99a9a25961200a2ca
+type: field
+fieldType: date
+bundle: Bundle.6b166fc79df068864b25f42b
+name: sentAt
+label: Sent at
+optional: true

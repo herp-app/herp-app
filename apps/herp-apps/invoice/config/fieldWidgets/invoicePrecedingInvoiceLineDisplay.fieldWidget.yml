@@ -1,0 +1,10 @@
+# The number of the invoice a credit note or correction refers to.
+_hid: FieldWidget.6b196383182abaf189187499
+type: fieldWidget
+bundle: Bundle.6b166fc79df068864b25f42b
+name: invoicePrecedingInvoiceLineDisplay
+label: Preceding invoice in one line
+forField: Field__document.6b1670c0fb07cb5265203e2c
+widgetType: FieldWidgetType.627cd741d0872e395735d841
+configuration:
+  template: '{{context(documentValues:/precedingInvoiceNumber;)}}'

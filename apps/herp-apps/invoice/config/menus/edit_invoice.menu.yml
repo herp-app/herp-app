@@ -1,0 +1,11 @@
+_hid: Menu.6b16712e740af3e497295eab
+type: menu
+bundle: Bundle.6b166fc79df068864b25f42b
+name: edit_invoice
+label: Edit
+icon: edit
+parent: Menu.6b16712d266cc8f984d8f628
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_edit.6b16712e9fd81d3035070179
+  edit: Form.6b16712edb142c73e0ef2c8f

@@ -1,0 +1,12 @@
+_hid: Field__document.6b1670c0fb07cb5265203e2c
+type: field
+fieldType: document
+bundle: Bundle.6b166fc79df068864b25f42b
+name: precedingInvoice
+label: Preceding invoice
+description: The invoice a credit note or a corrected invoice refers to (BG-3).
+optional: true
+fields:
+  precedingInvoiceReference: Field__reference.6b1670c0988f857da15d98dd
+  precedingInvoiceNumber: Field__string.6b1670c0e81ef94706fa2873
+  precedingInvoiceDate: Field__dateOnly.6b1670c047e2165d303ad4e2

@@ -1,0 +1,15 @@
+_hid: Field__enumeration.6b1670cad47c033a8b31293b
+type: field
+fieldType: enumeration
+bundle: Bundle.6b166fc79df068864b25f42b
+name: checkSeverity
+label: Severity
+optional: false
+items:
+  error:
+    label: Error
+    color: red
+  warning:
+    label: Warning
+    color: amber
+defaultValue: warning

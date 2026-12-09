@@ -1,0 +1,10 @@
+# The lines of the document, one row each.
+_hid: FieldWidget.6b19637fbe7fed6c849510fb
+type: fieldWidget
+bundle: Bundle.6b166fc79df068864b25f42b
+name: invoiceLinesDisplay
+label: Invoice lines
+forField: Field__multiple.6b190fe61fc6112e712f3d52
+widgetType: FieldWidgetType.6283a677b7f8f87363a48597
+configuration:
+  itemWidget: FieldWidget.6b1963807916a3d0f9e77484

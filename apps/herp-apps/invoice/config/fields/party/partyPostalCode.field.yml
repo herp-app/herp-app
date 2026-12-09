@@ -1,0 +1,7 @@
+_hid: Field__string.6b1670bbeed8f4d53ac4b5b0
+type: field
+fieldType: string
+bundle: Bundle.6b166fc79df068864b25f42b
+name: partyPostalCode
+label: Postal code
+optional: true

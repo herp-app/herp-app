@@ -1,0 +1,11 @@
+_hid: Field__document.6b1670cf8dcf55504ef80490
+type: field
+fieldType: document
+bundle: Bundle.6b166fc79df068864b25f42b
+name: lineDiscount
+label: Discount
+optional: false
+fields:
+  lineDiscountReason: Field__string.6b1670ce3b9935bbb3d14f6f
+  lineDiscountPercent: Field__percentage.6b1670cefa393fd3b2e53a7e
+  lineDiscountAmount: Field__measure.6b1670cea5e1673815f7369f

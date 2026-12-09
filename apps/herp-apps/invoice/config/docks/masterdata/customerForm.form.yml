@@ -1,0 +1,17 @@
+_hid: Form.613b564900f0002ab1e5936e
+type: form
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: customerForm
+layouts:
+  - layout: Layout.69bd3a7b5c04d4d4f2bd88a3
+    slots:
+      - slotId: contact
+        _hid: Item.6b1673099740307eb2230ca4
+        element:
+          field:
+            fieldReference: Field__string.6b18272293493adb4b53750c
+      - slotId: contact
+        _hid: Item.6b16730a5ae7d0e32b09ac19
+        element:
+          field:
+            fieldReference: Field__string.6b1673093b7d5985b4b20fda

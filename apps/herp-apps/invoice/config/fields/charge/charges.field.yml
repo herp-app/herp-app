@@ -1,0 +1,10 @@
+_hid: Field__multiple.6b1670c41ebd422a68a386e1
+type: field
+fieldType: multiple
+bundle: Bundle.6b166fc79df068864b25f42b
+name: charges
+label: Charges and allowances
+description: Charges (postage, packaging) and allowances on the whole invoice, each with its VAT category and rate (BG-20, BG-21).
+optional: true
+items: Field__document.6b190fe678d5c2611613d8c3
+defaultValue: []

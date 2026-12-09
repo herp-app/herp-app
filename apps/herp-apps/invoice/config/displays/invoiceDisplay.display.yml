@@ -1,0 +1,140 @@
+_hid: Display.6b16712d2f49b8afaef648f5
+type: display
+bundle: Bundle.6b166fc79df068864b25f42b
+name: invoiceDisplay
+label: Invoice
+headerTitle: "{{context(contentValues:/invoiceNumber;defaultValue:Invoice)}}"
+defaultLabelPlacement: left
+hideEmptyFields: true
+entity: Entity.6b16712cda4f57810d92db1d
+layouts:
+  - layout: Layout.69c143defba6d26197b0ff0c
+    visibilityGroups:
+      - name: editOnly
+        filter: '{"_hid":"","fields":{"ctx_presentation":{"$ne":"read"}}}'
+        members:
+          - fieldset-record
+    slots:
+      - slotId: header-chips
+        _hid: Item.6b167185fc960720d282ecf0
+        element:
+          field:
+            fieldReference: Field__enumeration.6b1670bd4337db1dbf695736
+      - slotId: header-chips
+        _hid: Item.6b167185dba53c8bc10766bb
+        element:
+          field:
+            fieldReference: Field__enumeration.6b1670bdfd1d7d6f00398df5
+      - slotId: top
+        _hid: Item.6b167185847479ccfe0f1bbc
+        element:
+          field:
+            fieldReference: Field__dateOnly.6b1670bdd16ffacf23a9fdda
+      - slotId: top
+        _hid: Item.6b1671870f03bbf4834ae416
+        element:
+          field:
+            fieldReference: Field__date.6b1670c99a9a25961200a2ca
+      - slotId: top
+        _hid: Item.6b167188adee28c8ee49ebe3
+        element:
+          field:
+            fieldReference: Field__string.6b1670c9ce1ebffd38b306c7
+      - slotId: top
+        _hid: Item.6b167188394eda4482d00d29
+        element:
+          field:
+            fieldReference: Field__date.6b1670c913093656a6f8f671
+      - slotId: top
+        _hid: Item.6b167188aa7e948eb16912b1
+        element:
+          field:
+            fieldReference: Field__measure.6b1670c9978b7c77d466991d
+      - slotId: top
+        _hid: Item.6b167188f17f471b94d54041
+        element:
+          field:
+            fieldReference: Field__enumeration.6b1670bdfe35eb6090d1a936
+      - slotId: top
+        _hid: Item.6b16718853d800a80718c270
+        element:
+          field:
+            fieldReference: Field__string.6b1670baab9d5efdaf5159f3
+      - slotId: top
+        _hid: Item.6b190fe7568b875c1cbb610f
+        element:
+          field:
+            fieldReference: Field__date.6b1670cb9c451eb1eb6d67d5
+      # The document in four parts: details, lines and charges here, the totals below them, the
+      # parties in the customer card and the printed texts in the notes card.
+      - slotId: positions
+        _hid: Item.6b190fe8df72f3167c445721
+        element:
+          field:
+            fieldReference: Field__document.6b190fe673514b7e0dd0aff9
+        displayWidget: FieldWidget.6b19637e320ec92c41676a1e
+      - slotId: totals
+        _hid: Item.6b1963839028c15ed048429e
+        element:
+          field:
+            fieldReference: Field__document.6b190fe673514b7e0dd0aff9
+        displayWidget: FieldWidget.6b19637e7774eb42a939259d
+      - slotId: notes
+        _hid: Item.6b16718a373a517133e0d95f
+        element:
+          field:
+            fieldReference: Field__multiple.6b1670caafb34daf165f87dd
+      - slotId: notes
+        _hid: Item.6b16718ba1be784d8a418e3c
+        element:
+          field:
+            fieldReference: Field__string.6b1670c877bd8b55dbd602bf
+        labelPlacement: top
+      - slotId: notes
+        _hid: Item.6b196383ba86a7a8b0f82b75
+        element:
+          field:
+            fieldReference: Field__document.6b190fe673514b7e0dd0aff9
+        displayWidget: FieldWidget.6b19637ffec16d4e93b6ea39
+      - slotId: customer
+        _hid: Item.6b16718bf639e0e6c5c2b929
+        element:
+          field:
+            fieldReference: Field__reference.6b1670be04a2687e1409dd5d
+      - slotId: customer
+        _hid: Item.6b16718c01b6832e5b12bbac
+        element:
+          field:
+            fieldReference: Field__reference.6b1670be42f34b63177c7210
+      - slotId: customer
+        _hid: Item.6b190fe83d5037b4a9950cb6
+        element:
+          field:
+            fieldReference: Field__reference.6b1670c01cbb578239dd401c
+      - slotId: customer
+        _hid: Item.6b196383a254ed5b95af3e24
+        element:
+          field:
+            fieldReference: Field__document.6b190fe673514b7e0dd0aff9
+        displayWidget: FieldWidget.6b19637feb562c38a8745835
+      - slotId: documents
+        _hid: Item.6b16718cc8f5056928bcb2db
+        element:
+          field:
+            fieldReference: Field__asset.6b1670c81a68121ae41b4f82
+      - slotId: documents
+        _hid: Item.6b16718ccc101baee93ce915
+        element:
+          field:
+            fieldReference: Field__asset.6b1670c83a2bda78ae518a3d
+      - slotId: timeline
+        _hid: Item.6b16718d91831dbdc0920c6e
+        element:
+          timeline:
+            timelineReference: Timeline.6b16712c7d4b75f701ed4e7e
+      - slotId: actions
+        _hid: Item.6b16718d5947fa62f22a9718
+        element:
+          workflowActions: {}
+actions:
+  - Menu.6b16712e740af3e497295eab

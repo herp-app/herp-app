@@ -1,0 +1,21 @@
+_hid: Field__string.6b1670c8fbe52beb337db968
+type: field
+fieldType: string
+bundle: Bundle.6b166fc79df068864b25f42b
+name: invoiceNote
+label: Note on the invoice
+description: Printed on the invoice and carried in the e-invoice (BT-22).
+optional: true
+defaultInputWidget: FieldWidget.6b1670c8874fa31e2dca0396
+
+---
+_hid: FieldWidget.6b1670c8874fa31e2dca0396
+type: fieldWidget
+bundle: Bundle.6b166fc79df068864b25f42b
+name: invoiceNoteInput
+label: Note on the invoice input
+forField: Field__string.6b1670c8fbe52beb337db968
+widgetType: FieldWidgetType.61b9e2a62bc24cb4aa9440e7
+configuration:
+  autoResize: true
+  minRows: 3

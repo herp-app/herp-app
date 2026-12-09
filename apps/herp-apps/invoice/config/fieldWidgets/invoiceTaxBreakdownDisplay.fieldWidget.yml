@@ -1,0 +1,10 @@
+# The VAT breakdown of the document, one rate per row.
+_hid: FieldWidget.6b196381a01a81628dc05e21
+type: fieldWidget
+bundle: Bundle.6b166fc79df068864b25f42b
+name: invoiceTaxBreakdownDisplay
+label: VAT breakdown
+forField: Field__multiple.6b1670c7dcea2882ec2759dd
+widgetType: FieldWidgetType.6283a677b7f8f87363a48597
+configuration:
+  itemWidget: FieldWidget.6b19638296399e3c684a74e3

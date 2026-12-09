@@ -1,0 +1,10 @@
+_hid: Field__reference.6b1670cce56c164a94500070
+type: field
+fieldType: reference
+bundle: Bundle.6b166fc79df068864b25f42b
+name: positionOrderPosition
+label: Order position
+description: The order position the line bills, when herp knows it.
+optional: true
+reference:
+  type: Content__ordermanagement__orderPosition

@@ -1,0 +1,8 @@
+_hid: Field__asset.6b1670c81a68121ae41b4f82
+type: field
+fieldType: asset
+bundle: Bundle.6b166fc79df068864b25f42b
+name: invoicePdf
+label: Invoice PDF
+optional: true
+assetType: AssetType.6b0000000000000000000121

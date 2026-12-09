@@ -1,0 +1,12 @@
+_hid: Field__measure.6b1670c5b5e0de084d37111b
+type: field
+fieldType: measure
+bundle: Bundle.6b166fc79df068864b25f42b
+name: prepaidAmount
+label: Paid in advance
+optional: true
+options:
+  disabled: true
+  dimension: "currency"
+  units:
+    - EUR

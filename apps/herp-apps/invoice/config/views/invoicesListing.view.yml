@@ -1,0 +1,28 @@
+_hid: View.6b16712d525540ad99f53f4d
+type: view
+bundle: Bundle.6b166fc79df068864b25f42b
+name: invoicesListing
+label: Invoices
+description: All invoices and credit notes, the newest first
+viewType:
+  table:
+    columns:
+      - sortable: true
+        field: Field__string.6b1670bcb90971a12b31bb36
+      - sortable: true
+        field: Field__enumeration.6b1670bdfd1d7d6f00398df5
+      - sortable: true
+        field: Field__enumeration.6b1670bd4337db1dbf695736
+      - sortable: true
+        field: Field__dateOnly.6b1670bdd16ffacf23a9fdda
+      - sortable: true
+        field: Field__reference.6b1670be04a2687e1409dd5d
+      - sortable: true
+        field: Field__date.6b1670c99a9a25961200a2ca
+    rowActions:
+      - Menu.6b16712eb13563261fa21f4d
+      - Menu.6b16712e740af3e497295eab
+entity: Entity.6b16712cda4f57810d92db1d
+actions:
+  - Menu.6b16712f8357dd79949c2741
+defaultSort: "{\"invoiceDate\":-1}"
