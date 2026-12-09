@@ -17,12 +17,16 @@ import WorkflowTaskService from "../tasks/WorkflowTaskService.js";
  */
 export async function cancelJobRun(jobId: string): Promise<boolean> {
     const cancelled = await JobStore.getInstance().requestCancel(jobId);
-    if (!cancelled) return false;
+    if (!cancelled) {
+        return false;
+    }
     await WorkflowTaskService.getInstance().cancelForJob(jobId);
     // Only with an observer: otherwise even the re-read would be wasted work.
     if (JobDocumentService.getInstance().isObserved(jobId)) {
         const updated = await JobStore.getInstance().getById(jobId);
-        if (updated) JobDocumentService.getInstance().publish(updated);
+        if (updated) {
+            JobDocumentService.getInstance().publish(updated);
+        }
     }
     return true;
 }
