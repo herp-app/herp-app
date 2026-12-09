@@ -11,6 +11,8 @@ import { validateAppConfigurations } from './validateAppConfigurations.js';
  * a key is taken by somebody else, when it places something the app does not deliver, or when it
  * carries keys of the document itself. An object of the app's own bundle is held to none of this.
  * Dock or own: two placements of one layout never share a stable id.
+ * An entity the system provides (tenants, users) is a target too, although this instance has no
+ * file of it: the dock is checked against the system's entity, by the same rules.
  */
 
 type Delivered = NonNullable<IAppInstallationData['configurations']>[number];
@@ -26,6 +28,10 @@ const MENU_HID = 'Menu.b00000000000000000000032';
 const LAYOUT_HID = 'Layout.b00000000000000000000040';
 const PRICE_HID = 'Field__string.a00000000000000000000020';
 const OTHER_HID = 'Field__string.c00000000000000000000020';
+
+/** The system's bundle and its entity of the tenants, as the core seeds them in code. */
+const SYSTEM_BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
+const TENANTS_HID = 'Entity.69f0e00100000000000000b1';
 
 const slot = (slotId: string, field: string): Record<string, unknown> => ({ slotId, element: { field: { fieldReference: field } } });
 
@@ -160,6 +166,42 @@ describe('validateAppConfigurations — docks into the bundle of another party',
         const problems = await problemsOf([itemDock({ active: { label: 'Taken over' } })]);
         expect(problems).toHaveLength(1);
         expect(problems[0]).toMatch(/item "active".*already/);
+    });
+
+    describe('into an entity the system provides', () => {
+        const tenantDock = (fields: Record<string, string> = { price: PRICE_HID }, extra: Record<string, unknown> = {}): Delivered =>
+            ({ _hid: TENANTS_HID, type: 'entity', bundle: SYSTEM_BUNDLE, name: 'tenants', fields, ...extra });
+
+        it('accepts a field docked into it, although this instance has no file of the entity', async () => {
+            expect(onInstance.some((configuration) => configuration._hid === TENANTS_HID)).toBe(false);
+            expect(await problemsOf([priceField, tenantDock()])).toEqual([]);
+        });
+
+        it('accepts the dock again once it is applied and the instance has the file with the docked field', async () => {
+            onInstance.push({ _hid: TENANTS_HID, type: 'entity', bundle: SYSTEM_BUNDLE, name: 'tenants', label: 'Tenant', fields: { price: PRICE_HID } } as IValues);
+            expect(await problemsOf([priceField, tenantDock()])).toEqual([]);
+        });
+
+        it('refuses a dock under a key the system gave the entity, also when the file of the instance does not list it', async () => {
+            const problems = await problemsOf([priceField, tenantDock({ timezone: PRICE_HID })]);
+            expect(problems).toHaveLength(1);
+            expect(problems[0]).toMatch(/entity "tenants".*key "timezone" already holds/);
+
+            // The file of an instance holds only what was docked: the system's own fields count all the same.
+            onInstance.push({ _hid: TENANTS_HID, type: 'entity', bundle: SYSTEM_BUNDLE, name: 'tenants', label: 'Tenant', fields: {} } as IValues);
+            expect(await problemsOf([priceField, tenantDock({ timezone: PRICE_HID })])).toHaveLength(1);
+        });
+
+        it('refuses a dock that names the entity by another name, or carries keys of the entity itself', async () => {
+            expect((await problemsOf([priceField, tenantDock({ price: PRICE_HID }, { name: 'mandants' })]))[0]).toMatch(/entity "mandants".*is entity "tenants"/);
+            expect((await problemsOf([priceField, tenantDock({ price: PRICE_HID }, { label: 'Mandant' })]))[0]).toMatch(/a dock carries only what it adds/);
+        });
+
+        it('refuses a new entity in the system bundle, which nobody but the core adds to', async () => {
+            const problems = await problemsOf([priceField, { _hid: 'Entity.a00000000000000000000099', type: 'entity', bundle: SYSTEM_BUNDLE, name: 'ledger', fields: { price: PRICE_HID } }]);
+            expect(problems).toHaveLength(1);
+            expect(problems[0]).toMatch(/entity "ledger".*does not have/);
+        });
     });
 
     it('refuses two placements of one stable id in a layout, in a dock and in an own form alike', async () => {

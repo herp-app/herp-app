@@ -19,6 +19,7 @@ import { AddAssetNode } from "./nodes/AddAssetNode.js";
 import { NotifyNode } from "./nodes/NotifyNode.js";
 import { NavigateUserNode } from "./nodes/NavigateUserNode.js";
 import { EndWorkflowNode } from "./nodes/EndWorkflowNode.js";
+import { NextNumberNode } from "./nodes/NextNumberNode.js";
 import { ShowMessageNode } from "./nodes/ShowMessageNode.js";
 import { SearchContentNode } from "./nodes/SearchContentNode.js";
 import { FindReferencesNode } from "./nodes/FindReferencesNode.js";
@@ -101,6 +102,7 @@ class NodeTypeService {
             new UpdateContentNode(),
             new DeleteContentNode(),
             new AddAssetNode(),
+            new NextNumberNode(),
             new NotifyNode(),
             new NavigateUserNode(),
             new EndWorkflowNode(),

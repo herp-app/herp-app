@@ -160,6 +160,7 @@ export const WORKFLOW_NODE_TYPES = {
     delete: 'workflow/data/delete',
     addAsset: 'workflow/data/addAsset',
     notify: 'workflow/data/notify',
+    nextNumber: 'workflow/data/nextNumber',
     askUser: 'workflow/data/askUser',
     showInformation: 'workflow/data/showInformation',
     scanCode: 'workflow/data/scanCode',

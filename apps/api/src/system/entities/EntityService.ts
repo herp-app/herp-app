@@ -17,10 +17,13 @@ import BundleService from "../bundles/BundleService.js";
 import MigrationService from "../migrations/MigrationService.js";
 import { buildFieldMigrationOps } from "../migrations/buildFieldMigrationOps.js";
 import { ENTITY_KEYS } from "./entityMigrationOperations.js";
+import { overSystemEntity, systemEntityOf } from "./systemEntities.js";
 
 /**
  * @file Holds the entity configurations in memory: load, list (with filter and
  * free-text `q`), create, update and delete them through the MigrationService.
+ * The file an instance has of an entity the system provides in code is laid over
+ * that entity on load, so it only adds to it (systemEntities).
  */
 
 
@@ -98,10 +101,14 @@ class EntityService {
         const configurationService = ConfigurationService.getInstance();
         const configEntities = await configurationService.getConfigurationsByType("entity");
         for (const configuration of configEntities) {
+            // The file of an entity the system provides holds what an app or the designer added to
+            // it. It is laid over the system's entity, so that keeps its own fields and settings.
+            const system = systemEntityOf({ bundle: String(configuration.bundle), name: String(configuration.name) });
+            const merged = (system ? overSystemEntity(system, configuration) : configuration) as IEntity;
             const entityConfig = {
-                ...(configuration as IEntity),
+                ...merged,
                 fields: {
-                    ...(configuration as IEntity).fields,
+                    ...merged.fields,
                     ...this._systemFields,
                 }
             };
