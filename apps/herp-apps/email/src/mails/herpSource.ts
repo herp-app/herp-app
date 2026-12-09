@@ -8,8 +8,9 @@ import { builtInTemplate } from "../template/builtIn.js";
 
 /**
  * @file The herp side of the mail service: this app's own records (send
- * accounts, templates, mailboxes, mails, threads) and the asset bytes a mail
- * inlines or attaches. Deliberately the only thing it reads: the record a
+ * accounts, templates, mailboxes, mails, threads), the asset bytes a mail
+ * inlines or attaches and the date pattern a language's translation sets
+ * (`dateInputFormat`). Deliberately all it reads: the record a
  * mail is about arrives as a node input from the workflow's fetch node, so
  * the app needs no permission on anyone's business data.
  *
@@ -50,6 +51,9 @@ export interface IMailContentClient {
 }
 
 /** The slices of herp-connect's REST client this source needs. */
+/** The translation key of the short date pattern, the one herp's screens use too. */
+const DATE_PATTERN_KEY = "dateInputFormat";
+
 export interface IMailRestClient {
     get<T>(path: string, params?: RestApiQueryString, options?: IReadOptions): Promise<{ data: T }>;
     getBinary(path: string, options?: IReadOptions): Promise<{ data: Buffer; contentType?: string }>;
@@ -686,6 +690,20 @@ export class HerpMailSource implements ITagVocabularySource {
      * A shared template of the default tenant names the default tenant's images, which the job's
      * tenant cannot read: those are read there next.
      */
+    /** The translation's `dateInputFormat` of a language; undefined when it is unset or unreadable. */
+    public async datePattern(language: string): Promise<string | undefined> {
+        try {
+            const { data } = await this._rest.get<{ strings?: Record<string, unknown> }>(`/translations/${encodeURIComponent(language)}`);
+            const value = data?.strings?.[DATE_PATTERN_KEY];
+            // An untranslated key reads as the key itself.
+            if (typeof value !== "string" || value.trim() === "" || value === DATE_PATTERN_KEY) return undefined;
+            return value.trim();
+        } catch {
+            // A language without a translation answers with an error: the mail takes the default.
+            return undefined;
+        }
+    }
+
     public async asset(hid: string, preview: boolean, tenant?: string): Promise<IMailAsset | undefined> {
         const path = `/assets/${assetId(hid)}/${preview ? "preview" : "blob"}`;
         const attempts: IReadOptions[] = tenant || currentTenant() ? [{ tenant }, { tenant: null }] : [{ tenant }];

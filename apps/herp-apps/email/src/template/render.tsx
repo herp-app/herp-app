@@ -73,7 +73,13 @@ export interface IMailRenderOptions {
     preview?: boolean;
     /** The frame the mail is drawn in. */
     frame?: IMailFrame;
+    /** date-fns pattern of a short date (format `date`), the translation's `dateInputFormat`.
+     *  Missing: the short date of the template's locale. */
+    datePattern?: string;
 }
+
+/** The locale of a template that names none. */
+export const DEFAULT_LOCALE = "de-DE";
 
 export interface IRenderedMail {
     subject: string;
@@ -340,7 +346,11 @@ class MailRenderer {
     constructor(private readonly _template: IMailTemplate, private readonly _options: IMailRenderOptions) {
         this._styles = _template.styles ?? {};
         this._overrides = _options.overrides ?? {};
-        this._formatting = { locale: _template.locale ?? "de-DE", currency: _template.currency ?? "EUR" };
+        this._formatting = {
+            locale: _template.locale ?? DEFAULT_LOCALE,
+            currency: _template.currency ?? "EUR",
+            ...(_options.datePattern ? { datePattern: _options.datePattern } : {}),
+        };
         this._images = new MailImages(_options.loadAsset, _options.preview === true);
         this._page = pageOf(_options.frame?.page, _template.page);
         const font = this._page.font?.trim();
