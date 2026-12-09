@@ -22,7 +22,8 @@ import { importLegacyIndexes, reportLegacyResets } from "./legacyIndexImport.js"
  * of weight counters and the one-time import of a former indexes.yml. It also checks that
  * CounterService reads a definition written by `ensureCounter` (counter as a migration type) until
  * `removeCounter` soft-deletes it. The names in use are only the counters with state, not a bare
- * definition that never drew.
+ * definition that never drew. A scoped counter (`<name>:<value>…`) takes the definition of its
+ * base name, is listed under it, offers only the base name to the picker and is reset with it.
  */
 
 describe("CounterService", () => {
@@ -167,6 +168,73 @@ describe("CounterService", () => {
         define({ name: "orderNumber", period: "fortnight" });
 
         expect(await counters.getDefinition("orderNumber")).toBeUndefined();
+    });
+
+    it("ignores a definition whose name holds a colon, the separator of a scoped counter", async () => {
+        define({ name: "productSku:10", start: 5 });
+
+        expect(await counters.getDefinition("productSku:10")).toBeUndefined();
+    });
+
+    describe("scoped counters (`<name>:<value>…`)", () => {
+        it("take the definition of their base name", async () => {
+            define({ name: "productSku", start: 1000, period: "year" });
+
+            expect(await counters.getDefinition("productSku:10:00")).toMatchObject({ name: "productSku", start: 1000 });
+            expect(await counters.next("productSku:10:00", new Date("2026-12-09T10:00:00"))).toEqual({ name: "productSku:10:00", value: 1000, periodKey: "2026" });
+            expect((await counters.next("productSku:20:12")).value).toBe(1000);
+        });
+
+        it("offer only their base name to the pill picker, and count as a base name in use", async () => {
+            await counters.next("productSku:10:00");
+            await counters.next("orderNumber");
+
+            expect(counters.getNames()).toEqual(expect.arrayContaining(["productSku", "orderNumber"]));
+            expect(counters.getNames()).not.toContain("productSku:10:00");
+            expect(await counters.namesInUse()).toEqual(new Set(["productSku:10:00", "productSku", "orderNumber"]));
+        });
+
+        it("are listed under their base name", async () => {
+            define({ name: "productSku", label: "Variant number" });
+            await counters.set("productSku", 3);
+            await counters.set("productSku:20:12", 7);
+            await counters.set("productSku:10:00", 4);
+            await counters.next("machineNumber:A");
+
+            const listed = await counters.list();
+
+            expect(listed.map((counter) => [counter.name, counter.value, counter.scopes?.map((scope) => [scope.name, scope.value, scope.label])])).toEqual([
+                ["machineNumber", 0, [["machineNumber:A", 1, undefined]]],
+                ["productSku", 3, [["productSku:10:00", 4, "Variant number"], ["productSku:20:12", 7, "Variant number"]]],
+            ]);
+        });
+
+        it("are found by their own name, as is a base counter", async () => {
+            await counters.set("productSku", 3);
+            await counters.set("productSku:10:00", 4);
+
+            expect((await counters.info("productSku:10:00"))?.value).toBe(4);
+            expect((await counters.info("productSku"))?.value).toBe(3);
+            expect(await counters.info("productSku:99:99")).toBeUndefined();
+        });
+
+        it("start again at 1 with their base counter, other counters keep counting", async () => {
+            await counters.set("productSku", 50);
+            await counters.set("productSku:10:00", 12);
+            await counters.set("productSku:20:12", 3);
+            await counters.set("productSkuOther", 9);
+
+            expect(await counters.resetScope("productSku")).toBe(3);
+
+            expect((await counters.next("productSku:10:00")).value).toBe(1);
+            expect(await counters.peek("productSku:20:12")).toBe(0);
+            expect(await counters.peek("productSku")).toBe(0);
+            expect(await counters.peek("productSkuOther")).toBe(9);
+        });
+
+        it("hand data migrations the name of a scoped counter", () => {
+            expect(counters.scriptApi().scopedName("productSku", ["10", "00"])).toBe("productSku:10:00");
+        });
     });
 
     describe("compaction of a weight counter", () => {

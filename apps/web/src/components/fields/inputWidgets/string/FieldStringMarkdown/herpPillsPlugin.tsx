@@ -191,7 +191,7 @@ export const herpPillsPlugin = realmPlugin({
         const exportVisitors = [
             makeExportVisitor<DataNode>((n) => $isDataNode(n as never), dataNodeToMarkdown),
             makeExportVisitor<DateNode>((n) => $isDateNode(n as never), (n) => `{{date(${n.getDateType()})}}`),
-            makeExportVisitor<IndexNode>((n) => $isIndexNode(n as never), (n) => `{{index(${n.getIndexName()};${n.getLength()})}}`),
+            makeExportVisitor<IndexNode>((n) => $isIndexNode(n as never), (n) => stringify([{ type: 'index', indexName: n.getIndexName(), length: n.getLength(), ...(n.getScope() ? { scope: n.getScope() } : {}) }])),
             makeExportVisitor<ConfigNode>((n) => $isConfigNode(n as never), (n) => `{{config(${n.getPath()})}}`),
             makeExportVisitor<GenerateNode>((n) => $isGenerateNode(n as never), (n) => `{{generate(${n.getLength()};${n.getCharacters()})}}`),
             makeExportVisitor<ParentIndexNode>((n) => $isParentIndexNode(n as never), (n) => `{{parentIndex(${n.getLength()})}}`),
@@ -238,7 +238,7 @@ export function expressionToLexicalNode(expr: Expression) {
         case 'date':
             return $createDateNode(expr.dateType);
         case 'index':
-            return $createIndexNode(expr.indexName, expr.length);
+            return $createIndexNode(expr.indexName, expr.length, expr.scope);
         case 'config':
             return $createConfigNode(expr.path);
         case 'generate':

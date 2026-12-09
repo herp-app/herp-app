@@ -3,6 +3,10 @@ import type { SerializedNodes } from "./lexicalToHerpStringifier";
 import { parse } from "herp-expressions";
 import type { Expression } from "herp-expressions";
 
+/**
+ * @file Turns a herp-expressions template string into the DataInput editor state: each expression
+ * becomes its pill node (an index keeps its scope), text stays text.
+ */
 
 function expressionToLexicalNode(expr: Expression) {
     switch (expr.type) {
@@ -25,6 +29,7 @@ function expressionToLexicalNode(expr: Expression) {
             return {
                 indexName: expr.indexName,
                 length: expr.length,
+                ...(expr.scope?.length ? { scope: expr.scope } : {}),
                 type: "index" as const,
                 version: 1,
             };

@@ -60,6 +60,7 @@ export const MUI_FREE_PATHS: ReadonlyArray<string> = [
     "apps/web/src/sections/admin/apps/wizards/review/ReviewMigrations.tsx",
     "apps/web/src/sections/admin/apps/wizards/review/ReviewRequirementLine.tsx",
     "apps/web/src/sections/admin/apps/wizards/review/ReviewRequirements.tsx",
+    "apps/web/src/sections/admin/system/SystemCountersCard.tsx",
 ];
 
 /** Packages only herp-ui may import (the package itself and its subpaths). */

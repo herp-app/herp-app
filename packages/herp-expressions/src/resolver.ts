@@ -2,6 +2,7 @@ import type { Expression, ResolverContext } from './types.js';
 import { parse } from './parser.js';
 import { translateText } from './translate.js';
 import { applyContextTransform } from './contextTransforms.js';
+import { indexDrawKey } from './indexScope.js';
 import { format as formatDate } from 'date-fns';
 
 /**
@@ -133,7 +134,8 @@ export function resolveExpressionDetailed(expr: Expression, ctx: ResolverContext
     }
 
     case 'index': {
-      const current = ctx.indices?.[expr.indexName] ?? 0;
+      // A scoped index has its own key, so a format that also draws the bare counter keeps them apart.
+      const current = ctx.indices?.[indexDrawKey(expr)] ?? 0;
       return { value: String(current).padStart(expr.length, '0') };
     }
 

@@ -9,11 +9,12 @@ import SchemaStarter from '../../schemas/SchemaStarter.js';
 import ValidationError from '../../schemas/ValidationError.js';
 import { StorageTypes } from '../../../adapters/MongoAdapter.js';
 
-import { parse, resolveExpressions, resolveExpressionDetailed, type ContextExpression, type Expression } from 'herp-expressions';
+import { indexDrawKey, parse, resolveExpressions, resolveExpressionDetailed, type ContextExpression, type Expression } from 'herp-expressions';
 import { normalizeContextPath } from 'herp-context';
 import { fieldTypeOf } from 'herp-types';
 import ContextService from '../../contexts/ContextService.js';
-import { counterNamesOf, drawCounters } from '../../counters/counterDraws.js';
+import { drawCounters } from '../../counters/counterDraws.js';
+import { counterDrawsOf, indexFormatProblems, printedScopeValue } from '../../counters/counterScope.js';
 import type { ICounterDraw } from '../../counters/CounterService.js';
 import { followedReference, isFieldDefinition, isReferenceFieldType } from '../storedReferences.js';
 import { isWithheld, loadPreparationRecord, type IPreparationRecord, type IWithheldRecord } from '../../schemas/preparationRecords.js';
@@ -33,6 +34,10 @@ import HerpId from '../../utils/idProvider/IdProvider.js';
  * reads it. On a record that is already stored, a serial whose path reaches what that read withholds
  * stays missing: the write goes through, and a later write by someone who reads it generates it.
  * A sensitive serial (a credential like an api key secret) is only made when the record is created.
+ * A counter may have a scope of record paths (`{{index(productSku;4;scope:record:/product.code)}}`):
+ * the record's values then pick the counter it draws from (counterScope.ts). A format whose scope
+ * cannot pick a counter (another context key, a `:` in a counter name, two scopes for one counter)
+ * is refused in the configuration.
  */
 
 /** The context key a serial format uses to read the record being created. */
@@ -69,6 +74,9 @@ function childField(field: IField | undefined, segment: string): IField | undefi
     return undefined;
 }
 
+/** The context keys a scope of a serial format may read: only the record, which `prepare` resolves before it draws. */
+const SCOPE_RULE = { contextKeys: [RECORD_CONTEXT_KEY] };
+
 /** What the preparation pass hands to `validate` — see `prepare`. */
 export interface IPreparedSerialContext {
     /**
@@ -79,9 +87,10 @@ export interface IPreparedSerialContext {
      */
     values: Record<string, unknown>;
     /**
-     * The numbers drawn for the format's counters, by counter name — handed to the resolver as
-     * `indices`. Empty when a record path stayed unresolved: the create fails then, and a failed
-     * create must not draw a number.
+     * The numbers drawn for the format's counters, by draw key (the counter name, with the scope
+     * for a scoped counter) — handed to the resolver as `indices`. Empty when a record path or a
+     * scope value stayed unresolved: the create fails then, and a failed create must not draw a
+     * number.
      */
     indices: Record<string, number>;
     /** The draws behind `indices`, so a failed write can give them back (counterDraws.ts). */
@@ -144,12 +153,19 @@ export default class FieldSerial extends Field implements IFieldWithPreparation 
     /** Lazily parsed `_format` — the format is immutable, so parse runs once per instance. */
     private _parsedFormat?: Expression[];
 
+    /** Refuses a format whose counter scope cannot pick a counter (see SCOPE_RULE and counterScope.ts). */
+    private static readonly _formatCheck: Joi.CustomValidator<string> = (value, helpers) => {
+        const problems = indexFormatProblems(value, SCOPE_RULE);
+        // The text goes in as a local, so the braces of a format never read as a Joi template.
+        return problems.length > 0 ? helpers.message({ custom: "{#problems}" }, { problems: problems.join(" ") }) : value;
+    };
+
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw
         .keys({
             _hid: Joi.string().default(() => new HerpId("Field__serial").toString()),
             fieldType: Joi.string().valid('serial').required(),
             defaultValue: Joi.string().optional(),
-            format: Joi.string().required().label("Format").meta({
+            format: Joi.string().required().custom(FieldSerial._formatCheck, "counter scope").label("Format").meta({
                 expressions: { mode: 'store', allowed: ['index', 'date', 'generate', 'parentIndex', 'text', 'context'] },
             }),
         })
@@ -209,14 +225,17 @@ export default class FieldSerial extends Field implements IFieldWithPreparation 
         const ownKey = fieldPath[fieldPath.length - 1] ?? this.name;
         if (values?.[ownKey] !== undefined || valuesBefore?.[ownKey] !== undefined) { return undefined; }
 
-        const contextExpressions = this._expressions()
+        const expressions = this._expressions();
+        const contextExpressions = expressions
             .filter((expression): expression is ContextExpression => expression.type === 'context');
 
         // Other context keys are not the record's business — they resolve at
         // validate time through an explicitly passed resolverContext (e.g. a
-        // workflow-bound context) or fail the create.
+        // workflow-bound context) or fail the create. The scope paths of a
+        // counter are record paths too: they pick the counter before it draws.
         const recordPaths = new Map<string, string>(); // resolved-values key → expression path
-        for (const expression of contextExpressions) {
+        const scopePaths = expressions.flatMap((expression) => expression.type === 'index' ? expression.scope ?? [] : []);
+        for (const expression of [...contextExpressions, ...scopePaths]) {
             if (expression.contextKey !== RECORD_CONTEXT_KEY) { continue; }
             const key = `${expression.contextKey}:${expression.path}`;
             if (!recordPaths.has(key)) { recordPaths.set(key, expression.path); }
@@ -246,18 +265,19 @@ export default class FieldSerial extends Field implements IFieldWithPreparation 
         // A record expression that resolves to nothing fails the create in validate — draw nothing
         // for it. Judged by the same grammar validate uses, so an authored fallback or a `count`
         // over an absent list counts as complete. Other context keys resolve at validate time.
+        const readResolved = (contextKey: string, contextPath: string): unknown => resolved[`${contextKey}:${contextPath}`];
         const complete = contextExpressions.every((expression) => {
             if (expression.contextKey !== RECORD_CONTEXT_KEY) { return true; }
             try {
-                const value = resolveExpressionDetailed(expression, {
-                    resolvePath: (contextKey, contextPath) => resolved[`${contextKey}:${contextPath}`],
-                }).value;
+                const value = resolveExpressionDetailed(expression, { resolvePath: readResolved }).value;
                 return value !== undefined && value !== null;
             } catch {
                 return false; // an authored `error:` fallback
             }
         });
-        const counters = complete ? await drawCounters(counterNamesOf(this._expressions())) : undefined;
+        // A scope value that stays missing picks no counter: no draw, and validate fails the create.
+        const draws = complete ? counterDrawsOf(expressions, printedScopeValue(expressions, readResolved)) : undefined;
+        const counters = draws ? await drawCounters(draws) : undefined;
         return { values: resolved, indices: counters?.indices ?? {}, counterDraws: counters?.counterDraws ?? [] };
     }
 
@@ -402,6 +422,7 @@ export default class FieldSerial extends Field implements IFieldWithPreparation 
                     });
                 }
             }
+            this._assertScopesDrawn(expressions, prepared, resolvePath);
         }
 
         const resolverContext = {
@@ -416,6 +437,26 @@ export default class FieldSerial extends Field implements IFieldWithPreparation 
         };
 
         return String(resolveExpressions(expressions, resolverContext));
+    }
+
+    /**
+     * Fails a create whose scoped counter drew no number because a scope value is missing, naming
+     * the path — the serial would otherwise print 0 for its index.
+     */
+    private _assertScopesDrawn(expressions: Expression[], prepared: IPreparedSerialContext, resolvePath: (contextKey: string, path: string) => unknown): void {
+        const scopeValue = printedScopeValue(expressions, resolvePath);
+        for (const expression of expressions) {
+            if (expression.type !== 'index' || !expression.indexName || !expression.scope?.length || indexDrawKey(expression) in prepared.indices) { continue; }
+            const missing = expression.scope.find((entry) => {
+                const value = scopeValue(entry.contextKey, entry.path);
+                return typeof value !== 'string' && !(typeof value === 'number' && Number.isFinite(value));
+            });
+            const where = missing ? `"${missing.contextKey}:${missing.path}"` : `of "${expression.indexName}"`;
+            throw new ValidationError({
+                path: this._path,
+                message: `The serial format could not resolve the counter scope ${where} — the reference is empty or the field has no value.`,
+            });
+        }
     }
 
     /** A serial with a format generates its number; it is no default. */

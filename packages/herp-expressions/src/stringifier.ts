@@ -1,5 +1,11 @@
 import type { Expression } from './types.js';
 import { encodeBase64 } from './base64.js';
+import { indexScopeText } from './indexScope.js';
+
+/**
+ * @file Writes parsed expressions back into a template string. An expression without its optional
+ * parameters (a context transform, an index scope) is written exactly as before they existed.
+ */
 
 /**
  * Convert an array of Expression objects back to a template string.
@@ -30,8 +36,12 @@ function stringifyExpression(expr: Expression): string {
       return `{{date(${expr.dateType})}}`;
     case 'depending':
       return `{{d(${expr.contextKey};${expr.path})}}`;
-    case 'index':
-      return `{{index(${expr.indexName};${expr.length})}}`;
+    case 'index': {
+      const scope = indexScopeText(expr);
+      return scope
+        ? `{{index(${expr.indexName};${expr.length};${scope})}}`
+        : `{{index(${expr.indexName};${expr.length})}}`;
+    }
     case 'parentIndex':
       return `{{parentIndex(${expr.length})}}`;
     case 'generate':

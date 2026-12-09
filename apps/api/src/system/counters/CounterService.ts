@@ -4,12 +4,15 @@ import MongoAdapter from "../../adapters/MongoAdapter.js";
 import ConfigurationService from "../configurations/ConfigurationService.js";
 import SystemLogMessageService from "../systemLogMessages/SystemLogMessageService.js";
 import { periodKeyOf } from "./periodKey.js";
+import { COUNTER_SCOPE_SEPARATOR, counterBaseName, scopedCounterName } from "./counterScope.js";
 
 /**
  * @file The counters behind `{{index(name;length)}}`: values live in `_herp_counters` (state,
  * travels with every dump), settings in `<bundle>/counters/<name>.counter.yml` (configuration).
  * Every draw is one atomic `findOneAndUpdate`, so any number of API instances can draw from the
- * same counter without handing out a value twice.
+ * same counter without handing out a value twice. A scoped counter (`<name>:<value>…`, drawn by
+ * `{{index(name;length;scope:…)}}`) is a counter of its own that takes the definition of its base
+ * name; the admin list shows it under that name and the pill picker offers only the base name.
  */
 
 /** System collection holding one document per counter (`_id` = counter name). */
@@ -37,6 +40,10 @@ export interface ICounterScriptApi {
     raise(name: string, value: number): Promise<number>;
     /** Renumbers a weight counter's records densely from 1 (`kind: weight` only). */
     compact(name: string): Promise<ICounterCompactionResult>;
+    /** The name of the counter a scoped index draws from for these scope values (`productSku:10:00`). */
+    scopedName(base: string, values: ReadonlyArray<string>): string;
+    /** Sets the base counter and every scoped counter of it to 0; returns how many it set. */
+    resetScope(base: string): Promise<number>;
 }
 
 /**
@@ -77,20 +84,22 @@ class CounterService {
     /**
      * The counter names known to this process (stored or drawn since boot, plus the yml
      * definitions loaded at the time of the last async call) — synchronous, for the `_indexes`
-     * context the pill picker lists.
+     * context the pill picker lists. A scoped counter shows as its base name, so a counter per
+     * product does not flood the picker.
      */
     public getNames(): Array<string> {
-        return [...this._names].sort();
+        return [...new Set([...this._names].map(counterBaseName))].sort();
     }
 
     /**
      * The name of every counter with state — drawn, set or imported, with or without a definition.
      * One query over the whole collection: its documents carry no tenant (counters are global), so
-     * these are the names of every tenant. A definition that never drew a number holds none.
+     * these are the names of every tenant. A definition that never drew a number holds none. A
+     * scoped counter puts its base name in use too: a definition of that name would govern it.
      */
     public async namesInUse(): Promise<Set<string>> {
         const stored = await this._collection().find({}, { projection: { _id: 1 } }).toArray();
-        return new Set(stored.map((counter) => counter._id));
+        return new Set(stored.flatMap((counter) => [counter._id, counterBaseName(counter._id)]));
     }
 
     /** All valid counter definitions by name. Invalid or duplicate ones are logged and skipped. */
@@ -110,9 +119,10 @@ class CounterService {
         return definitions;
     }
 
-    /** The definition of one counter, if it has one. */
+    /** The definition of one counter, if it has one; a scoped counter takes the one of its base name. */
     public async getDefinition(name: string): Promise<ICounterDefinition | undefined> {
-        return (await this.getDefinitions()).get(name);
+        const definitions = await this.getDefinitions();
+        return definitions.get(name) ?? definitions.get(counterBaseName(name));
     }
 
     /**
@@ -218,15 +228,17 @@ class CounterService {
         return result?.value ?? value;
     }
 
-    /** Every counter with state or a definition, state joined with its definition, sorted by name. */
+    /**
+     * Every counter with state or a definition, state joined with its definition, sorted by name.
+     * A scoped counter is listed in `scopes` of its base name, with the base name's definition; a
+     * base name that only has scoped counters is listed for them with the value 0.
+     */
     public async list(): Promise<Array<ICounterInfo>> {
         const definitions = await this.getDefinitions();
         const states = await this._collection().find({}).toArray();
         const byName = new Map(states.map((state) => [state._id, state]));
-        const names = new Set([...byName.keys(), ...definitions.keys()]);
-        return [...names].sort().map((name) => {
+        const info = (name: string, definition: ICounterDefinition | undefined): ICounterInfo => {
             const state = byName.get(name);
-            const definition = definitions.get(name);
             return {
                 name,
                 value: state?.value ?? 0,
@@ -238,7 +250,42 @@ class CounterService {
                 label: definition?.label,
                 definitionHid: definition?._hid,
             };
+        };
+        const scopesByBase = new Map<string, Array<string>>();
+        for (const name of byName.keys()) {
+            const base = counterBaseName(name);
+            if (base !== name) { scopesByBase.set(base, [...(scopesByBase.get(base) ?? []), name]); }
+        }
+        const names = new Set([...byName.keys(), ...definitions.keys()].map(counterBaseName));
+        return [...names].sort().map((name) => {
+            const definition = definitions.get(name);
+            const scopes = scopesByBase.get(name)?.sort().map((scoped) => info(scoped, definition));
+            return { ...info(name, definition), ...(scopes ? { scopes } : {}) };
         });
+    }
+
+    /** One counter as `list` shows it, found by its own name — a scoped counter too. */
+    public async info(name: string): Promise<ICounterInfo | undefined> {
+        const base = (await this.list()).find((counter) => counter.name === counterBaseName(name));
+        return base?.name === name ? base : base?.scopes?.find((scoped) => scoped.name === name);
+    }
+
+    /**
+     * Sets the counter `base` and every scoped counter of it (`base:…`) to 0, so each draws 1 next
+     * — for a full renumbering. A counter of another name that only starts the same stays.
+     *
+     * @returns how many counters it set
+     */
+    public async resetScope(base: string): Promise<number> {
+        if (base.length === 0 || base.includes(COUNTER_SCOPE_SEPARATOR)) {
+            throw new Error(`Counter "${base}": a scope is reset through its base name`);
+        }
+        const prefix = `${base}${COUNTER_SCOPE_SEPARATOR}`.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const result = await this._collection().updateMany(
+            { $or: [{ _id: base }, { _id: { $regex: `^${prefix}` } }] },
+            { $set: { value: 0, updatedAt: new Date() } },
+        );
+        return result.modifiedCount;
     }
 
     /**
@@ -260,6 +307,8 @@ class CounterService {
             set: async (name, value) => { await this.set(name, value); },
             raise: (name, value) => this.raise(name, value),
             compact: (name) => this.compact(name),
+            scopedName: (base, values) => scopedCounterName(base, values),
+            resetScope: (base) => this.resetScope(base),
         };
     }
 
@@ -268,6 +317,9 @@ class CounterService {
         const name = configuration.name;
         const problems: Array<string> = [];
         if (typeof name !== "string" || name.length === 0) { problems.push("a name is required"); }
+        if (typeof name === "string" && name.includes(COUNTER_SCOPE_SEPARATOR)) {
+            problems.push(`the name may not contain "${COUNTER_SCOPE_SEPARATOR}", which separates the values of a scoped counter`);
+        }
         if (configuration.period !== undefined && !COUNTER_PERIODS.includes(configuration.period as CounterPeriod)) {
             problems.push(`period must be one of ${COUNTER_PERIODS.join(", ")}`);
         }

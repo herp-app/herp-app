@@ -1,0 +1,31 @@
+/**
+ * @file Styles of the System dashboard's counter card: the space below the counter table and below
+ * the set-value button, the indent and toggle of the scoped counters listed under their base name,
+ * and the cell that holds the row's actions.
+ */
+
+.table {
+    margin-bottom: var(--herp-space-2);
+}
+
+.nameCell {
+    display: flex;
+    align-items: center;
+    gap: var(--herp-space-0-5);
+}
+
+.scopeCell {
+    padding-left: var(--herp-space-4);
+}
+
+.actionsCell {
+    white-space: nowrap;
+}
+
+.actions {
+    margin-top: var(--herp-space-1);
+}
+
+.actions[data-spaced] {
+    margin-bottom: var(--herp-space-2);
+}
