@@ -1,12 +1,17 @@
 {
+  // The server specs under jest. The widget code and its specs are checked with
+  // tsconfig.widgets.json (browser, Bundler resolution). dav.integration.spec.ts sends the DAV
+  // verbs through fastify's inject, whose types know only the standard methods, so it stays out
+  // of the type check (ts-jest runs it without type diagnostics).
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "verbatimModuleSyntax": false,
     "rootDir": "src",
-    "isolatedModules": true
+    "isolatedModules": true,
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "types": ["node", "jest"]
   },
-  "include": [
-    "src/**/*.ts"
-  ],
-  "exclude": []
+  "include": ["src/**/*.ts"],
+  "exclude": ["src/widgets/**", "src/dav.integration.spec.ts"]
 }

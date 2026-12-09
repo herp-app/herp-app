@@ -25,6 +25,11 @@ import {
     shortId,
 } from "./naming.js";
 
+/**
+ * @file The virtual filesystem of the WebDAV app: maps a DAV path onto the folder tree of the app
+ * settings and the herp records below it. `configure` takes a new tree while the app runs.
+ */
+
 const DEFAULT_LIST_LIMIT = 200;
 
 interface IContentAddress {
@@ -144,7 +149,7 @@ function nodeKindOf(child: IMountChild): "asset" | "dynamicAssets" | "reference"
 
 /**
  * The virtual filesystem: maps a WebDAV path (first segment = mount, mounts
- * declared in the SERVICE config) onto the herp content graph, statelessly
+ * declared in the app settings) onto the herp content graph, statelessly
  * per request through the generic content/asset endpoints — signed with the
  * end user's key, so herp's Provider layer enforces the user's permissions
  * on every hop. Records the user must not read simply do not appear.
@@ -163,8 +168,8 @@ interface IListResult {
 
 export default class WebdavResolver {
     private readonly _api: HerpApi;
-    private readonly _mounts: Array<IMountConfig>;
-    private readonly _listLimit: number;
+    private _mounts: Array<IMountConfig> = [];
+    private _listLimit = DEFAULT_LIST_LIMIT;
     /** currentUser per api key — one info call per principal per minute. */
     private readonly _userCache = new Map<string, { user: ApiRecord; expiresAt: number }>();
     /** allowed extensions per AssetType hid (lowercase, no dot). */
@@ -174,13 +179,21 @@ export default class WebdavResolver {
     private readonly _fieldMutex = new KeyedMutex();
     /** Coalesces the burst of identical entity-list queries a single folder
      *  browse produces; keyed per principal (results are permission-filtered). */
-    private readonly _listCache: TtlCache<IListResult>;
+    private _listCache = new TtlCache<IListResult>(DEFAULT_LIST_CACHE_TTL_MS);
     /** Same burst semantics for the effective-schema lookups a `dynamicAssets`
      *  folder browse produces (one per PROPFIND + one per descent). */
-    private readonly _schemaCache: TtlCache<Record<string, unknown>>;
+    private _schemaCache = new TtlCache<Record<string, unknown>>(DEFAULT_LIST_CACHE_TTL_MS);
 
     constructor(api: HerpApi, config: IWebdavAppConfig) {
         this._api = api;
+        this.configure(config);
+    }
+
+    /**
+     * Take a configuration: the mounts, the list limit and the cache window. Called at start and
+     * each time an admin saves the app settings. The burst caches start empty with the new window.
+     */
+    public configure(config: IWebdavAppConfig): void {
         this._listCache = new TtlCache<IListResult>(config.listCacheTtlMs ?? DEFAULT_LIST_CACHE_TTL_MS);
         this._schemaCache = new TtlCache<Record<string, unknown>>(config.listCacheTtlMs ?? DEFAULT_LIST_CACHE_TTL_MS);
         // A mount either lists an entity directly (flat form) or is a

@@ -3,6 +3,12 @@ import type { ILogger } from "./logger.js";
 import type { INotifyConfig, IPrincipalCredentials } from "./types.js";
 import { classifyFailure, type Severity } from "./notifyCases.js";
 
+/**
+ * @file The notifier: sends the reason of a failed DAV request back into herp, as a message in the
+ * user's bell and, for warnings and errors, as a line in the system log. Its settings come from the
+ * app settings and can change while the app runs (`configure`).
+ */
+
 const RANK: Record<Severity, number> = { info: 0, warning: 1, error: 2 };
 const DEFAULTS = { throttleMs: 60_000, maxPerMinute: 10, minSeverity: "info" as Severity };
 
@@ -20,11 +26,11 @@ const DEFAULTS = { throttleMs: 60_000, maxPerMinute: 10, minSeverity: "info" as 
 export default class Notifier {
     private readonly _api: HerpApi;
     private readonly _log: ILogger;
-    private readonly _enabled: boolean;
-    private readonly _throttleMs: number;
-    private readonly _maxPerMinute: number;
-    private readonly _minRank: number;
-    private readonly _writeLog: boolean;
+    private _enabled = true;
+    private _throttleMs = DEFAULTS.throttleMs;
+    private _maxPerMinute = DEFAULTS.maxPerMinute;
+    private _minRank = RANK[DEFAULTS.minSeverity];
+    private _writeLog = true;
 
     /** dedup key → expiry (ms). */
     private readonly _recent = new Map<string, number>();
@@ -34,6 +40,11 @@ export default class Notifier {
     constructor(api: HerpApi, log: ILogger, config: INotifyConfig = {}) {
         this._api = api;
         this._log = log;
+        this.configure(config);
+    }
+
+    /** Take new settings: called at start and each time an admin saves the app settings. */
+    public configure(config: INotifyConfig): void {
         this._enabled = config.enabled !== false;
         this._throttleMs = config.throttleMs ?? DEFAULTS.throttleMs;
         this._maxPerMinute = config.maxPerMinute ?? DEFAULTS.maxPerMinute;

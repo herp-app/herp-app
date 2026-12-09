@@ -1,0 +1,69 @@
+/** @file Layout of the folder editor of the WebDAV settings: the tree with indented rows, the chosen row, and the editor of the chosen folder next to it. Tokens only. */
+
+.layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--herp-space-3);
+    align-items: start;
+}
+
+.tree {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--herp-color-divider);
+    border-radius: var(--herp-radius-sm);
+    padding: var(--herp-space-0-5);
+}
+
+.row {
+    display: flex;
+    align-items: center;
+    gap: var(--herp-space-1);
+    min-height: var(--herp-size-control-height-small);
+    padding-block: var(--herp-space-0-5);
+    padding-inline: calc(var(--herp-space-1) + var(--depth, 0) * var(--herp-space-3)) var(--herp-space-1);
+    border-radius: var(--herp-radius-sm);
+    cursor: pointer;
+}
+
+.row:hover {
+    background: var(--herp-color-hover);
+}
+
+.row[data-selected] {
+    background: var(--herp-color-selected-tint);
+}
+
+.chevronSpace {
+    flex: none;
+    width: var(--herp-size-control-height-small);
+}
+
+.kindIcon {
+    color: var(--herp-color-text-muted);
+}
+
+.title {
+    min-width: 0;
+    flex: 0 1 auto;
+}
+
+.problem {
+    color: var(--herp-color-warning);
+}
+
+.actions {
+    display: inline-flex;
+    margin-inline-start: auto;
+}
+
+.editor {
+    border: 1px solid var(--herp-color-divider);
+    border-radius: var(--herp-radius-sm);
+    padding: var(--herp-space-2);
+}
+
+.buttons {
+    display: flex;
+    gap: var(--herp-space-1);
+}

@@ -1,4 +1,9 @@
 /**
+ * @file The short cache of folder listings: callers at the same time share one load, and the result
+ * is reused for a few seconds after the load is done.
+ */
+
+/**
  * Short-lived, single-flight cache keyed by string. Two purposes, both
  * aimed at bursts of near-identical requests:
  *
@@ -11,7 +16,9 @@
  *    re-navigation doesn't re-query.
  *
  * The TTL is deliberately tiny (seconds) — long enough to swallow a burst,
- * short enough that content changes still surface almost immediately. A
+ * short enough that content changes still surface almost immediately. It
+ * starts when the load is done: a load that takes longer than the TTL (a big
+ * list loaded in pages) is shared until it ends and never started twice. A
  * rejected promise is evicted at once so the next caller retries rather than
  * being served a stale error for the whole window.
  */
@@ -31,14 +38,20 @@ export default class TtlCache<T> {
         if (hit && hit.expiresAt > now) return hit.value;
 
         const value = factory();
-        const entry = { value, expiresAt: now + this._ttlMs };
+        // While the load runs, every caller shares it; the window starts when it is done.
+        const entry = { value, expiresAt: Number.POSITIVE_INFINITY };
         this._entries.set(key, entry);
 
         // Don't serve a failed query for the whole TTL — drop it so the next
         // caller retries. (Guard against evicting a newer entry for the key.)
-        value.catch(() => {
-            if (this._entries.get(key) === entry) this._entries.delete(key);
-        });
+        value.then(
+            () => {
+                entry.expiresAt = Date.now() + this._ttlMs;
+            },
+            () => {
+                if (this._entries.get(key) === entry) this._entries.delete(key);
+            },
+        );
 
         if (this._entries.size > 128) this._prune(now);
         return value;

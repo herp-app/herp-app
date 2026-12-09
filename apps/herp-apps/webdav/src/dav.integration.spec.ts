@@ -3,8 +3,13 @@ import { Readable } from "node:stream";
 import HerpApi from "./herpApi.js";
 import WebdavResolver from "./resolver.js";
 import LockManager from "./locks.js";
-import { registerDavRoutes } from "./dav.js";
+import { registerDavRoutes, type IDavDependencies } from "./dav.js";
 import type { IWebdavAppConfig } from "./types.js";
+
+/**
+ * @file End-to-end specs of the DAV verbs against a mocked herp API: the folder kinds, naming,
+ * writes, locks, loops, tenants and failure messages, and settings saved while the app runs.
+ */
 
 const KEY_ID = "660d1a0fefbaa42b368316dc";
 const APP_PASSWORD = `${KEY_ID}.s3cret`;
@@ -751,6 +756,93 @@ describe("static folders and nested entity lists", () => {
         const url = `/dav/Produkte/Daimler/A632/${encodeURIComponent(nfd)}/Druckdateien`;
         const response = await dav.inject({ method: "PROPFIND", url, headers: { authorization: AUTH, depth: "0" } });
         expect(response.statusCode).toBe(207);
+    });
+});
+
+// ── Settings applied while the app runs ──────────────────────────────────
+
+describe("settings saved while the app runs", () => {
+    let mockApi: FastifyInstance;
+    let dav: FastifyInstance;
+    let resolver: WebdavResolver;
+    let deps: IDavDependencies;
+    let state: IProductsState;
+    let traced: Array<unknown>;
+
+    beforeEach(async () => {
+        state = {
+            products: [
+                { _hid: PRODUCT_BANNER_XL, sku: "P-100", title: "Banner XL", printFiles: [] },
+                { _hid: PRODUCT_BANNER_S, sku: "P-101", title: "Banner S", printFiles: [] },
+            ],
+            listCalls: [],
+            updates: [],
+        };
+        mockApi = buildProductsApi(state);
+        await mockApi.listen({ port: 0, host: "127.0.0.1" });
+        const address = mockApi.server.address();
+        const port = typeof address === "object" && address ? address.port : 0;
+
+        dav = Fastify({ logger: false });
+        for (const method of ["PROPFIND", "PROPPATCH", "MKCOL", "LOCK"]) dav.addHttpMethod(method, { hasBody: true });
+        for (const method of ["COPY", "MOVE", "UNLOCK"]) dav.addHttpMethod(method);
+
+        const api = new HerpApi({ host: "http://127.0.0.1", port, routePrefix: "/api" });
+        resolver = new WebdavResolver(api, { mounts: [] });
+        traced = [];
+        const log = { info: (obj: unknown) => { traced.push(obj); }, warn: () => undefined, error: () => undefined };
+        deps = { api, resolver, locks: new LockManager(), log };
+        await dav.register(async (scope) => {
+            registerDavRoutes(scope, deps);
+        });
+        await dav.ready();
+    });
+
+    afterEach(async () => {
+        await dav.close();
+        await mockApi.close();
+    });
+
+    const rootListing = async (): Promise<string> =>
+        (await dav.inject({ method: "PROPFIND", url: "/dav", headers: { authorization: AUTH, depth: "1" } })).body;
+
+    it("serves the folders of new settings without a restart, and drops the old ones", async () => {
+        expect(await rootListing()).not.toContain("<D:displayname>Produkte</D:displayname>");
+
+        resolver.configure(NESTED_MOUNTS);
+        expect(await rootListing()).toContain("<D:displayname>Produkte</D:displayname>");
+
+        resolver.configure({ mounts: [{ name: "other", label: "Andere", entity: "masterdata__products" }] });
+        const listing = await rootListing();
+        expect(listing).toContain("<D:displayname>Andere</D:displayname>");
+        expect(listing).not.toContain("<D:displayname>Produkte</D:displayname>");
+    });
+
+    it("applies a new cache window and a new list limit", async () => {
+        const credentials = { keyId: KEY_ID, secret: "s3cret" };
+        resolver.configure({ ...NESTED_MOUNTS, listCacheTtlMs: 60_000 });
+        await resolver.resolve(credentials, "Produkte/Banner", 1);
+        await resolver.resolve(credentials, "Produkte/Banner", 1);
+        expect(state.listCalls).toHaveLength(1);
+
+        resolver.configure({ ...NESTED_MOUNTS, listCacheTtlMs: 0, listLimit: 1 });
+        await resolver.resolve(credentials, "Produkte/Banner", 1);
+        const banner = await resolver.resolve(credentials, "Produkte/Banner", 1);
+        expect(state.listCalls).toHaveLength(3);
+        expect(banner.children).toHaveLength(1);
+    });
+
+    it("switches the request trace on and off while the app runs", async () => {
+        await rootListing();
+        expect(traced).toHaveLength(0);
+
+        deps.traceRequests = true;
+        await rootListing();
+        expect(traced).toEqual([expect.objectContaining({ method: "PROPFIND", url: "/dav", status: 207 })]);
+
+        deps.traceRequests = false;
+        await rootListing();
+        expect(traced).toHaveLength(1);
     });
 });
 

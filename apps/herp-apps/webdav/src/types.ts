@@ -1,11 +1,11 @@
-/**
- * Configuration and wire types of the WebDAV app. Everything lives in
- * the app — the herp API stays untouched: the app resolves its
- * mount trees against the EXISTING generic content/asset endpoints, signed
- * per request with the end user's api key.
- */
-
 import type { Severity } from "./notifyCases.js";
+
+/**
+ * @file Configuration and wire types of the WebDAV app. Everything lives in the app — the herp API
+ * stays untouched: the app resolves its mount trees against the EXISTING generic content/asset
+ * endpoints, signed per request with the end user's api key. The mount tree comes from the app
+ * settings (`mounts`, see settings.ts and mounts/mountTree.ts).
+ */
 
 /** Failure-feedback config (channels back to herp). See NOTIFICATIONS.md. */
 export interface INotifyConfig {
@@ -21,7 +21,7 @@ export interface INotifyConfig {
     log?: boolean;
 }
 
-// ── Mount configuration (config.json → app.app.mounts) ──────────
+// ── Mount configuration (app setting `mounts`) ──────────
 
 /**
  * One node of a mount tree. The discriminator is which key is set:
@@ -127,9 +127,10 @@ export interface IMountConfig extends IMountChild {
     name: string;
 }
 
-/** App-specific configuration block (config.json → app.app). */
+/** The configuration the resolver and the notifier read, made from the app settings (settings.ts). */
 export interface IWebdavAppConfig {
-    id: string;
+    /** Not read. The old `app` block of config.json carried it. */
+    id?: string;
     /** Cap of one folder listing (WebDAV has no paging). Default 200. */
     listLimit?: number;
     /**
