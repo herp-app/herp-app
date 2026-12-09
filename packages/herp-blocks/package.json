@@ -16,12 +16,13 @@
     "lib"
   ],
   "dependencies": {
-    "herp-expressions": "workspace:*"
+    "herp-expressions": "workspace:*",
+    "herp-times": "workspace:*"
   },
   "scripts": {
     "build": "tsc",
     "typecheck": "tsc -p tsconfig.test.json",
-    "test": "pnpm run typecheck && tsx --test \"src/**/*.test.ts\""
+    "test": "pnpm run typecheck && tsx --test \"src/**/*.test.ts\" && TZ=America/Los_Angeles tsx --test \"src/format.test.ts\" && TZ=Pacific/Auckland tsx --test \"src/format.test.ts\""
   },
   "devDependencies": {
     "@types/node": "^24.1.0",

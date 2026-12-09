@@ -42,6 +42,7 @@ export {
     slotKey,
 } from "./bind.js";
 export { formatValue } from "./format.js";
+export type { IDateFormatting } from "./format.js";
 export type {
     IAppBlocks,
     IBlockRegistry,

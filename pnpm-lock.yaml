@@ -1684,6 +1684,9 @@ importers:
       herp-expressions:
         specifier: workspace:*
         version: link:../herp-expressions
+      herp-times:
+        specifier: workspace:*
+        version: link:../herp-times
     devDependencies:
       '@types/node':
         specifier: ^24.1.0

@@ -1,7 +1,7 @@
 import type { ResolverContext } from "herp-expressions";
 import type { Bound, Fallback, Inline, ISlotOverrides, ValueFormat } from "./types.js";
 import { hasExpressions, resolve } from "herp-expressions";
-import { formatValue } from "./format.js";
+import { formatValue, type IDateFormatting } from "./format.js";
 
 /**
  * @file Turns a block document's bound strings into values — shared by every
@@ -79,8 +79,8 @@ export function bind(value: Bound | undefined, scope: IBindScope): string {
     return typeof resolved === "string" ? resolved : String(resolved);
 }
 
-/** Where formatted values are printed for (locale, default currency). */
-export interface IFormatting {
+/** Where formatted values are printed for (locale, default currency) and how dates read. */
+export interface IFormatting extends IDateFormatting {
     locale: string;
     currency: string;
 }
@@ -100,7 +100,7 @@ export function bindFormatted(
     if (!format) return bind(value, scope);
     const raw = bindValue(value, scope);
     if (raw === undefined || raw === null || raw === "") return "";
-    return formatValue(raw, format, formatting.locale, formatting.currency) ?? bind(value, scope);
+    return formatValue(raw, format, formatting.locale, formatting.currency, formatting) ?? bind(value, scope);
 }
 
 /**
