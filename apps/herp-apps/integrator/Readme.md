@@ -215,6 +215,75 @@ sync:
 | `mapping[].fallbackColumns` | no | tried in order if `column` is empty |
 | `mapping[].mandatory` | no | row is skipped if this field ends up missing |
 | `mapping[].transform` | no | array of transformers, see below |
+| `deleteMissing` | no | `true`: after a complete run, delete the herp records whose source row is gone (see below) |
+
+#### Removing records whose row is gone (`deleteMissing`)
+
+```yaml
+sync:
+  toHerp:
+    keys:
+      column: ID
+      herp: averpId
+    deleteMissing: true
+    mapping:
+      - herp: averpId          # deleteMissing reads each row's key from this entry
+        column: ID
+        mandatory: true
+```
+
+After a complete bulk run of the table, the engine deletes every active record of the entity
+that carries the sync key (`keys.herp`) but whose key no source row of the run kept.
+
+- Every row read keeps its key, whatever happened to it: written, unchanged (hash
+  short-circuit), skipped by `skip.filter`, in conflict or in error. Its source row is there.
+- A row that the hooks drop with `skip: true` keeps nothing, so its record is deleted. A row
+  that a hook moves to another table leaves the old record behind this way.
+- A hook that returns `{ skip: true, keep: true }` drops the row but keeps its record. That is
+  for a transient miss, for example when a referenced variant or customer is not in herp yet.
+- Records without the key (made by hand in herp) and records matching `skip.filter` always stay.
+- Only a real bulk run deletes. A dry run, a probe (`skipHashShortcut`), a single-row (CDC) sync
+  and a run that ends with an error delete nothing.
+- A run that read no source row deletes nothing. So does a run in which a row has no readable key.
+  Both say why in the run report (kind `deleteMissingSkipped`).
+- The deletes go through the run's writer, so "Sync everything without workflows" deletes without
+  workflows too. Each deletion is a run-report row (kind `deleteMissing`, the record's hid as
+  value) and counts in the table status as `deletes`. herp deletes softly (`deleted: true`).
+
+Rules for the configuration:
+
+- Row tables only: `validateSyncTable` refuses it on `aggregate` and `createOnly` tables and
+  anywhere outside `sync.toHerp`.
+- A mapping entry must write `keys.herp`. An unchanged row never runs the full mapping, so the
+  engine reads its key from that entry. A key that only a hook sets is not enough.
+- The table must be the only source of records with this key in the entity. Records another
+  table writes with the same key field would count as missing.
+- The source should hold still during the run, like the AvERP copy of the night sync. The run
+  reads it page by page, and on a source that changes meanwhile a row can slip between two
+  pages. Its record would then be deleted.
+
+#### Children that follow their parent (`aggregate.followParent`)
+
+An aggregate table collects child rows into a field of a parent record (see
+[`examples/price-tiers.yml`](examples/price-tiers.yml)). On a live source, each child row's change
+event re-collects its group. That fails when the children change before the parent becomes visible
+to the parent's `id` query, for example when that query only takes records that are released:
+their events find nothing, and the release changes only the parent.
+
+```yaml
+# orderPositions.yml
+sync:
+  toHerp:
+    aggregate:
+      groupBy: ORDER_ID
+      followParent: orders   # the name of the parent's table
+```
+
+After a single row of the named table synced (its change event, a dead letter replay), every table
+that follows it collects the group whose key is that row's `keys.column` value. The followers run
+one after the other in their `syncOrder`, after the parent was written, so none misses it.
+An empty group clears the field. Bulk runs are unchanged. `followParent` must name a row table
+that syncs to herp. Boot logs a name that misses, and the table then does not follow.
 
 ### `sync.fromHerp`
 

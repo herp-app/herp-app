@@ -21,6 +21,11 @@ permissions:
     type: allow
     schema: Content__masterdata
     actions: [all]
+  # Takes effect only after the app installation is updated in herp.
+  - label: Invoices
+    type: allow
+    schema: Content__invoice
+    actions: [read, create, update]
   - label: Users
     type: allow
     schema: Content__system__users
@@ -36,3 +41,10 @@ permissions:
     type: allow
     schema: Special__content__createdFields
     actions: [update, create, all]
+  # The task "Sync everything without workflows" (the night sync) writes without starting
+  # workflows in herp. Needs a core with this permission. Takes effect only after the app
+  # installation is updated in herp.
+  - label: Write without starting workflows
+    type: allow
+    schema: Special__content__skipWorkflowTriggering
+    actions: [create, update, delete]

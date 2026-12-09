@@ -1,5 +1,12 @@
 import type { RestApiQueryString } from "herp-types";
 
+/**
+ * @file The herp client of the sync engine: lists, reads and writes content through the herp-app
+ * connector, re-shapes raw documents into the `{_hid, values}` envelope, and offers the signed
+ * generic REST access. A write may ask herp to start no workflow (`IHerpWriteOptions`), and
+ * `withoutWorkflowTriggering` wraps a client so that all of its writes do.
+ */
+
 export type HerpValues = Record<string, unknown>;
 
 export interface HerpContent {
@@ -38,13 +45,22 @@ export interface IHerpListOptions {
     sort?: string;
 }
 
+/**
+ * Options of a write. `skipWorkflowTriggering` asks herp to start no workflow for it (the night
+ * sync, whose derived values are rebuilt afterwards); herp grants it only with the special
+ * permission `Special__content__skipWorkflowTriggering`.
+ */
+export interface IHerpWriteOptions {
+    skipWorkflowTriggering?: boolean;
+}
+
 export interface IHerpClient {
     list(bundle: string, entity: string, opts: IHerpListOptions): Promise<{ data: HerpContent[] }>;
     listRaw(bundle: string, entity: string, opts: IHerpListOptions): Promise<{ data: HerpContent[] }>;
     get(hid: string): Promise<HerpContent | undefined>;
-    create(bundle: string, entity: string, values: HerpValues): Promise<HerpContent>;
-    update(hid: string, values: HerpValues): Promise<HerpContent>;
-    delete(hid: string): Promise<void>;
+    create(bundle: string, entity: string, values: HerpValues, options?: IHerpWriteOptions): Promise<HerpContent>;
+    update(hid: string, values: HerpValues, options?: IHerpWriteOptions): Promise<HerpContent>;
+    delete(hid: string, options?: IHerpWriteOptions): Promise<void>;
     /** Signed generic REST access for anything outside the content endpoints. */
     readonly rest: IHerpRest;
 }
@@ -74,14 +90,14 @@ export interface IHerpConnectorLike {
             opts: IHerpListOptions,
         ): Promise<{ data: Array<Record<string, unknown>> }>;
         get(hid: string): Promise<IConnectorDocument>;
-        create(bundle: string, entity: string, values: HerpValues): Promise<IConnectorDocument>;
+        create(bundle: string, entity: string, values: HerpValues, options?: IHerpWriteOptions): Promise<IConnectorDocument>;
         /**
          * One PUT that answers with the STORED document (flat, like listRaw) —
          * the write path the engine prefers: no read before, no re-fetch after.
          * Optional for older connectors; the client falls back to get + save.
          */
-        updateRaw?(hid: string, values: HerpValues): Promise<Record<string, unknown>>;
-        delete(hid: string): Promise<unknown>;
+        updateRaw?(hid: string, values: HerpValues, options?: IHerpWriteOptions): Promise<Record<string, unknown>>;
+        delete(hid: string, options?: IHerpWriteOptions): Promise<unknown>;
     };
     rest: IHerpRest;
 }
@@ -126,27 +142,48 @@ export function createHerpClientFromApp(app: { connector?: unknown }): IHerpClie
                 return undefined;
             }
         },
-        async create(bundle, entity, values) {
-            return c.create(bundle, entity, values);
+        async create(bundle, entity, values, options) {
+            return options ? c.create(bundle, entity, values, options) : c.create(bundle, entity, values);
         },
-        async update(hid, values) {
+        async update(hid, values, options) {
             // Preferred: a single PUT whose response is the stored document
             // (server-computed fields included) — the caller uses it as the
             // hash baseline, so no read before and no re-fetch after.
             if (typeof c.updateRaw === "function") {
-                const raw = await c.updateRaw(hid, values);
+                const raw = options ? await c.updateRaw(hid, values, options) : await c.updateRaw(hid, values);
                 return raw && typeof raw === "object" && "_hid" in raw ? toHerpContent(raw) : { _hid: hid, values };
             }
-            // Older connector: `.save()` on a fetched content (get + put).
+            // Older connector: `.save()` on a fetched content (get + put). It cannot send the flag, and
+            // a write that silently starts workflows would flood the queue, so it is refused.
+            if (options?.skipWorkflowTriggering) {
+                throw new Error(`update: this connector cannot write ${hid} without starting workflows`);
+            }
             const existing = await c.get(hid);
             if (!existing) throw new Error(`update: ${hid} not found`);
             existing.values = { ...existing.values, ...values };
             await existing.save();
             return existing;
         },
-        async delete(hid) {
-            await c.delete(hid);
+        async delete(hid, options) {
+            await (options ? c.delete(hid, options) : c.delete(hid));
         },
         rest: connector.rest,
+    };
+}
+
+/**
+ * The client a run without workflow triggers writes through: every create, update and delete asks
+ * herp to start no workflow, reads and the generic REST access go to the wrapped client unchanged.
+ */
+export function withoutWorkflowTriggering(client: IHerpClient): IHerpClient {
+    const quiet: IHerpWriteOptions = { skipWorkflowTriggering: true };
+    return {
+        list: (bundle, entity, opts) => client.list(bundle, entity, opts),
+        listRaw: (bundle, entity, opts) => client.listRaw(bundle, entity, opts),
+        get: (hid) => client.get(hid),
+        create: (bundle, entity, values) => client.create(bundle, entity, values, quiet),
+        update: (hid, values) => client.update(hid, values, quiet),
+        delete: (hid) => client.delete(hid, quiet),
+        rest: client.rest,
     };
 }

@@ -166,6 +166,15 @@ export interface ISyncTableAggregate {
      * `keys.herpField: priceTable.tiers`). The rest of the parent stays as it is.
      */
     parentValues?: Record<string, unknown>;
+    /**
+     * Name of the row table this aggregation follows. After a single row of that table synced
+     * (its change event, a dead letter replay), the group whose key is that row's `keys.column`
+     * value is collected again, right after the parent and in syncOrder with the other followers.
+     * For children that change in the source before their parent becomes visible to the parent's
+     * `id` query (the parent's query only takes records that are released later): the parent's
+     * change is then the only signal they get, and the order means none of them misses its parent.
+     */
+    followParent?: string;
     /** Mapping entries applied to each child row to build one array item. */
     item: Array<IMappingEntry>;
 }
@@ -228,6 +237,20 @@ export interface ISyncTableToHerp {
      * `keys.herp`, hence incompatible with `createOnly`.
      */
     skip?: { filter: Record<string, unknown> };
+    /**
+     * Remove herp records whose source row is gone. After a complete bulk run (every source row read;
+     * never in a dry run, a probe, a single-row sync or a run that failed) the engine deletes every
+     * active record of the entity that carries the sync key (`keys.herp`) when no row of the run
+     * kept that key. Every row read keeps its key, whatever happened to it (written, unchanged,
+     * filter-skipped, in conflict, in error), except a row the hooks drop with `skip: true`: its
+     * record counts as missing, unless the hook also returns `keep: true`. Records without the key and records matching `skip.filter` are never
+     * deleted. A run that read no row, or a row whose key cannot be read, deletes nothing. The key of
+     * a row comes from the mapping entries that write `keys.herp`, so one is required. Deletes go
+     * through the run's writer (quiet in a run without workflows), are counted as `deletes` and
+     * reported per record (kind `deleteMissing`). Row tables only: incompatible with `aggregate`
+     * and `createOnly`. The table must be the only source of records with this key in the entity.
+     */
+    deleteMissing?: boolean;
     /** Row-level mapping; may be omitted when `aggregate` is set. */
     mapping?: Array<IMappingEntry>;
     aggregate?: ISyncTableAggregate;

@@ -326,6 +326,18 @@ export function validateSyncTable(input: unknown, filename?: string): ISyncTable
     }
 
     const sync = input.sync as Record<string, unknown>;
+
+    // deleteMissing compares the rows of a toHerp run with the herp records, so it only exists
+    // under sync.toHerp. Anywhere else (also on a table without toHerp) it is refused, not ignored.
+    const misplacedDeleteMissing: Array<[string, unknown]> = [
+        ["deleteMissing", input],
+        ["sync.deleteMissing", sync],
+        ["sync.fromHerp.deleteMissing", sync.fromHerp],
+    ];
+    for (const [path, holder] of misplacedDeleteMissing) {
+        if (isObject(holder) && holder.deleteMissing !== undefined)
+            issues.push({ path, message: "belongs under sync.toHerp (it needs a toHerp block)" });
+    }
     if (!sync.toHerp && !sync.fromHerp)
         issues.push({ path: "sync", message: "must define at least one of toHerp / fromHerp" });
 
@@ -385,6 +397,34 @@ export function validateSyncTable(input: unknown, filename?: string): ISyncTable
                 }
             }
 
+            // deleteMissing: records whose source row is gone are deleted after a complete bulk run.
+            // It needs the herp key of every row read, including unchanged ones the mapping never
+            // runs for, so the key must come from a mapping entry. Aggregates write into parent
+            // records they do not own, and createOnly tables have no key to find records by.
+            if (th.deleteMissing !== undefined && typeof th.deleteMissing !== "boolean") {
+                issues.push({ path: "sync.toHerp.deleteMissing", message: "must be boolean when set" });
+            } else if (th.deleteMissing === true) {
+                if (th.aggregate !== undefined)
+                    issues.push({
+                        path: "sync.toHerp.deleteMissing",
+                        message: "incompatible with aggregate (the parent records belong to another table)",
+                    });
+                if (th.createOnly === true)
+                    issues.push({
+                        path: "sync.toHerp.deleteMissing",
+                        message: "incompatible with createOnly (no herp-side key to find records by)",
+                    });
+                else if (
+                    th.aggregate === undefined &&
+                    isString(th.keys?.herp) &&
+                    !(Array.isArray(th.mapping) && th.mapping.some((m: unknown) => isObject(m) && m.herp === th.keys.herp))
+                )
+                    issues.push({
+                        path: "sync.toHerp.deleteMissing",
+                        message: "needs a mapping entry for keys.herp (the key of every row read is taken from it)",
+                    });
+            }
+
             // Child-table aggregation: rows GROUP into an array field on a
             // parent herp record; the row-level `mapping` may then be omitted.
             if (th.aggregate !== undefined) {
@@ -422,6 +462,12 @@ export function validateSyncTable(input: unknown, filename?: string): ISyncTable
                         issues.push({
                             path: "sync.toHerp.aggregate.parentValues",
                             message: "must be object (field path → value) when set",
+                        });
+                    // Whether the named table exists and is a row table needs all tables: Sync checks it at boot.
+                    if (agg.followParent !== undefined && (!isString(agg.followParent) || agg.followParent.trim() === ""))
+                        issues.push({
+                            path: "sync.toHerp.aggregate.followParent",
+                            message: "must be the name of a table when set",
                         });
                     // The engine fetches each group through byGroup — the old
                     // full-table-scan fallback is gone, so the query is now

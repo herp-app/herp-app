@@ -10,7 +10,8 @@ import { refuseProbeWhenBusy } from "./sync/probeGuard.js";
 
 /**
  * @file Entry of the integrator app. It loads the sync tables and registers
- * the app's tasks. There are tasks to sync all, show the source status and
+ * the app's tasks. There are tasks to sync all (also without starting workflows
+ * in herp, for the night sync), show the source status and
  * clear the cache. Each table gets a sync, a dry run and a probe task. The
  * cluster dry run is added only when configuration/cluster.cjs exists and
  * loads.
@@ -57,7 +58,8 @@ syncAllTask.onStart(async () => {
     return { done: false, data: await sync.status() };
 });
 
-syncAllTask.onStatus(async () => {
+/** The status of a syncAll run, for both syncAll tasks. */
+const syncAllStatus = async () => {
     const status = await sync.status();
     // `done` is sourced from a single authoritative flag instead of guessing
     // from per-table statuses, which would mis-report tables that don't have
@@ -67,7 +69,29 @@ syncAllTask.onStatus(async () => {
         percentage: sync.overallPercentage(),
         data: status,
     };
+};
+
+syncAllTask.onStatus(syncAllStatus);
+
+// The night sync: the same run, but herp starts no workflow for its writes. The nightly rebuilds the
+// derived values afterwards on purpose. Needs Special__content__skipWorkflowTriggering (manifest).
+const syncAllQuietTask = app.task<ISyncTableStatus[]>({
+    name: "syncAllWithoutWorkflows",
+    title: "Sync everything without workflows",
+    path: "/sync/all-without-workflows",
+    confirmDialogText:
+        "Do you really want to sync all datasets without starting workflows in herp? Values that workflows derive (prices, totals) are not updated by this run.",
+    confirmDialogTitle: "Sync all data without workflows",
+    confirmDialogButtonText: "Start",
 });
+
+syncAllQuietTask.onStart(async () => {
+    // Like syncAll: a run already in flight is reused, whatever option it was started with.
+    sync.syncAll({ skipWorkflowTriggering: true });
+    return { done: false, data: await sync.status() };
+});
+
+syncAllQuietTask.onStatus(syncAllStatus);
 
 /** One entry per configured service: reachable or not, and what the adapter knows about its source. */
 export interface ISourceStatus {

@@ -40,7 +40,7 @@ field path on error, so iterate until the warnings disappear.
 
 Every run (`syncAll`, `syncByTable`) collects unresolved events — `resolve` /
 `resolveMultiple` fallback hits, mandatory-miss skips, unmappable `measure`
-units, aggregation parent misses — plus any rows custom `valueFnc` code adds
+units, aggregation parent misses, records deleted by `deleteMissing` — plus any rows custom `valueFnc` code adds
 via its third argument (the pre-scoped report sink). At run end the engine
 writes one `configuration/reports/<syncName>-<runId>.csv` per table that has
 rows; path and row count appear in the table's status / task output.

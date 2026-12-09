@@ -13,7 +13,7 @@ import { validateSyncTable } from "./validateSyncTable.js";
  * a yml references must actually exist in configuration/sync.cjs — a missing
  * function is only a console warning at runtime (silent pass-through), which
  * is exactly how the archived production config shipped broken tax and
- * username transforms.
+ * username transforms. A `followParent` must name a row table that syncs to herp.
  *
  * config.json is deliberately NOT touched here: it holds credentials and is
  * not versioned, so CI never sees it.
@@ -88,5 +88,18 @@ describe("configuration yml files", () => {
             return validateSyncTable(raw, file).name;
         });
         expect(new Set(names).size).toBe(names.length);
+    });
+
+    it("every followParent names a row table that syncs to herp", () => {
+        // Boot only logs a name that misses (the table then does not follow): a typo would leave
+        // the children of a live change behind without a failing run.
+        const tables = files.map((file) => validateSyncTable(yaml.load(Fs.readFileSync(Path.join(configurationDir, file), "utf8")), file));
+        const wrong = tables.flatMap((table) => {
+            const parentName = table.sync.toHerp?.aggregate?.followParent;
+            if (parentName === undefined) return [];
+            const parent = tables.find((candidate) => candidate.name === parentName);
+            return parent?.sync.toHerp && !parent.sync.toHerp.aggregate ? [] : [`${table.name}: followParent "${parentName}"`];
+        });
+        expect(wrong).toEqual([]);
     });
 });

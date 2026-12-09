@@ -1,16 +1,20 @@
-import { describe, it, expect } from "@jest/globals";
+import { describe, it, expect, jest } from "@jest/globals";
 import { contentTypeOf, toHid } from "herp-types";
-import { createHerpClientFromApp, type IHerpConnectorLike, type IHerpRest } from "./HerpClient.js";
+import { createHerpClientFromApp, withoutWorkflowTriggering, type IHerpConnectorLike, type IHerpRest } from "./HerpClient.js";
+import { InMemoryHerpClient } from "./InMemoryHerpClient.js";
 
 /**
  * @file Covers `createHerpClientFromApp`. A fake connector records the calls the specs check, so
- * they can see which content and rest calls the client makes and what it gives back.
+ * they can see which content and rest calls the client makes and what it gives back, the write
+ * options (start no workflow) included. `withoutWorkflowTriggering` wraps a client so that every
+ * write of it asks to start no workflow.
  */
 
 interface RecordedCall {
     method: string;
     path: string;
     body?: unknown;
+    options?: unknown;
 }
 
 function buildFakeConnector(): { connector: IHerpConnectorLike; calls: RecordedCall[] } {
@@ -53,15 +57,16 @@ function buildFakeConnector(): { connector: IHerpConnectorLike; calls: RecordedC
                 return { _hid: hid, values: { name: "x" }, async save() {} };
             },
             // Mirrors the REAL api: the PUT answers with the stored FLAT document.
-            async updateRaw(hid, values) {
-                calls.push({ method: "content.updateRaw", path: hid, body: values });
+            async updateRaw(hid, values, options) {
+                calls.push({ method: "content.updateRaw", path: hid, body: values, ...(options ? { options } : {}) });
                 return { _hid: hid, ...values, computed: "by-server" };
             },
-            async create(bundle, entity, values) {
+            async create(bundle, entity, values, options) {
+                calls.push({ method: "content.create", path: `${bundle}/${entity}`, body: values, ...(options ? { options } : {}) });
                 return { _hid: toHid(contentTypeOf(bundle, entity), "1"), values, async save() {} };
             },
-            async delete(hid) {
-                calls.push({ method: "content.delete", path: hid });
+            async delete(hid, options) {
+                calls.push({ method: "content.delete", path: hid, ...(options ? { options } : {}) });
                 return {};
             },
         },
@@ -73,6 +78,31 @@ function buildFakeConnector(): { connector: IHerpConnectorLike; calls: RecordedC
 describe("createHerpClientFromApp", () => {
     it("throws when the connector is not available", () => {
         expect(() => createHerpClientFromApp({})).toThrow(/connector/);
+    });
+
+    it("hands the option to start no workflow to the connector's create, update and delete", async () => {
+        const { connector, calls } = buildFakeConnector();
+        const client = createHerpClientFromApp({ connector });
+        const quiet = { skipWorkflowTriggering: true };
+
+        await client.create("masterdata", "things", { name: "a" }, quiet);
+        await client.update("Content__masterdata__things.1", { name: "b" }, quiet);
+        await client.delete("Content__masterdata__things.1", quiet);
+
+        expect(calls.map((call) => [call.method, call.options])).toEqual([
+            ["content.create", quiet],
+            ["content.updateRaw", quiet],
+            ["content.delete", quiet],
+        ]);
+    });
+
+    it("refuses a write without workflows on a connector that cannot send the flag", async () => {
+        const { connector } = buildFakeConnector();
+        delete (connector.content as { updateRaw?: unknown }).updateRaw;
+        const client = createHerpClientFromApp({ connector });
+
+        await expect(client.update("Content__masterdata__things.1", { name: "b" }, { skipWorkflowTriggering: true }))
+            .rejects.toThrow(/workflow/);
     });
 
     it("exposes delete on the content surface", async () => {
@@ -153,3 +183,23 @@ describe("createHerpClientFromApp", () => {
     });
 });
 
+describe("withoutWorkflowTriggering", () => {
+    it("asks every write of the wrapped client to start no workflow and leaves the reads alone", async () => {
+        const herp = new InMemoryHerpClient();
+        const quiet = withoutWorkflowTriggering(herp);
+        const create = jest.spyOn(herp, "create");
+        const update = jest.spyOn(herp, "update");
+        const remove = jest.spyOn(herp, "delete");
+
+        const created = await quiet.create("masterdata", "things", { name: "a" });
+        await quiet.update(created._hid, { name: "b" });
+        expect((await quiet.listRaw("masterdata", "things", {})).data[0]?.values.name).toBe("b");
+        await quiet.delete(created._hid);
+
+        const flag = { skipWorkflowTriggering: true };
+        expect(create.mock.calls[0]?.[3]).toEqual(flag);
+        expect(update.mock.calls[0]?.[2]).toEqual(flag);
+        expect(remove.mock.calls[0]?.[1]).toEqual(flag);
+        expect(quiet.rest).toBe(herp.rest);
+    });
+});

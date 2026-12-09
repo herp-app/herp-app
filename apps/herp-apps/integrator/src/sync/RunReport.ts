@@ -1,6 +1,11 @@
 import Fs from "node:fs";
 import Path from "node:path";
 
+/**
+ * @file The run report of a sync run: the unresolved events of every table (and the records
+ * `deleteMissing` deleted), written as one CSV per table at the end of the run.
+ */
+
 /** One line of a per-run report CSV. */
 export interface IReportEntry {
     /** ISO timestamp the entry was recorded at. */
@@ -12,8 +17,9 @@ export interface IReportEntry {
     rowId: string;
     /**
      * Event kind. Engine-recorded kinds: `resolveFallback`, `mandatoryMiss`,
-     * `unmappableUnit`, `invalidAmount`, `parentMiss`. Custom `valueFnc` code
-     * may use any kind (conventionally `custom`).
+     * `unmappableUnit`, `invalidAmount`, `parentMiss`, `deleteMissing` (a record
+     * deleted because its row is gone) and `deleteMissingSkipped` (why a run
+     * deleted nothing). Custom `valueFnc` code may use any kind (conventionally `custom`).
      */
     kind: string;
     /** The herp field / source column concerned, if any. */
