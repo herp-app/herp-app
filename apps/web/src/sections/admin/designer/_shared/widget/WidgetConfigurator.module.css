@@ -1,0 +1,106 @@
+/**
+ * @file Styles of the widget configurator (herp-ui, handover 10.10): the three columns (widget types,
+ * preview, settings; with a layout editor the outer columns stay between 220px and 300px), their
+ * dividing lines, the title row, the bordered boxes around the preview, test value, settings and
+ * variants, the layout dialog's body, the button column and the empty state with its faint, larger
+ * widgets icon.
+ */
+
+.grid {
+    display: grid;
+    grid-template-columns: minmax(240px, 1fr) 2fr 2fr;
+    gap: var(--herp-space-2);
+    min-height: 400px;
+}
+
+.grid[data-layout] {
+    grid-template-columns: minmax(220px, 300px) 1fr minmax(220px, 300px);
+}
+
+.typeColumn {
+    padding-right: var(--herp-space-2);
+    border-right: 1px solid var(--herp-color-divider);
+}
+
+.check {
+    color: var(--herp-color-primary-text);
+}
+
+.previewColumn {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding-right: var(--herp-space-2);
+    border-right: 1px solid var(--herp-color-divider);
+}
+
+.settingsColumn {
+    padding-left: var(--herp-space-1);
+}
+
+.titleRow {
+    display: flex;
+    align-items: center;
+    gap: var(--herp-space-1);
+    margin-bottom: var(--herp-space-1);
+}
+
+.divider {
+    margin-block: var(--herp-space-2);
+}
+
+.dividerSmall {
+    margin-block: var(--herp-space-1);
+}
+
+.box {
+    padding: var(--herp-space-2);
+    border: 1px solid var(--herp-color-divider);
+    border-radius: var(--herp-radius-sm);
+    background-color: var(--herp-color-surface-paper);
+}
+
+.boxSurface {
+    background-color: var(--herp-color-surface);
+}
+
+.section {
+    margin-top: var(--herp-space-2);
+}
+
+.layoutModalBody {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow: hidden;
+}
+
+.buttons {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-1);
+}
+
+.empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    color: var(--herp-color-text-muted);
+    text-align: center;
+}
+
+.emptyPadded {
+    padding-inline: var(--herp-space-2);
+}
+
+.emptyIcon {
+    margin-bottom: var(--herp-space-1);
+    font-size: calc(var(--herp-size-icon-lg) * 1.33);
+    opacity: 0.3;
+}
+
+.emptyIconLarge {
+    font-size: calc(var(--herp-size-icon-lg) * 2);
+}

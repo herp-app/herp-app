@@ -1,14 +1,6 @@
 import type { IField, IFieldWidget, ISchema, IListResponse } from 'herp-types';
-import { Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, IconButton, Text } from "herp-ui";
+import { Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Icon, IconButton, Text, Tooltip } from "herp-ui";
 import { fieldTypeOf } from 'herp-types';
-import {
-    Box,
-    Tooltip,
-} from '@mui/material';
-import RestartAltIcon from '@mui/icons-material/RestartAlt';
-import WidgetsIcon from '@mui/icons-material/Widgets';
-import AltRouteIcon from '@mui/icons-material/AltRoute';
-import CallSplitIcon from '@mui/icons-material/CallSplit';
 import { useMemo, useState } from 'react';
 import T, { useT } from '../../../../../components/translation/Translation';
 import { Modal } from '../../../../../app/modal/Modal';
@@ -22,10 +14,12 @@ import useConfiguration from '../../../../../utils/useConfiguration';
 import { WidgetConfigurator } from './WidgetConfigurator';
 import btn from "../../../../../ui/buttons/buttonLayout.module.css";
 import u from "../../../../../ui/layout/utils.module.css";
+import styles from './WidgetChooser.module.css';
 
 /**
  * @file The widget chooser for the variants of a block widget. Each variant shows its default widget
- * or a widget that is set only for this block widget.
+ * or a widget that is set only for this block widget. Built on herp-ui (handover 10.10), with the
+ * widget chooser's styles.
  */
 
 /**
@@ -101,7 +95,7 @@ export function BlockVariantsSection({
     }
 
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+        <div className={styles.variants}>
             {variantList.map(({ key, subField }) => {
                 const variantHid = String(subField._hid);
                 return (
@@ -115,7 +109,7 @@ export function BlockVariantsSection({
                     />
                 );
             })}
-        </Box>
+        </div>
     );
 }
 
@@ -189,16 +183,16 @@ function VariantRow({ label, subField, mode, overrideHid, onSetOverride }: Varia
     const buttonLabel = typeLabel ?? (isOverridden ? <T>Custom widget</T> : <T>Default</T>);
 
     return (
-        <Box>
+        <div>
             <Text className={`${u.block} ${u.mb05}`} variant="caption" color="muted">
                 <T>{label}</T>
             </Text>
-            <Box sx={{ display: 'flex', gap: 0.5 }}>
+            <div className={styles.row}>
                 <Tooltip title={<T>{isOverridden ? 'Overridden for this position' : 'Default widget (applies everywhere)'}</T>}>
                     <Button
                         variant="outlined"
                         size="small"
-                        startIcon={isOverridden ? <AltRouteIcon /> : <WidgetsIcon />}
+                        startIcon={<Icon name={isOverridden ? 'alt_route' : 'widgets'} size="md" />}
                         onClick={() => {
                             if (isOverridden) setEditTarget({ hidOverride: overrideHid, isDefault: false });
                             else setWarnOpen(true);
@@ -210,18 +204,18 @@ function VariantRow({ label, subField, mode, overrideHid, onSetOverride }: Varia
                 </Tooltip>
                 {isOverridden ? (
                     <Tooltip title={<T>Reset to variant default</T>}>
-                        <IconButton size="small" onClick={() => onSetOverride(undefined)}>
-                            <RestartAltIcon fontSize="small" />
+                        <IconButton size="small" aria-label={t('Reset to variant default')} onClick={() => onSetOverride(undefined)}>
+                            <Icon name="restart_alt" size="md" />
                         </IconButton>
                     </Tooltip>
                 ) : (
                     <Tooltip title={<T>Override for this position</T>}>
-                        <IconButton size="small" onClick={handleOverride}>
-                            <CallSplitIcon fontSize="small" />
+                        <IconButton size="small" aria-label={t('Override for this position')} onClick={handleOverride}>
+                            <Icon name="call_split" size="md" />
                         </IconButton>
                     </Tooltip>
                 )}
-            </Box>
+            </div>
 
             <Dialog role="alertdialog" open={warnOpen} onClose={() => setWarnOpen(false)} maxWidth="xs" fullWidth>
                 <DialogTitle><T>Edit the variant's default widget?</T></DialogTitle>
@@ -246,7 +240,7 @@ function VariantRow({ label, subField, mode, overrideHid, onSetOverride }: Varia
                 onApply={() => setEditTarget(null)}
                 onClose={() => setEditTarget(null)}
             >
-                <Box sx={{ height: '100%', p: 2, boxSizing: 'border-box' }}>
+                <div className={styles.dialogBody}>
                     {editTarget && (
                         <WidgetConfigurator
                             hid={String(subField._hid)}
@@ -256,8 +250,8 @@ function VariantRow({ label, subField, mode, overrideHid, onSetOverride }: Varia
                             {...(editTarget.isDefault ? {} : { existingWidgetHidOverride: editTarget.hidOverride, nameMode: 'variant' as const })}
                         />
                     )}
-                </Box>
+                </div>
             </Modal>
-        </Box>
+        </div>
     );
 }

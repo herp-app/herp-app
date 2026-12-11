@@ -1,16 +1,6 @@
 import type { IField, IFieldsInputWidgetProps, IFieldTypeInformation, IFieldWidget, IListResponse } from 'herp-types';
-import { Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, IconButton, Text } from "herp-ui";
+import { Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Icon, IconButton, Text, Tooltip } from "herp-ui";
 import { fieldTypeOf } from 'herp-types';
-import {
-    Box,
-    Tooltip,
-} from '@mui/material';
-import CloseIcon from '@mui/icons-material/Close';
-import LockIcon from '@mui/icons-material/Lock';
-import WidgetsIcon from '@mui/icons-material/Widgets';
-import AltRouteIcon from '@mui/icons-material/AltRoute';
-import CallSplitIcon from '@mui/icons-material/CallSplit';
-import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import React, { createContext, useContext, useMemo, useState } from 'react';
 import T, { useT } from '../../../../../components/translation/Translation';
 import useConfiguration from '../../../../../utils/useConfiguration';
@@ -25,10 +15,12 @@ import type { WidgetTypeEntry } from '../save/widgetTypeEntry';
 import { WidgetConfigurator } from './WidgetConfigurator';
 import btn from "../../../../../ui/buttons/buttonLayout.module.css";
 import u from "../../../../../ui/layout/utils.module.css";
+import styles from './WidgetChooser.module.css';
 
 /**
  * @file The widget chooser of a field settings panel, one per role (input or display). It shows the
- * default widget of the field or a widget that is set only for this placement.
+ * default widget of the field or a widget that is set only for this placement. Built on herp-ui
+ * (handover 10.10).
  */
 
 /**
@@ -170,15 +162,15 @@ function WidgetChooser(props: Props) {
 
     if (locked) {
         return (
-            <Box sx={{ my: 1 }}>
+            <div className={styles.chooser}>
                 <Text className={`${u.block} ${u.mb05}`} variant="caption" color="muted">
                     <T>{caption}</T>
                 </Text>
-                <Button variant="outlined" size="small" startIcon={<LockIcon />} disabled
+                <Button variant="outlined" size="small" startIcon={<Icon name="lock" size="md" />} disabled
                     fullWidth className={btn.startAligned}>
                     <T>Managed by parent multiple field</T>
                 </Button>
-            </Box>
+            </div>
         );
     }
 
@@ -213,17 +205,17 @@ function WidgetChooser(props: Props) {
         }
     };
 
-    const stateIcon = isOverridden ? <AltRouteIcon /> : <WidgetsIcon />;
+    const stateIcon = <Icon name={isOverridden ? 'alt_route' : 'widgets'} size="md" />;
     const stateTooltip = isOverridden ? 'Overridden for this placement' : 'Default widget (applies everywhere)';
     const buttonLabel = typeLabel ?? (isOverridden ? <T>Custom widget</T> : <T>Default</T>);
 
     return (
         <>
-            <Box sx={{ my: 1 }}>
+            <div className={styles.chooser}>
                 <Text className={`${u.block} ${u.mb05}`} variant="caption" color="muted">
                     <T>{caption}</T>
                 </Text>
-                <Box sx={{ display: 'flex', gap: 0.5 }}>
+                <div className={styles.row}>
                     <Tooltip title={<T>{stateTooltip}</T>}>
                         <Button
                             variant="outlined"
@@ -242,19 +234,19 @@ function WidgetChooser(props: Props) {
 
                     {isOverridden ? (
                         <Tooltip title={<T>Reset to default widget</T>}>
-                            <IconButton size="small" onClick={() => dispatchPlacement(undefined)}>
-                                <RestartAltIcon fontSize="small" />
+                            <IconButton size="small" aria-label={t('Reset to default widget')} onClick={() => dispatchPlacement(undefined)}>
+                                <Icon name="restart_alt" size="md" />
                             </IconButton>
                         </Tooltip>
                     ) : canOverride ? (
                         <Tooltip title={<T>Override for this placement</T>}>
-                            <IconButton size="small" onClick={handleOverride}>
-                                <CallSplitIcon fontSize="small" />
+                            <IconButton size="small" aria-label={t('Override for this placement')} onClick={handleOverride}>
+                                <Icon name="call_split" size="md" />
                             </IconButton>
                         </Tooltip>
                     ) : null}
-                </Box>
-            </Box>
+                </div>
+            </div>
 
             {/* "Edit default" confirmation — editing the default changes every
                 placement, so offer overriding here instead. */}
@@ -283,7 +275,7 @@ function WidgetChooser(props: Props) {
                 onApply={() => setEditTarget(null)}
                 onClose={() => setEditTarget(null)}
             >
-                <Box sx={{ height: '100%', p: 2, boxSizing: 'border-box' }}>
+                <div className={styles.dialogBody}>
                     {editTarget && (
                         <WidgetConfigurator
                             hid={ctx.outerFieldHid}
@@ -297,7 +289,7 @@ function WidgetChooser(props: Props) {
                             {...(editTarget.isDefault ? {} : { existingWidgetHidOverride: editTarget.hidOverride, nameMode: 'variant' as const })}
                         />
                     )}
-                </Box>
+                </div>
             </Modal>
         </>
     );

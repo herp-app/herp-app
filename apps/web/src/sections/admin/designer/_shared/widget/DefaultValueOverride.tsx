@@ -1,6 +1,5 @@
 import type { IField, IFieldsInputWidgetProps } from 'herp-types';
 import { Text } from "herp-ui";
-import { Box } from '@mui/material';
 import { useContext, useMemo } from 'react';
 import T from '../../../../../components/translation/Translation';
 import FieldPreview from '../field/FieldPreview';
@@ -15,6 +14,9 @@ import u from "../../../../../ui/layout/utils.module.css";
  * field will use in production. Mounts via `<FieldPreview>` (input mode), so
  * widget-config changes flow through `FieldPreview`'s own resetSignal path
  * — no parent-form remount needed when the chosen widget changes.
+ *
+ * @file Default value input of the field settings, shown in the field's own input widget (herp-ui,
+ * handover 10.10).
  */
 function DefaultValueOverride(props: IFieldsInputWidgetProps<unknown>) {
     const { value, onChange, field: settingsField } = props;
@@ -35,7 +37,7 @@ function DefaultValueOverride(props: IFieldsInputWidgetProps<unknown>) {
     if (!ctx || !fieldForPreview) return null;
 
     return (
-        <Box sx={{ my: 1 }}>
+        <div className={u.my1}>
             <Text className={`${u.block} ${u.mb05}`} variant="caption" color="muted">
                 <T>{settingsField.label}</T>
             </Text>
@@ -45,7 +47,7 @@ function DefaultValueOverride(props: IFieldsInputWidgetProps<unknown>) {
                 initialValue={value}
                 onValueChange={(v) => onChange(v)}
             />
-        </Box>
+        </div>
     );
 }
 

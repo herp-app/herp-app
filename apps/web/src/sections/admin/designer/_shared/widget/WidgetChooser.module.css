@@ -1,0 +1,27 @@
+/**
+ * @file Styles of the widget chooser (herp-ui, handover 10.10): the chooser block with space above
+ * and below, the row of the widget button and its override / reset button, and the configurator
+ * dialog's padded body. Also used by the item widget chooser and the block variants list (a column of
+ * variant rows).
+ */
+
+.chooser {
+    margin-block: var(--herp-space-1);
+}
+
+.row {
+    display: flex;
+    gap: var(--herp-space-0-5);
+}
+
+.dialogBody {
+    box-sizing: border-box;
+    height: 100%;
+    padding: var(--herp-space-2);
+}
+
+.variants {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-1-5);
+}

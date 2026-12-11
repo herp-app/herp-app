@@ -1,14 +1,7 @@
 import type { IField, IFieldsInputWidgetProps, IFieldWidget, IListResponse, IValues } from 'herp-types';
-import { Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, IconButton, Text } from "herp-ui";
+import { Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Icon, IconButton, Text, Tooltip } from "herp-ui";
 import { fieldTypeOf } from 'herp-types';
 import type { ComponentType } from 'react';
-import {
-    Box,
-    Tooltip,
-} from '@mui/material';
-import WidgetsIcon from '@mui/icons-material/Widgets';
-import AltRouteIcon from '@mui/icons-material/AltRoute';
-import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import { useMemo, useState } from 'react';
 import T, { useT } from '../../../../../components/translation/Translation';
 import { Modal } from '../../../../../app/modal/Modal';
@@ -21,10 +14,12 @@ import type { WidgetTypeEntry } from '../save/widgetTypeEntry';
 import { WidgetConfigurator, type WidgetMode } from './WidgetConfigurator';
 import btn from "../../../../../ui/buttons/buttonLayout.module.css";
 import u from "../../../../../ui/layout/utils.module.css";
+import styles from './WidgetChooser.module.css';
 
 /**
  * @file The widget chooser for the items of a multiple field. It shows the default widget of the
- * items field or a widget that is set only for this multiple widget.
+ * items field or a widget that is set only for this multiple widget. Built on herp-ui (handover
+ * 10.10), with the widget chooser's styles.
  */
 
 /**
@@ -147,17 +142,17 @@ function ItemWidgetChooserButtonInner({ mode, items, value, onChange }: ItemWidg
         });
     };
 
-    const stateIcon = isOverridden ? <AltRouteIcon /> : <WidgetsIcon />;
+    const stateIcon = <Icon name={isOverridden ? 'alt_route' : 'widgets'} size="md" />;
     const stateTooltip = isOverridden ? 'Overridden for this widget' : 'Item default widget (applies to every item)';
     const buttonLabel = typeLabel ?? (isOverridden ? <T>Custom item widget</T> : <T>Item default</T>);
 
     return (
         <>
-            <Box sx={{ my: 1 }}>
+            <div className={styles.chooser}>
                 <Text className={`${u.block} ${u.mb05}`} variant="caption" color="muted">
                     <T>Item widget</T>
                 </Text>
-                <Box sx={{ display: 'flex', gap: 0.5 }}>
+                <div className={styles.row}>
                     <Tooltip title={<T>{stateTooltip}</T>}>
                         <Button
                             variant="outlined"
@@ -174,13 +169,13 @@ function ItemWidgetChooserButtonInner({ mode, items, value, onChange }: ItemWidg
                     </Tooltip>
                     {isOverridden && (
                         <Tooltip title={<T>Reset to item default</T>}>
-                            <IconButton size="small" onClick={() => onChange(undefined)}>
-                                <RestartAltIcon fontSize="small" />
+                            <IconButton size="small" aria-label={t('Reset to item default')} onClick={() => onChange(undefined)}>
+                                <Icon name="restart_alt" size="md" />
                             </IconButton>
                         </Tooltip>
                     )}
-                </Box>
-            </Box>
+                </div>
+            </div>
 
             {/* Default state → edit the item's shared default or override here. */}
             <Dialog role="alertdialog" open={warnOpen} onClose={() => setWarnOpen(false)} maxWidth="xs" fullWidth>
@@ -209,7 +204,7 @@ function ItemWidgetChooserButtonInner({ mode, items, value, onChange }: ItemWidg
                     onApply={() => setEditTarget(null)}
                     onClose={() => setEditTarget(null)}
                 >
-                    <Box sx={{ height: '100%', p: 2, boxSizing: 'border-box' }}>
+                    <div className={styles.dialogBody}>
                         {editTarget && (
                             <WidgetConfigurator
                                 hid={itemsHid}
@@ -226,7 +221,7 @@ function ItemWidgetChooserButtonInner({ mode, items, value, onChange }: ItemWidg
                                     : { onWidgetCommit: handleDefaultCommit })}
                             />
                         )}
-                    </Box>
+                    </div>
                 </Modal>
             )}
         </>
