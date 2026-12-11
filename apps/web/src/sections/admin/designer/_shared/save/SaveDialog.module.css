@@ -1,0 +1,24 @@
+/**
+ * @file Styles of the save dialogs' frame (herp-ui, handover 10.10): the padded body, the blocks
+ * below the progress (error, next steps) and the button row on the right.
+ */
+
+.body {
+    padding: var(--herp-space-2);
+}
+
+.block {
+    margin-top: var(--herp-space-2);
+}
+
+.blockTitle {
+    display: block;
+    margin-bottom: var(--herp-space-1);
+}
+
+.actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--herp-space-1);
+    margin-top: var(--herp-space-2);
+}

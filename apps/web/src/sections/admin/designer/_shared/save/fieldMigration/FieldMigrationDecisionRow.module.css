@@ -1,0 +1,9 @@
+/**
+ * @file Styles of one data-migration question in the save dialog (herp-ui, handover 10.10): a row
+ * with vertical padding and a divider line below.
+ */
+
+.row {
+    padding-block: var(--herp-space-1-5);
+    border-bottom: 1px solid var(--herp-color-divider);
+}

@@ -1,6 +1,5 @@
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import { Text } from "herp-ui";
-import { Box } from "@mui/material";
 import { Modal } from "../../../../../../app/modal/Modal";
 import FieldMigrationDecisionRow from "./FieldMigrationDecisionRow";
 import { type DraftFieldMigration } from "./types";
@@ -54,14 +53,14 @@ export function useFieldMigrationDecisions(): {
 
     const reviewNode = (
         <Modal open={open} label="Review data migrations" size="md" onApply={confirm} onClose={cancel} applyLabel="Apply & save">
-            <Box sx={{ p: 1 }}>
+            <div className={u.p1}>
                 <Text className={u.mb1} variant="body2">
                     These field changes affect stored data. Choose what happens to existing records, then save.
                 </Text>
                 {drafts.map((draft, index) => (
                     <FieldMigrationDecisionRow key={`${draft._fieldHid}:${draft.kind}:${index}`} draft={draft} onChange={(next) => updateDraft(index, next)} />
                 ))}
-            </Box>
+            </div>
         </Modal>
     );
 

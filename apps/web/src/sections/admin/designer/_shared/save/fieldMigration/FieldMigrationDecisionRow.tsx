@@ -1,12 +1,12 @@
 import type { IField, ISchema, IValues, HerpId, IFilter } from "herp-types";
 import { Text } from "herp-ui";
 import { useCallback, useMemo, useRef } from "react";
-import { Box } from "@mui/material";
 import Form from "../../../../../../components/forms/Form";
 import generateTemporaryHid from "../../../../../../utils/generateTemporaryHid";
 import type { DraftFieldMigration } from "./types";
 import { hydrateField, useStoreSnapshot } from "../../field/DesignerStore";
 import u from "../../../../../../ui/layout/utils.module.css";
+import styles from "./FieldMigrationDecisionRow.module.css";
 
 /**
  * @file One row of the save dialog's data-migration questions: a small Form per decision. The
@@ -59,7 +59,7 @@ export default function FieldMigrationDecisionRow({ draft, onChange }: Props) {
     }, [onChange]);
 
     return (
-        <Box sx={{ py: 1.5, borderBottom: (theme) => `1px solid ${theme.palette.divider}` }}>
+        <div className={styles.row}>
             <Text className={u.mb05} variant="subtitle2">{header}</Text>
             <Form
                 appliesOnChange={false}
@@ -73,7 +73,7 @@ export default function FieldMigrationDecisionRow({ draft, onChange }: Props) {
                 // "Apply & save" is what commits. A save button here does nothing.
                 showSaveButton={false}
             />
-        </Box>
+        </div>
     );
 }
 
