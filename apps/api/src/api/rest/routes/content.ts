@@ -29,7 +29,8 @@ const POPULATE_QUERY = { anyOf: [POPULATE_PATH, { type: "array", items: POPULATE
  * update (optionally without a version, which the resolver grants only to holders of the special
  * permission), delete, filter and bulk schemas, hids and bulk operations. A create, update or delete
  * may ask to start no workflow (`skipWorkflowTriggering`), again granted by the resolver only to
- * holders of the special permission. Every route only hands
+ * holders of the special permission. An update may ask to keep the record's editor and save time
+ * (`keepAuditFields`), granted only to holders of the audit-field override. Every route only hands
  * the request to ContentResolver, which checks the permissions.
  */
 
@@ -251,11 +252,11 @@ export function routeContent(fastify: FastifyInstance) {
     });
 
 
-    fastify.route<{Params: { bundleName: string; entityName: string; id: string; }, Querystring: { skipVersion?: boolean, skipWorkflowTriggering?: boolean }}>({
+    fastify.route<{Params: { bundleName: string; entityName: string; id: string; }, Querystring: { skipVersion?: boolean, skipWorkflowTriggering?: boolean, keepAuditFields?: boolean }}>({
         method: 'PUT',
         url: '/api/content/:bundleName/:entityName/:id',
         schema: {
-            description: `Update a content entry with bundle, entity and id combination. \`skipVersion=true\` records no version for the write — refused unless the caller holds the special permission Special__content__skipVersion (update). ${SKIP_WORKFLOW_TRIGGERING_NOTE("update")}`,
+            description: `Update a content entry with bundle, entity and id combination. \`skipVersion=true\` records no version for the write — refused unless the caller holds the special permission Special__content__skipVersion (update). ${SKIP_WORKFLOW_TRIGGERING_NOTE("update")} \`keepAuditFields=true\` leaves the record's updatedBy and updatedAt as they are (a replayed value in the body still wins) — refused unless the caller holds the special permission Special__content__createdFields (update).`,
             tags: ['content'],
             response: 200,
             security: [
@@ -277,18 +278,20 @@ export function routeContent(fastify: FastifyInstance) {
                 properties: {
                     skipVersion: { type: "boolean" },
                     skipWorkflowTriggering: { type: "boolean" },
+                    keepAuditFields: { type: "boolean" },
                 },
                 additionalProperties: false
             },
         },
         handler: async function (request, reply) {
             if (request.params.id) {
-                // The resolver decides whether the caller may skip the version or the workflows.
+                // The resolver decides whether the caller may skip the version or the workflows, or keep the audit fields.
                 const content = await ContentResolver.getInstance().updateContent({
                     user: request.User, bundle: request.params.bundleName, entity: request.params.entityName, id: request.params.id,
                     content: request.body as Partial<IContent>, tenant: request.tenant,
                     ...(request.query.skipVersion === true ? { requestedSkipVersion: true } : {}),
                     ...skipWorkflowTriggeringOf(request.query),
+                    ...(request.query.keepAuditFields === true ? { requestedKeepAuditFields: true } : {}),
                 });
                 reply.status(200).send(content);
             }

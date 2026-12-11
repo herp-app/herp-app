@@ -7,7 +7,8 @@ import HerpConnect from "./HerpConnect.js";
  * @file Specs of the content client's writes that start no workflow: `skipWorkflowTriggering: true`
  * sends `?skipWorkflowTriggering=true` in the signed request target of a create, an update and a
  * delete, beside `skipVersion` on an update, and a write without the option sends no flag. The
- * BaseCollection create and delete pass the option on like the raw calls.
+ * BaseCollection create and delete pass the option on like the raw calls. An update that keeps the
+ * record's audit fields sends `keepAuditFields=true` the same way, after the other flags.
  */
 
 const connectionDetails = {
@@ -106,5 +107,22 @@ describe("HerpContent writes without workflow triggers", () => {
         expect(postSpy.mock.calls[0]?.[0]).toBe(`http://localhost:5050/api${LIST}${FLAG}`);
         expect(deleteSpy.mock.calls[0]?.[0]).toBe(`http://localhost:5050/api${PATH}${FLAG}`);
         expect(created.values.summary).toBe("x");
+    });
+
+    it("sends keepAuditFields as a signed query flag on an update, beside the other flags", async () => {
+        const putSpy = jest.spyOn(axios, "put").mockResolvedValue(ANSWER);
+        const connector = new HerpConnect(connectionDetails);
+
+        await connector.content.updateRaw(RECORD, { summary: "x" }, { keepAuditFields: true });
+        await connector.content.updateRaw(RECORD, { summary: "x" }, { skipWorkflowTriggering: true, keepAuditFields: true });
+        await connector.content.updateRaw(RECORD, { summary: "x" }, { keepAuditFields: false });
+
+        const both = `${PATH}?skipWorkflowTriggering=true&keepAuditFields=true`;
+        expect(putSpy.mock.calls.map((call) => call[0])).toEqual([
+            `http://localhost:5050/api${PATH}?keepAuditFields=true`,
+            `http://localhost:5050/api${both}`,
+            `http://localhost:5050/api${PATH}`,
+        ]);
+        expect((putSpy.mock.calls[1]?.[2] as Config).headers.Authorization).toBe(signatureOf("put", `/api${both}`));
     });
 });

@@ -14,7 +14,8 @@ import { CONTENT_HID_IN_TEXT, referenceLabel } from "./label/referenceLabel.js";
  * An update may ask for no version (`skipVersion`). The core grants this only to callers with the
  * special permission `Special__content__skipVersion`. A create, update or delete may ask to start no
  * workflow (`skipWorkflowTriggering`), granted only with `Special__content__skipWorkflowTriggering`.
- * Both flags ride in the query string, which the request signature covers.
+ * An update may keep the record's editor and save time (`keepAuditFields`), granted only with
+ * `Special__content__createdFields`. The flags ride in the query string, which the request signature covers.
  */
 
 /** Options of a create or delete: its tenant, and whether the write starts no workflow. */
@@ -35,13 +36,21 @@ export type ContentUpdateOptions = ContentWriteOptions & {
      * holds the special permission `Special__content__skipVersion` with `update`.
      */
     skipVersion?: boolean;
+    /**
+     * Leave the record's `updatedBy` and `updatedAt` as they are — for side data an importer writes
+     * onto a record (price tiers, texts), which is no edit of it. A replayed value in the payload
+     * still wins. The core refuses it (403) unless the caller holds the special permission
+     * `Special__content__createdFields` with `update`.
+     */
+    keepAuditFields?: boolean;
 };
 
-/** The query string of a write's flags (`?skipVersion=true&skipWorkflowTriggering=true`), empty without one. */
+/** The query string of a write's flags (`?skipVersion=true&skipWorkflowTriggering=true&keepAuditFields=true`), empty without one. */
 function writeQuery(options: ContentUpdateOptions | undefined): string {
     const flags = [
         ...(options?.skipVersion === true ? ["skipVersion=true"] : []),
         ...(options?.skipWorkflowTriggering === true ? ["skipWorkflowTriggering=true"] : []),
+        ...(options?.keepAuditFields === true ? ["keepAuditFields=true"] : []),
     ];
     return flags.length > 0 ? `?${flags.join("&")}` : "";
 }

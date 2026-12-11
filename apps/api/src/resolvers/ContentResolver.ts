@@ -90,7 +90,9 @@ import { redactHistoryChanges } from "../system/permissions/guardedHistory.js";
  * without a version is the platform's own choice (a workflow's bookkeeping) or a caller's request
  * that only the special permission `Special__content__skipVersion` grants; a create, update or
  * delete that starts no workflow is a caller's request only `Special__content__skipWorkflowTriggering`
- * grants (for the integrator's night sync, whose derived values are rebuilt afterwards). A record's
+ * grants (for the integrator's night sync, whose derived values are rebuilt afterwards). An update
+ * that keeps the record's updatedBy/updatedAt (side data an importer writes) is a caller's request
+ * only the audit-field override `Special__content__createdFields` grants. A record's
  * label (`_label`) is resolved through the reader's projection, like the record itself. A write
  * judges, validates and stores a record its payload carries populated exactly as that record's
  * hid; no request data is ever staged in the shared Resolver cache (only server code's own builds
@@ -1366,8 +1368,13 @@ class ContentResolver {
         /** A caller's request to start no workflow for this update (REST `?skipWorkflowTriggering=true`),
          *  honoured only for holders of the special permission (see _assertSkipWorkflowTriggering). */
         requestedSkipWorkflowTriggering?: boolean,
+        /** A caller's request to leave the record's updatedBy/updatedAt as they are (REST
+         *  `?keepAuditFields=true`) — side data an importer writes onto a record is no edit of it.
+         *  Honoured only for holders of `Special__content__createdFields` with `update`, refused
+         *  with a PermissionError otherwise. A replayed value in the payload still wins. */
+        requestedKeepAuditFields?: boolean,
     }): Promise<IValues> {
-        const {user, bundle, entity, id, content, tenant, requestedSkipVersion, requestedSkipWorkflowTriggering} = args;
+        const {user, bundle, entity, id, content, tenant, requestedSkipVersion, requestedSkipWorkflowTriggering, requestedKeepAuditFields} = args;
         const bundleName = this._getBundleName(bundle);
         const permissionUpdate = PermissionService.getInstance().createPermission({
             label: `Permissions for the Content {{t(${entity})}} of bundle {{t(${bundleName})}}`,
@@ -1417,6 +1424,10 @@ class ContentResolver {
         if (requestedSkipWorkflowTriggering) {
             this._assertSkipWorkflowTriggering("update", roles, loadedContent, viewer);
         }
+        // Keeping the audit fields replays the stored ones, so it needs the override as well.
+        if (requestedKeepAuditFields) {
+            PermissionService.getInstance().checkPermissionStrict(permissionOverrideCreatedFields, roles, loadedContent, viewer);
+        }
         const skipVersion = args.skipVersion === true || requestedSkipVersion === true;
 
         // Tenant scope check — only content from the active tenant may be updated.
@@ -1462,14 +1473,16 @@ class ContentResolver {
         // AvERP). A payload that merely echoes the persisted audit values is
         // no override — every form sends the loaded record back, and an
         // admin's own edits must still bump updatedAt/updatedBy. Fields
-        // missing from the payload fall back to the acting-user stamp too.
+        // missing from the payload fall back to the acting-user stamp too,
+        // or to the stored values when the caller asked to keep them.
         const overrideDatePermissionChecker = PermissionService.getInstance().permission(permissionOverrideCreatedFields, roles);
         if (overrideDatePermissionChecker.hasAccessStrict(content)) {
-            const replayed = pickReplayedAuditFields(
-                contentToUpdateWithPermission as Record<string, unknown>,
-                loadedContent.values as unknown as Record<string, unknown>,
-            );
-            contentToUpdate = {...contentToUpdateWithPermission, updatedBy: user.values, updatedAt: new Date(), ...replayed} as typeof contentToUpdate;
+            const stored = loadedContent.values as unknown as Record<string, unknown>;
+            const replayed = pickReplayedAuditFields(contentToUpdateWithPermission as Record<string, unknown>, stored);
+            const stamp = requestedKeepAuditFields
+                ? {updatedBy: stored.updatedBy ?? user.values, updatedAt: stored.updatedAt ?? new Date()}
+                : {updatedBy: user.values, updatedAt: new Date()};
+            contentToUpdate = {...contentToUpdateWithPermission, ...stamp, ...replayed} as typeof contentToUpdate;
         }
 
         // perform the update with a schema. Preparation and the sub-schema cache

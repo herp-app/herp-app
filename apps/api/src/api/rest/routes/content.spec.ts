@@ -12,7 +12,8 @@ import PermissionError from "../../../system/permissions/PermissionError.js";
  * resolver as the caller's request (never as the platform's trusted skipVersion), and
  * `?skipWorkflowTriggering=true` on a create, update or delete reaches it the same way. A missing or
  * false flag asks for nothing, and the resolver's refusal answers 403 — the routes check no
- * permission themselves.
+ * permission themselves. `?keepAuditFields=true` on an update reaches the resolver as the caller's
+ * request to keep the record's editor and save time.
  */
 
 const RECORD = "Content__email__conversations.6ad000000000000000000001";
@@ -141,6 +142,37 @@ describe("content update route", () => {
             }));
 
             const response = await fastify.inject({ method: "POST", url: `${LIST_URL}?skipWorkflowTriggering=true`, payload: { summary: "x" } });
+
+            expect(response.statusCode).toBe(403);
+        });
+    });
+
+    describe("keepAuditFields", () => {
+        it("hands ?keepAuditFields=true of an update to the resolver as the caller's request", async () => {
+            const calls: Array<Record<string, unknown>> = [];
+            jest.spyOn(ContentResolver.getInstance(), "updateContent").mockImplementation(async (args: object) => {
+                calls.push(args as Record<string, unknown>);
+                return { _hid: RECORD };
+            });
+
+            const responses = [
+                await fastify.inject({ method: "PUT", url: `${URL}?keepAuditFields=true&skipWorkflowTriggering=true`, payload: { summary: "x" } }),
+                await fastify.inject({ method: "PUT", url: `${URL}?keepAuditFields=false`, payload: { summary: "x" } }),
+                await fastify.inject({ method: "PUT", url: URL, payload: { summary: "x" } }),
+            ];
+
+            expect(responses.map((response) => response.statusCode)).toEqual([200, 200, 200]);
+            expect(calls[0]).toMatchObject({ user: USER, requestedKeepAuditFields: true, requestedSkipWorkflowTriggering: true });
+            expect(calls[1]).not.toHaveProperty("requestedKeepAuditFields");
+            expect(calls[2]).not.toHaveProperty("requestedKeepAuditFields");
+        });
+
+        it("answers the resolver's refusal of the flag with 403", async () => {
+            jest.spyOn(ContentResolver.getInstance(), "updateContent").mockRejectedValue(new PermissionError({
+                label: "Permissions to override the audit fields (createdBy/createdAt/updatedBy/updatedAt)", type: "allow", schema: "Special__content__createdFields", actions: ["update"],
+            }));
+
+            const response = await fastify.inject({ method: "PUT", url: `${URL}?keepAuditFields=true`, payload: { summary: "x" } });
 
             expect(response.statusCode).toBe(403);
         });

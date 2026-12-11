@@ -925,6 +925,76 @@ describe("Test ContentResolver", () => {
                 expect(events[0]).not.toHaveProperty("skipWorkflowTriggering");
             });
         });
+
+        describe("keeping the audit fields", () => {
+            // Side data an importer writes onto a record (price tiers, texts) is no edit of the
+            // record: the last editor and save time the importer replayed before must stay.
+            const id = "Content.5e46457051e6aab371ec6667";
+            const storedAt = new Date('2018-11-01T14:10:00Z');
+
+            it("keeps the stored editor and time for a holder of the override, with or without an echo in the payload", async () => {
+                const user = writerWith(ContentGenerator.users.permission("Special__content__createdFields", ["update", "create", "all"]));
+
+                const echoed = await ContentResolver.getInstance().updateContent({
+                    user, bundle: "foo", entity: "bar", id, requestedKeepAuditFields: true,
+                    content: { label: "Television", updatedBy: systemFieldsValues.updatedBy, updatedAt: storedAt },
+                });
+                const bare = await ContentResolver.getInstance().updateContent({
+                    user, bundle: "foo", entity: "bar", id, requestedKeepAuditFields: true,
+                    content: { label: "Television" },
+                });
+
+                for (const content of [echoed, bare]) {
+                    expect(content.label).toBe("Television");
+                    expect(content.updatedBy.toString()).toBe(systemFieldsValues.updatedBy.toString());
+                    expect(content.updatedAt).toEqual(storedAt);
+                }
+            });
+
+            it("still takes a replayed editor and time over the kept ones", async () => {
+                const user = writerWith(ContentGenerator.users.permission("Special__content__createdFields", ["update"]));
+                const originalEditor = "Content__system__users.60225da27a5b7d4bff0bf776";
+
+                const content = await ContentResolver.getInstance().updateContent({
+                    user, bundle: "foo", entity: "bar", id, requestedKeepAuditFields: true,
+                    content: { label: "Television", updatedBy: originalEditor, updatedAt: new Date('2003-04-05T06:07:08.000Z') },
+                });
+
+                expect(content.updatedBy.toString()).toBe(originalEditor);
+                expect(content.updatedAt).toEqual(new Date('2003-04-05T06:07:08.000Z'));
+            });
+
+            it("refuses the request without the override and writes nothing", async () => {
+                const user = writerWith(ContentGenerator.users.permission("Special__content__skipWorkflowTriggering", ["update"]));
+                updateMock.mockClear();
+
+                await expect(ContentResolver.getInstance().updateContent({
+                    user, bundle: "foo", entity: "bar", id, content: { label: "Television" }, requestedKeepAuditFields: true,
+                })).rejects.toBeInstanceOf(PermissionError);
+                expect(updateMock).not.toHaveBeenCalled();
+            });
+
+            it("refuses it when the override covers creates only", async () => {
+                const user = writerWith(ContentGenerator.users.permission("Special__content__createdFields", ["create"]));
+                updateMock.mockClear();
+
+                await expect(ContentResolver.getInstance().updateContent({
+                    user, bundle: "foo", entity: "bar", id, content: { label: "Television" }, requestedKeepAuditFields: true,
+                })).rejects.toBeInstanceOf(PermissionError);
+                expect(updateMock).not.toHaveBeenCalled();
+            });
+
+            it("stamps the acting user as always when the caller does not ask to keep them", async () => {
+                const user = writerWith(ContentGenerator.users.permission("Special__content__createdFields", ["update"]));
+
+                const content = await ContentResolver.getInstance().updateContent({
+                    user, bundle: "foo", entity: "bar", id, content: { label: "Television" },
+                });
+
+                expect(content.updatedBy.toString()).toBe(user._hid.toString());
+                expect(content.updatedAt).toEqual(new Date('2018-11-03T14:10:00.000Z'));
+            });
+        });
     });
 
 
