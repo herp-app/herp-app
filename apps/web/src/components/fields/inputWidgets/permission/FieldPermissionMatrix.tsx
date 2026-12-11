@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactNode, UIEvent } from "react";
-import { Alert } from "herp-ui";
+import { Alert, ToggleGroup } from "herp-ui";
 import type { IFieldMultiple, IFieldsInputWidgetProps, IFieldWidget, IFilter, IListResponse } from "herp-types";
 import type { CellState, DirectState, ICellSource, IMatrixRow, IRegisteredPermission, IRolePermission, IVisibleGroup, IVisibleRow, RowSort } from "./permissionMatrix";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -19,8 +19,6 @@ import {
     TableHead,
     TableRow,
     TextField,
-    ToggleButton,
-    ToggleButtonGroup,
     Typography,
 } from "@mui/material";
 import SearchIcon from "@mui/icons-material/Search";
@@ -313,15 +311,13 @@ export default function FieldPermissionMatrix(props: Props) {
                 {matrix.groups.map((matrixGroup) =>
                     <MenuItem key={matrixGroup.key} value={matrixGroup.key}>{t(matrixGroup.key)} ({matrixGroup.rows.length})</MenuItem>)}
             </TextField>
-            <ToggleButtonGroup
+            <ToggleGroup<"all" | "granted">
                 size="small"
-                exclusive
+                aria-label={t("Show")}
+                options={[{ value: "all", label: t("All") }, { value: "granted", label: t("Granted") }]}
                 value={onlyGranted ? "granted" : "all"}
-                onChange={(_event, next: string | null) => { if (next) setOnlyGranted(next === "granted"); }}
-            >
-                <ToggleButton value="all">{t("All")}</ToggleButton>
-                <ToggleButton value="granted">{t("Granted")}</ToggleButton>
-            </ToggleButtonGroup>
+                onValueChange={(next) => setOnlyGranted(next === "granted")}
+            />
             <TextField
                 select
                 size="small"

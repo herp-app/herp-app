@@ -2,11 +2,17 @@ import type { FormActionRef } from "../forms/FormAction";
 import type { IFilter, ISchema, IValues } from "herp-types";
 import { memo, useMemo, useRef, useState } from "react";
 import { useDataContextById } from "../../app/dataContext/DataContext";
-import { ToggleButton, ToggleButtonGroup } from "@mui/material";
+import { ToggleGroup } from "herp-ui";
 import { Box } from "@mui/system";
 import Form from "../forms/Form";
 import { FormValidationModes } from "herp-types";
 import { buildFilterFromFormValues, useFilterState, type IFilterFormValues } from "./useFilterState";
+
+/** The operator choices of the toggle (herp-ui ToggleGroup); AND and OR are not translated. */
+const OPERATOR_OPTIONS = [
+    { value: "and", label: "AND" },
+    { value: "or", label: "OR" },
+] as const;
 
 type Props = {
     filterSchema: IFilter;
@@ -67,8 +73,7 @@ const FilterWidgetSimpleComponent = memo((props: Props) => {
 
     const {handleFormChange} = useFilterState({onChange: handleFilterEmit});
 
-    const onOperatorChange = (_: unknown, newOperator: "and" | "or" | null) => {
-        if (!newOperator) return;
+    const onOperatorChange = (newOperator: "and" | "or") => {
         setOperator(newOperator);
 
         // Re-emit current filter with new operator
@@ -106,15 +111,13 @@ const FilterWidgetSimpleComponent = memo((props: Props) => {
     return <>
         {showOperatorToggle && (
             <Box sx={{mb: 1, display: "flex", alignItems: "center", gap: 1}}>
-                <ToggleButtonGroup
+                <ToggleGroup<"and" | "or">
+                    options={OPERATOR_OPTIONS}
                     value={operator}
-                    exclusive
-                    onChange={onOperatorChange}
+                    onValueChange={onOperatorChange}
                     size="small"
-                >
-                    <ToggleButton value="and">AND</ToggleButton>
-                    <ToggleButton value="or">OR</ToggleButton>
-                </ToggleButtonGroup>
+                    aria-label="Operator"
+                />
             </Box>
         )}
         <Form

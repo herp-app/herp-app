@@ -1,8 +1,9 @@
 import type { ISystemLogMessage, SystemLogSource } from 'herp-types';
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { Box, Typography, ToggleButtonGroup, ToggleButton, Chip, Paper } from '@mui/material';
+import { Box, Typography, Chip, Paper } from '@mui/material';
+import { ToggleGroup } from 'herp-ui';
 import useSocketConnection from '../../../utils/socket/useSocketConnection';
-import T from '../../../components/translation/Translation';
+import T, { useT } from '../../../components/translation/Translation';
 
 function variantColor(variant: string): "error" | "warning" | "info" | "default" {
     switch (variant) {
@@ -19,6 +20,7 @@ function formatTimestamp(ts: string): string {
 }
 
 export default function LogViewer() {
+    const t = useT();
     const [logs, setLogs] = useState<ISystemLogMessage[]>([]);
     const [sourceFilter, setSourceFilter] = useState<"all" | SystemLogSource>("all");
     const containerRef = useRef<HTMLDivElement>(null);
@@ -66,16 +68,17 @@ export default function LogViewer() {
         <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', p: 2 }}>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
                 <Typography variant="h5"><T>System Log Messages</T></Typography>
-                <ToggleButtonGroup
+                <ToggleGroup<"all" | SystemLogSource>
                     size="small"
+                    aria-label={t("Source")}
+                    options={[
+                        { value: "all", label: t("All") },
+                        { value: "server", label: t("Server") },
+                        { value: "client", label: t("Client") },
+                    ]}
                     value={sourceFilter}
-                    exclusive
-                    onChange={(_, val) => val && setSourceFilter(val)}
-                >
-                    <ToggleButton value="all"><T>All</T></ToggleButton>
-                    <ToggleButton value="server"><T>Server</T></ToggleButton>
-                    <ToggleButton value="client"><T>Client</T></ToggleButton>
-                </ToggleButtonGroup>
+                    onValueChange={setSourceFilter}
+                />
             </Box>
 
             <Paper

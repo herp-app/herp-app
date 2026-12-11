@@ -7,7 +7,8 @@ import { ToggleGroup, type ToggleGroupProps } from "./ToggleGroup";
 /**
  * @file Specs of the herp-ui ToggleGroup: a named group of toggle buttons with exactly one pressed,
  * a press on another segment reports its value, a press on the pressed one keeps it (no empty
- * choice), disabled ignores presses, icon only names each segment by its label, arrow keys move the
+ * choice), disabled ignores presses, icon only names each segment by its label, a segment with a
+ * tooltip keeps its label as its name, arrow keys move the
  * focus between the segments, and size, className and ref land on the root.
  * Rendered with react-dom into jsdom (no Testing Library).
  */
@@ -109,6 +110,18 @@ describe("ToggleGroup", () => {
         });
         expect(segments().map((segment) => segment.getAttribute("aria-label"))).toEqual(["Month", "Week"]);
         expect(segments().map((segment) => segment.textContent)).toEqual(["calendar_view_month", "calendar_view_week"]);
+    });
+
+    it("keeps the label as the name of a segment with a tooltip", () => {
+        renderGroup({
+            options: [
+                { value: "month", label: "Month", tooltip: "Shows the whole month" },
+                { value: "week", label: "Week" },
+            ],
+        });
+        // The tooltip would otherwise name the segment after its text; the visible label stays its name.
+        expect(segments().map((segment) => segment.getAttribute("aria-label"))).toEqual(["Month", null]);
+        expect(segments().map((segment) => segment.textContent)).toEqual(["Month", "Week"]);
     });
 
     it("moves the focus to the next segment with the arrow keys", async () => {
