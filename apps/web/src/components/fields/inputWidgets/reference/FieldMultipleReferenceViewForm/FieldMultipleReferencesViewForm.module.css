@@ -1,0 +1,35 @@
+/**
+ * @file Layout of the list widget for several referenced records below its entries: "Select … from
+ * the list" and "Create new …" side by side, wrapping when narrow; while a new record's form is open
+ * below the list it takes the full width and the select button stays, below it. The note while the
+ * record window is docked: a caption line in the primary text colour with the column icon.
+ */
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--herp-space-1);
+    align-items: center;
+    width: 100%;
+}
+
+.actions[data-creating] {
+    flex-direction: column;
+    align-items: stretch;
+}
+
+.actions[data-creating] .select {
+    order: 1;
+    align-self: flex-start;
+}
+
+.docked {
+    display: flex;
+    gap: var(--herp-space-0-5);
+    align-items: center;
+    margin-top: var(--herp-space-0-5);
+    color: var(--herp-color-primary-text);
+    font-size: var(--herp-text-caption-size);
+    line-height: var(--herp-text-caption-line-height);
+    letter-spacing: var(--herp-text-caption-letter-spacing);
+}
