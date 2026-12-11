@@ -7,7 +7,8 @@ import { Select, type SelectOption } from "./Select";
 
 /**
  * @file Specs of the herp-ui Select and Autocomplete contracts: Select shows the chosen label, offers
- * the options and an optional field's "none" (null), and reports the chosen key; Autocomplete filters
+ * the options and an optional field's "none" (null), reports the chosen key and puts grouped options
+ * under their group's heading; Autocomplete filters
  * by the typed text (unless `filterOptions={false}`), reports the chosen object, and shows the chosen
  * values of `multiple` as named chips. Neither marks itself invalid without `error`. Rendered with
  * react-dom into jsdom (no Testing Library).
@@ -87,6 +88,31 @@ describe("Select", () => {
         if (!sheet) throw new Error("no Sheet option");
         await press(sheet);
         expect(onValueChange).toHaveBeenLastCalledWith("sheet");
+    });
+
+    it("puts options with a group under the group's heading, in their order", async () => {
+        const grouped: ReadonlyArray<SelectOption> = [
+            { value: "f1", label: "Order form", group: "Order management" },
+            { value: "f2", label: "Offer form", group: "Order management" },
+            { value: "f3", label: "Customer form", group: "crm" },
+            { value: "f4", label: "Loose form" },
+        ];
+        await render(<Select label="Target" options={grouped} value={null} />);
+        const trigger = container.querySelector("button");
+        if (!trigger) throw new Error("no trigger");
+        await press(trigger);
+        const groups = Array.from(document.querySelectorAll<HTMLElement>("[role='group']"));
+        const named = groups.map((group) => {
+            const labelId = group.getAttribute("aria-labelledby");
+            const heading = labelId ? document.getElementById(labelId)?.textContent : undefined;
+            return [heading, Array.from(group.querySelectorAll<HTMLElement>("[role='option']")).map(optionText)];
+        });
+        expect(named).toEqual([
+            ["Order management", ["Order form", "Offer form"]],
+            ["crm", ["Customer form"]],
+        ]);
+        // An option without a group stays outside any group.
+        expect(options().map(optionText)).toEqual(["Order form", "Offer form", "Customer form", "Loose form"]);
     });
 });
 

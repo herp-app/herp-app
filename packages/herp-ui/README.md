@@ -363,7 +363,7 @@ the sweep starts once all of them are covered.
 | Chip | none (Base UI Button when clickable) | **done**: filled (soft) / outlined, palette, semantic and picked colours, clickable with `selected`, removable; StatusChip | yes |
 | Link | none (native `<a>` / `<button>`) | **done**: underline modes, colours, text styles via `variant`, button form | |
 | Field / FormHelper | Base UI Field, Fieldset | internal **FieldFrame** (label, box, helper / error) shared by TextField, Select, Autocomplete; a public Field for other controls is open | yes (FormHelperText) |
-| Select | Base UI Select | **done**: shared field frame, `options` array, `emptyOption`, `multiple`, option icons | |
+| Select | Base UI Select | **done**: shared field frame, `options` array, `emptyOption`, `multiple`, option icons, option `group` headings | |
 | Combobox / Autocomplete | Base UI Combobox / Autocomplete | Autocomplete **done** (Base UI Combobox): objects, server search, loading, multiple as chips | |
 | Checkbox | Base UI Checkbox | **done**: `label`, `indeterminate`, `shape="round"` (single choice look), disabled; CheckboxGroup open | |
 | Table | none (native table elements) | **done**: TableContainer (`outlined`), Table (`size`, `stickyHeader`), TableHead/Body/Row (`hover`, `selected`), TableCell (`align`, `padding`, `sortDirection`), TableSortLabel, TablePagination | |

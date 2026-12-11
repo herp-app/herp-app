@@ -1,17 +1,6 @@
 import type { IBundle, IListResponse, IMenu, IPersona, ISchema, IValues } from 'herp-types';
-import { Button } from "herp-ui";
+import { Button, Icon, Select, Text, ToggleGroup, type SelectOption } from "herp-ui";
 import { CONFIG_TYPES } from 'herp-types';
-import {
-    Box,
-    FormControlLabel,
-    ListSubheader,
-    MenuItem,
-    Radio,
-    RadioGroup,
-    TextField,
-    Typography,
-} from '@mui/material';
-import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import Axios from 'axios';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Config from '../../../../Config';
@@ -26,10 +15,12 @@ import { getHid } from '../../../../utils/helper';
 import { BUNDLE_LIST_PATH, unwrapList } from '../../../../utils/bundleDirectory';
 import { QUIET_FORBIDDEN } from '../../../../utils/quietStatuses';
 import btn from "../../../../ui/buttons/buttonLayout.module.css";
+import styles from './MenuQuickCreate.module.css';
 
 /**
  * @file `MenuQuickCreate`: compact form that creates one menu entry with a pre-bound link target.
- * Its target picker groups the targets under the bundle labels of the shared bundle list.
+ * Its target picker groups the targets under the bundle labels of the shared bundle list. Create
+ * or reuse and the action kind are single choices (ToggleGroup), target type and target are Selects.
  */
 
 const BUNDLE_SYSTEM = 'Bundle.60225c7f7b6d3248e45a5f00';
@@ -328,6 +319,11 @@ export default function MenuQuickCreate({
             items: groups.get(key) ?? [],
         }));
     }, [resources, activeBundleHid, bundleLabelByHid, t]);
+    const targetOptions = useMemo<SelectOption[]>(() => groupedResources.flatMap((g) => g.items.map((r) => ({
+        value: String(r._hid),
+        label: r.label || r.name || String(r._hid),
+        group: g.bundleLabel,
+    }))), [groupedResources]);
 
     // Resolve the parent hid to a `Persona › Menu › Submenu` breadcrumb so
     // the picker shows something readable instead of the bare hid string.
@@ -528,139 +524,110 @@ export default function MenuQuickCreate({
                 showApply={false}
                 onClose={onClose}
             >
-                <Box sx={{ p: 2 }}>
-                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                <div className={styles.body}>
+                    <div className={styles.fields}>
                         {allowExisting && !isEditMode && !existingOnly && (
-                            <RadioGroup
-                                row
+                            <ToggleGroup<'create' | 'existing'>
+                                size="small"
+                                aria-label={t('Menu entry')}
+                                options={[
+                                    { value: 'create', label: t('Create new') },
+                                    { value: 'existing', label: t('Use existing') },
+                                ]}
                                 value={mode}
-                                onChange={(_, v) => setMode(v as 'create' | 'existing')}
-                            >
-                                <FormControlLabel value="create" control={<Radio size="small" />} label={t('Create new')} />
-                                <FormControlLabel value="existing" control={<Radio size="small" />} label={t('Use existing')} />
-                            </RadioGroup>
+                                onValueChange={setMode}
+                            />
                         )}
                         {useExisting ? (
-                            <Box>
-                                <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 0.5 }}>
+                            <div>
+                                <Text className={styles.caption} variant="caption" color="muted">
                                     {t('Existing menu')}
-                                </Typography>
+                                </Text>
                                 <Button
                                     variant="outlined"
                                     size="small"
                                     fullWidth
                                     onClick={() => setExistingChooserOpen(true)}
                                     className={btn.startAligned}
-                                    endIcon={<ChevronRightIcon fontSize="small" />}
+                                    endIcon={<Icon name="chevron_right" size="md" />}
                                 >
-                                    <Typography
-                                        variant="body2"
-                                        sx={{
-                                            color: existingHid ? 'text.primary' : 'text.secondary',
-                                            flexGrow: 1,
-                                            textAlign: 'left',
-                                        }}
-                                    >
+                                    <Text className={styles.pickText} variant="body2" color={existingHid ? 'text' : 'muted'}>
                                         {existingHid
                                             ? (existingMenuLabel ?? t('Loading…'))
                                             : t('Pick an existing menu…')}
-                                    </Typography>
+                                    </Text>
                                 </Button>
-                            </Box>
+                            </div>
                         ) : (<>
                         {targetEditable ? (
-                            <Box>
-                                <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 0.5 }}>
+                            <div>
+                                <Text className={styles.caption} variant="caption" color="muted">
                                     {t('Action')}
-                                </Typography>
-                                <RadioGroup
-                                    row
+                                </Text>
+                                <ToggleGroup<ActionKind>
+                                    className={styles.actionKind}
+                                    size="small"
+                                    aria-label={t('Action')}
+                                    options={[
+                                        { value: 'link', label: t('Open page') },
+                                        { value: 'edit', label: t('Edit') },
+                                        { value: 'display', label: t('Display') },
+                                        { value: 'delete', label: t('Delete') },
+                                    ]}
                                     value={effectiveActionKind}
-                                    onChange={(_, v) => setActionKindState(v as ActionKind)}
-                                    sx={{ mb: 1 }}
-                                >
-                                    <FormControlLabel value="link" control={<Radio size="small" />} label={t('Open page')} />
-                                    <FormControlLabel value="edit" control={<Radio size="small" />} label={t('Edit')} />
-                                    <FormControlLabel value="display" control={<Radio size="small" />} label={t('Display')} />
-                                    <FormControlLabel value="delete" control={<Radio size="small" />} label={t('Delete')} />
-                                </RadioGroup>
+                                    onValueChange={setActionKindState}
+                                />
                                 {effectiveActionKind !== 'delete' && (
-                                    <Box sx={{ display: 'flex', gap: 1 }}>
-                                        <TextField
-                                            select
+                                    <div className={styles.targetRow}>
+                                        <Select
                                             size="small"
+                                            className={styles.targetType}
                                             label={t('Target type')}
+                                            options={allowedTargetTypes.map((tt) => ({ value: tt, label: t(TARGET_TYPE_LABEL[tt]) }))}
                                             value={targetType}
-                                            onChange={(e) => {
-                                                setTargetType(e.target.value as TargetType);
+                                            onValueChange={(next) => {
+                                                if (!next) return;
+                                                setTargetType(next as TargetType);
                                                 setTargetHid('');
                                             }}
-                                            sx={{ width: 160 }}
-                                        >
-                                            {allowedTargetTypes.map((tt) => (
-                                                <MenuItem key={tt} value={tt}>{t(TARGET_TYPE_LABEL[tt])}</MenuItem>
-                                            ))}
-                                        </TextField>
-                                        <TextField
-                                            select
+                                        />
+                                        <Select
                                             size="small"
+                                            className={styles.target}
                                             label={t('Target')}
-                                            value={targetHid}
-                                            onChange={(e) => setTargetHid(e.target.value)}
-                                            sx={{ flexGrow: 1 }}
-                                            // Browser-default Select chokes when the
-                                            // current value isn't in the list (e.g.
-                                            // first render with the inherited prop
-                                            // hid). Empty string is a safe sentinel.
-                                            SelectProps={{ displayEmpty: true }}
-                                        >
-                                            <MenuItem value=""><em>{t('Pick a target…')}</em></MenuItem>
-                                            {groupedResources.flatMap((g) => [
-                                                <ListSubheader key={`group-${g.bundleHid || 'other'}`}>
-                                                    {g.bundleLabel}
-                                                </ListSubheader>,
-                                                ...g.items.map((r) => (
-                                                    <MenuItem key={String(r._hid)} value={String(r._hid)}>
-                                                        {r.label || r.name || String(r._hid)}
-                                                    </MenuItem>
-                                                )),
-                                            ])}
-                                        </TextField>
-                                    </Box>
+                                            placeholder={t('Pick a target…')}
+                                            options={targetOptions}
+                                            value={targetHid || null}
+                                            onValueChange={(next) => setTargetHid(next ?? '')}
+                                        />
+                                    </div>
                                 )}
-                            </Box>
+                            </div>
                         ) : (
-                            <Typography variant="caption" color="text.secondary">
+                            <Text variant="caption" color="muted">
                                 {t('Target')}: {linkHid}
-                            </Typography>
+                            </Text>
                         )}
                         {!lockedParent && (
-                            <Box>
-                                <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 0.5 }}>
+                            <div>
+                                <Text className={styles.caption} variant="caption" color="muted">
                                     {t('Parent menu')}
-                                </Typography>
+                                </Text>
                                 <Button
                                     variant="outlined"
                                     size="small"
                                     fullWidth
                                     onClick={() => setChooserOpen(true)}
                                     className={btn.startAligned}
-                                    endIcon={<ChevronRightIcon fontSize="small" />}
+                                    endIcon={<Icon name="chevron_right" size="md" />}
                                 >
-                                    <Typography
-                                        variant="body2"
-                                        sx={{
-                                            color: parent ? 'text.primary' : 'text.secondary',
-                                            flexGrow: 1,
-                                            textAlign: 'left',
-                                        }}
-                                    >
+                                    <Text className={styles.pickText} variant="body2" color={parent ? 'text' : 'muted'}>
                                         {parent
                                             ? (parentBreadcrumb ?? t('Loading…'))
                                             : t('Pick parent menu…')}
-                                    </Typography>
+                                    </Text>
                                 </Button>
-                            </Box>
+                            </div>
                         )}
                         <Form
                             appliesOnChange={false}
@@ -680,12 +647,12 @@ export default function MenuQuickCreate({
                         />
                         </>)}
                         {error && (
-                            <Typography variant="body2" color="error">
+                            <Text variant="body2" color="error">
                                 {error}
-                            </Typography>
+                            </Text>
                         )}
-                    </Box>
-                    <Box sx={{ display: 'flex', justifyContent: 'flex-end', pt: 1 }}>
+                    </div>
+                    <div className={styles.actions}>
                         <Button
                             onClick={submit}
                             variant="contained"
@@ -695,8 +662,8 @@ export default function MenuQuickCreate({
                                 ? (isEditMode ? t('Saving…') : t('Creating…'))
                                 : useExisting ? t('Add') : (isEditMode ? t('Save') : t('Create'))}
                         </Button>
-                    </Box>
-                </Box>
+                    </div>
+                </div>
             </Modal>
             <MenuChooser
                 open={chooserOpen}
