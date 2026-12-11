@@ -1,7 +1,7 @@
 /**
  * @file Styles of the price widgets: room above the content inside the host's frame, the framed
- * chooser of the position price, the grid of the tier editor (it folds in a narrow container) and the
- * colour of a linked tier.
+ * chooser of the position price, the grid of the tier editor (it folds in a narrow container), the
+ * colour of a linked tier and the small tier table of the price table display.
  */
 .root {
     padding-top: var(--herp-space-1);
@@ -92,4 +92,12 @@
 /* A tier that follows the provided price. */
 .linked {
     color: var(--herp-color-success);
+}
+
+/* The tiers of the price table display: quantity left, price right, as narrow as their texts. */
+.tierTable {
+    display: grid;
+    grid-template-columns: max-content max-content;
+    gap: var(--herp-space-0-5) var(--herp-space-2);
+    align-items: baseline;
 }

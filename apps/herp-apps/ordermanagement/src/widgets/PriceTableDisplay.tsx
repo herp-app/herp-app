@@ -1,17 +1,22 @@
-import { useMemo } from "react";
+import { Fragment, useMemo } from "react";
+import type { EnumerationItemsHolder } from "herp-types";
 import { Chip, Icon, IconButton, Stack, Text, Tooltip } from "herp-ui";
-import { T, useMergedDataContext, useOpenRecord, type DisplayWidgetProps } from "herp-widget";
-import { entryTiers, followedEntry, linkableEntries, linkedEntry, pricelessEntries, providedPricesOf, resolveTiers, tableDeviation } from "../pricing/providedPrices.js";
-import type { PriceTable } from "../pricing/types.js";
+import { T, useConfiguration, useMergedDataContext, useOpenRecord, useT, type DisplayWidgetProps } from "herp-widget";
+import { comparisonArticle, entryTiers, followedEntry, linkableEntries, linkedEntry, pricelessEntries, providedPricesOf, resolveTiers, tableDeviation } from "../pricing/providedPrices.js";
+import { articleUnitKey, formatQuantity, isSinglePrice, sortedTiers, unitSymbol } from "../pricing/tierText.js";
+import type { PriceTable, PriceTier } from "../pricing/types.js";
 import DeviationChip from "./DeviationChip.js";
 import { formatMoney } from "./priceFormat.js";
+import styles from "./price.module.css";
 import { useComparisonProvided } from "./useComparisonProvided.js";
 import { useProviderStates } from "./useProviderStates.js";
 
 /**
  * @file The `priceTableDisplay` widget: the price table of a record in a display or a table cell.
- * The tiers that price it in one line (a linked tier with the price it follows, a table without
- * tiers with the first provided price of the record), and as chips how many tiers follow the
+ * The tiers that price it (a linked tier with the price it follows, a table without tiers with the
+ * first provided price of the record) with the unit of the article: one price from the first unit on
+ * as "12,50 € per pc", several tiers as a small table "from 100 pc | 11,00 €" (the setting
+ * `layout: line` writes them in one line, for a table cell). Then as chips how many tiers follow the
  * provided price, the origin and the deviation of the tiers set by hand. The deviation is computed
  * from the provided prices on every render (`tableDeviation`), never read from the stored table. A
  * record that keeps no provided prices of its own (a customer article info, a contract price of
@@ -26,15 +31,76 @@ const ORIGIN_LABELS: Record<string, string> = {
     calculated: "Linked (older version)",
 };
 
+/** The settings of the widget. */
+interface PriceTableDisplayConfiguration {
+    /** `table` (default): several tiers as a small table; `line`: in one line, for a table cell. */
+    layout?: string;
+    [key: string]: unknown;
+}
+
 /** The record the display shows and the fields of its type, when the data context names the record. */
 function recordOf(state: ReturnType<typeof useMergedDataContext>): { values?: Record<string, unknown>; schema?: unknown } {
     const content = state?.data?.contentValues;
     return { values: content?.values as Record<string, unknown> | undefined, schema: content?.schema };
 }
 
-export default function PriceTableDisplay(props: DisplayWidgetProps<PriceTable | null>) {
+/**
+ * The symbol of the article's unit, translated ("pc" reads "Stk"): the record's own unit, a populated
+ * reference's, or the one of the article it names, read like the comparison reads it (the same
+ * request, so one per article). None when nothing names a unit.
+ */
+function useUnitSymbol(values: Record<string, unknown> | undefined, schema: unknown): string | undefined {
+    const t = useT();
+    const own = articleUnitKey(values);
+    const article = own ? undefined : comparisonArticle(values);
+    const { data } = useConfiguration<{ unit?: unknown }>(
+        article && article.provided === undefined ? article.path : undefined,
+        { staleTime: 30_000 },
+    );
+    const holder = schema && typeof schema === "object" ? (schema as { unit?: EnumerationItemsHolder }).unit : undefined;
+    const symbol = unitSymbol(own ?? articleUnitKey(undefined, data), holder);
+    return symbol ? t(symbol) : undefined;
+}
+
+/** The tiers with the unit: one price, a small table, or one line. */
+function TierView(props: { tiers: ReadonlyArray<PriceTier>; unit: string | undefined; layout: "table" | "line" }) {
+    const t = useT();
+    const { unit } = props;
+    const tiers = sortedTiers(props.tiers);
+    const from = (qty: number) => (unit
+        ? t("from $qty $unit", { "$qty": formatQuantity(qty), "$unit": unit })
+        : t("from $qty", { "$qty": formatQuantity(qty) }));
+    if (isSinglePrice(tiers)) {
+        const price = formatMoney(tiers[0].price);
+        return <Text variant="body">{unit ? t("$price per $unit", { "$price": price, "$unit": unit }) : price}</Text>;
+    }
+    if (props.layout === "line") {
+        return (
+            <Text variant="body">
+                {tiers.map((tier) => `${from(tier.qty)}: ${formatMoney(tier.price)}`).join(" · ")}
+                {unit && <Text component="span" variant="caption" color="muted">{` (${t("per $unit", { "$unit": unit })})`}</Text>}
+            </Text>
+        );
+    }
+    return (
+        <div className={styles.tierTable}>
+            <Text variant="caption" color="muted">{t("Tier quantity")}</Text>
+            <Text variant="caption" color="muted" align="right">{unit ? t("Price per $unit", { "$unit": unit }) : t("Price")}</Text>
+            {tiers.map((tier) => (
+                <Fragment key={tier.qty}>
+                    <Text variant="body">{from(tier.qty)}</Text>
+                    <Text variant="body" align="right">{formatMoney(tier.price)}</Text>
+                </Fragment>
+            ))}
+        </div>
+    );
+}
+
+export default function PriceTableDisplay(props: DisplayWidgetProps<PriceTable | null, PriceTableDisplayConfiguration>) {
     const table = props.value ?? undefined;
+    const layout = props.widget?.configuration?.layout === "line" ? "line" : "table";
     const { values, schema } = recordOf(useMergedDataContext());
+    const unit = useUnitSymbol(values, schema);
     const provided = values?.providedPrices;
     const ownEntries = useMemo(() => providedPricesOf(provided), [provided]);
     // What the tiers follow and are compared with: the record's own provided prices, or those of its article.
@@ -66,9 +132,7 @@ export default function PriceTableDisplay(props: DisplayWidgetProps<PriceTable |
     }
     return (
         <Stack spacing={0.5}>
-            <Text variant="body">
-                {[...tiers].sort((a, b) => a.qty - b.qty).map((tier) => `${tier.qty}: ${formatMoney(tier.price)}`).join(" · ")}
-            </Text>
+            <TierView tiers={tiers} unit={unit} layout={layout} />
             <Stack direction="row" spacing={0.5} flexWrap="wrap">
                 {fromProvided && <Chip size="small" variant="outlined" label={<T>Priced by a provided price</T>} />}
                 {linkedCount > 0 && !gone && followed && (

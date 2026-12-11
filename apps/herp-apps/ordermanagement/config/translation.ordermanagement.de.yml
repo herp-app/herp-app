@@ -6,6 +6,7 @@ type: translation
 bundle: Bundle.6179165c20b32aa362bfba11
 language: de
 strings:
+  "$price per $unit": "$price je $unit"
   $source$ could not compute, so its price is left out. Check the price before you save.: $source$ konnte nicht rechnen, deshalb bleibt sein Preis außen vor. Prüfe den Preis vor dem Speichern.
   $source$ gives no price.: $source$ liefert keinen Preis.
   1D - Team: 1D - Team
@@ -108,6 +109,7 @@ strings:
   Credit: Gutschrift
   Current scheme: Aktuelles Schema
   Customer: Kunde
+  customer: Kunde
   Customer Article Info: Kundenartikel-Info
   Customer Article Info Customer Input: Kunden-Eingabe der Kundenartikel-Info
   Customer Article Info Layout: Kundenartikel-Info-Layout
@@ -129,6 +131,7 @@ strings:
   Customer-specific article information like end texts: Kundenspezifische Artikelinformationen wie Endtexte
   Customer-specific information for a product or one of its variants, e.g. the end text composed into order and document texts. A record without a customer is the default record; a record with a customer overrides it. A record with a variant applies to that variant only and wins over product-level records. Logically unique per product, variant and customer. A price table here is the customer's own tier list and replaces the article's table completely.: Kundenspezifische Informationen zu einem Herp-Artikel oder einer seiner Artikel-Varianten, z. B. der Endtext, der in Bestell- und Dokumenttexte übernommen wird. Ein Datensatz ohne Kunde ist der Standarddatensatz, einer mit Kunde überschreibt ihn. Ein Datensatz mit Artikel-Variante gilt nur für diese und geht Datensätzen auf Ebene des Herp-Artikels vor. Je Herp-Artikel, Artikel-Variante und Kunde logisch eindeutig. Eine Preisstaffel hier ist die eigene Staffel des Kunden und ersetzt die Staffel des Artikels vollständig.
   Customers: Kunden
+  customers: Kunden
   Customers billing to this address: Kunden, die an diese Adresse abrechnen
   Damaged: Beschädigt
   Delete: Löschen
@@ -187,6 +190,7 @@ strings:
   First day this rate applies. Add a new row instead of editing an old one when a rate changes.: Erster Tag, ab dem dieser Satz gilt. Bei einer Satzänderung eine neue Zeile anlegen, statt eine alte zu bearbeiten.
   Fixed price: Festpreis
   "Follow the provided price: this tier always sells at it.": "Dem bereitgestellten Preis folgen: diese Staffel verkauft immer zu ihm."
+  follows: folgt
   Follows the provided price: Folgt dem bereitgestellten Preis
   Follows the provided price. Click to set this tier by hand again.: Folgt dem bereitgestellten Preis. Klicken, um diese Staffel wieder von Hand zu setzen.
   For a provided price the label its entry had when the price was frozen.: Bei einem bereitgestellten Preis die Beschriftung, die sein Eintrag beim Einfrieren des Preises hatte.
@@ -197,6 +201,8 @@ strings:
   Freeze price: Preis einfrieren
   "Freezes price and tax of an inquiry position. Two triggers, one per branch: a position created or changed resolves that position; an inquiry changed (its customer block — an existing customer, or the country and VAT id of a new one — and with it the tax scheme and the customer tables) resolves every position of the inquiry. The app node answers changed=false when nothing moved, so the writes this workflow performs — and the totals workflow's write to the inquiry header — do not start a second resolution.": "Friert Preis und Steuer einer Anfrageposition ein. Zwei Auslöser, je ein Zweig: Eine angelegte oder geänderte Position löst diese Position auf; eine geänderte Anfrage (ihr Kundenblock — ein bestehender Kunde oder Land und USt-IdNr. eines neuen — und damit das Steuerschema und die Kundenstaffeln) löst jede Position der Anfrage auf. Der App-Knoten antwortet changed=false, wenn sich nichts bewegt hat, sodass die Schreibvorgänge dieses Workflows — und der des Summen-Workflows in den Anfragekopf — keine zweite Auflösung starten."
   "Freezes price and tax of an order position. Two triggers, one per branch: a position created or changed resolves that position; an order changed (its customer, and with it the tax scheme and the customer tables) resolves every position of the order. The app node compares a context hash (variant, quantity, customer, document date, rule state, manual choice) plus the tax with the stored ones and answers changed=false when nothing moved, so the writes this workflow performs — and the totals workflow's write to the order header — do not start a second resolution. Orders in status invoice or done are locked.": "Friert Preis und Steuer einer Bestellposition ein. Zwei Auslöser, je ein Zweig: Eine angelegte oder geänderte Position löst diese Position auf; eine geänderte Bestellung (ihr Kunde und damit das Steuerschema und die Kundenstaffeln) löst jede Position der Bestellung auf. Der App-Knoten vergleicht einen Kontext-Hash (Artikel-Variante, Menge, Kunde, Belegdatum, Regelstand, manuelle Auswahl) und die Steuer mit den gespeicherten und antwortet changed=false, wenn sich nichts bewegt hat, sodass die Schreibvorgänge dieses Workflows — und der des Summen-Workflows in den Bestellkopf — keine zweite Auflösung starten. Bestellungen im Status Rechnung oder Erledigt sind gesperrt."
+  from $qty: ab $qty
+  from $qty $unit: ab $qty $unit
   From quantity: Ab Menge
   General: Allgemein
   Gross total: Bruttosumme
@@ -205,6 +211,7 @@ strings:
   Hash of variant, quantity, customer, document date and rule state; the resolution only writes when it changes.: Hash aus Artikel-Variante, Menge, Kunde, Belegdatum und Regelstand; die Ermittlung schreibt nur bei Änderung.
   Hid of the record the price table was taken from; for a provided price the entry, as provider and key.: Hid des Datensatzes, aus dem die Preisstaffel stammt; bei einem bereitgestellten Preis der Eintrag, als Anbieter und Schlüssel.
   How an older provider stored the quantity mode. A provided price keeps it in its own field.: Wie ein älterer Anbieter den Mengenmodus gespeichert hat. Ein bereitgestellter Preis führt ihn in einem eigenen Feld.
+  How several tiers are shown. One price from the first unit on is always one line.: Wie mehrere Staffeln gezeigt werden. Ein Preis ab der ersten Einheit steht immer in einer Zeile.
   How the source is called in the price chooser.: Wie die Quelle im Preiswähler heißt.
   Imported: Importiert
   In Delivery: Auf dem Postweg
@@ -292,6 +299,7 @@ strings:
   New customer: Neuer Kunde
   New customer?: Neuer Kunde?
   No price resolved yet: Noch kein Preis ermittelt
+  No price table: Keine Preisstaffel
   "No set tiers: the article is priced by its provided price.": "Keine gesetzten Staffeln: der Artikel wird mit seinem bereitgestellten Preis bepreist."
   No tiers: Keine Stufen
   Note: Notiz
@@ -301,6 +309,7 @@ strings:
   Nothing to do: Nichts zu tun
   On Hold: Wartend
   One Column: Einspaltig
+  One line: Eine Zeile
   One position of an inquiry: Eine Position einer Anfrage
   "One position of an inquiry - a product (with the values the customer asks about) or a variant, the expected quantity and the price. A record of its own like an order position: it carries the same price documents and is copied into the order position when the inquiry becomes an order.": "Eine Position einer Anfrage – ein Herp-Artikel (mit den Werten, nach denen der Kunde fragt) oder eine Artikel-Variante, die erwartete Menge und der Preis. Ein eigener Datensatz wie eine Bestellposition: Er trägt dieselben Preisdokumente und wird in die Bestellposition übernommen, wenn die Anfrage zur Bestellung wird."
   One position of an order - a product or variant with quantity, values and prices.: Eine Position einer Bestellung – ein Herp-Artikel oder eine Artikel-Variante mit Menge, Werten und Preisen.
@@ -349,6 +358,7 @@ strings:
   Origin: Herkunft
   Other: Anderes
   Own record of the provider: Eigener Datensatz des Anbieters
+  pc: Stk
   PDF Documents: PDF-Dokumente
   PDF documents: PDF-Dokumente
   Package: Verpackung
@@ -356,6 +366,7 @@ strings:
   Payment Condition: Zahlungsbedingung
   Payment Conditions: Zahlungsbedingungen
   Payment conditions that can be set on orders.: Zahlungsbedingungen, die an Bestellungen gesetzt werden können.
+  per $unit: je $unit
   Percent: Prozent
   Percent (e.g. -10 for a 10 % discount) or an amount in EUR per unit.: Prozent (z. B. -10 für 10 % Rabatt) oder ein Betrag in EUR je Einheit.
   Position: Position
@@ -377,6 +388,7 @@ strings:
   Positions with display prices: Positionen mit Anzeigepreisen
   Prevent Failure Repetition Multiline: Wiederholung des Fehlers verhindern (mehrzeilig)
   Price: Preis
+  Price per $unit: Preis je $unit
   Price Rule: Preisregel
   Price Rule Layout: Preisregel-Layout
   Price Rules: Preisregeln
@@ -443,7 +455,7 @@ strings:
   Shipping Date: Versanddatum
   Short Title: Kurztitel
   Show: Anzeigen
-  "Shows a price table in one line: the tiers, the origin or the linked provided price, and the deviation from the provided price.": "Zeigt eine Preisstaffel in einer Zeile: die Staffeln, die Herkunft oder den verknüpften bereitgestellten Preis und die Abweichung vom bereitgestellten Preis."
+  "Shows a price table: the tiers with the unit of the article as a small table or in one line, the origin or the linked provided price, and the deviation from the provided price.": "Zeigt eine Preisstaffel: die Staffeln mit der Einheit des Artikels als kleine Tabelle oder in einer Zeile, die Herkunft oder den verknüpften bereitgestellten Preis und die Abweichung vom bereitgestellten Preis."
   Shows a small list of inquiries of a user: Zeigt eine kleine Liste der Anfragen eines Benutzers
   Shows all inquiries of a customer by contentId: Zeigt alle Anfragen eines Kunden nach contentId
   Shows all orders of a customer: Zeigt alle Bestellungen eines Kunden
@@ -454,6 +466,7 @@ strings:
   Similar customers: Ähnliche Kunden
   Similar customers found: Ähnliche Kunden gefunden
   Size Layout: Größen-Layout
+  Small table: Kleine Tabelle
   Solution Tags: Lösung in Schlagwörter
   Solution for Customer: Lösung für den Kunden
   Source: Quelle
@@ -525,7 +538,9 @@ strings:
   Third country (export): Drittland (Ausfuhr)
   This price is taken by itself only for a position that meets its condition. Any other position can choose it.: Dieser Preis wird nur von selbst genommen, wenn die Position seine Bedingung erfüllt. Jede andere Position kann ihn wählen.
   Tier: Staffel
+  Tier quantity: Menge
   Tiers: Staffelstufen
+  Tiers as: Staffeln als
   "Tiers: the price of a tier applies from its quantity on. Exact: the price was made for exactly the quantity of the record.": "Staffeln: Der Preis einer Staffel gilt ab ihrer Menge. Exakt: Der Preis wurde genau für die Menge des Datensatzes gemacht."
   Timeline Entry: Zeitleisten-Eintrag
   Timeline Number: Zeitleisten-Nummer
