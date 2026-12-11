@@ -5,7 +5,6 @@ import { fieldTypeOf } from 'herp-types';
 import type { IFormOverrides } from '../../../../../components/forms/FormInterfaces';
 import type { FormActionRef } from '../../../../../components/forms/FormAction';
 import { useCallback, useContext, useMemo, useRef } from 'react';
-import { Box } from '@mui/material';
 import Form from '../../../../../components/forms/Form';
 import T from '../../../../../components/translation/Translation';
 import useConfiguration from '../../../../../utils/useConfiguration';
@@ -28,8 +27,9 @@ import { useSaveVersion } from '../save/DesignerSave';
 import { useDesignerMode, type DesignerMode } from '../state/designerMode.atom';
 import { FIELD_SETTINGS_DATA_INPUT, wrapPillSettings } from './fieldSettingsDataInput';
 
+import u from "../../../../../ui/layout/utils.module.css";
 /**
- * @file Standalone Field-Edit component.
+ * @file Standalone Field-Edit component (its boxes on herp-ui, handover 10.10).
  *
  * Loads the field by `hid`, fetches its `IFieldTypeInformation` schema, and
  * renders a `<Form>` for the field's settings. Form-widget overrides:
@@ -389,11 +389,11 @@ export default function FieldEdit({
 
     if (!field || !fieldTypeInfo || !ctxValue) {
         return (
-            <Box sx={{ p: 2 }}>
+            <div className={u.p2}>
                 <Text variant="body2" color="muted">
                     <T>Loading field…</T>
                 </Text>
-            </Box>
+            </div>
         );
     }
 
@@ -407,13 +407,13 @@ export default function FieldEdit({
     };
 
     return (
-        <Box>
-            <Box sx={{ mb: 1 }}>
+        <div>
+            <div className={u.mb1}>
                 <Text variant="subtitle1">{fieldTypeInfo.label}</Text>
                 {fieldTypeInfo.description && (
                     <Text variant="caption" color="muted">{fieldTypeInfo.description}</Text>
                 )}
-            </Box>
+            </div>
             <FieldEditContext.Provider value={ctxValue}>
                 {/* `items` / `fields` editors live OUTSIDE the form on
                     purpose — they manage child-field state via direct
@@ -475,7 +475,7 @@ export default function FieldEdit({
                     placement; mirrors the standalone-element Visibility section. */}
                 <PlacementVisibilitySection placementId={placementId} />
             </FieldEditContext.Provider>
-        </Box>
+        </div>
     );
 }
 

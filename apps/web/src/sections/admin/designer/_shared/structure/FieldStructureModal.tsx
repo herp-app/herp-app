@@ -1,10 +1,10 @@
 import type { IField, ISchema } from 'herp-types';
-import { Box } from '@mui/material';
 import { useCallback } from 'react';
 import { useChange } from '../save/DesignerSave';
 import { useFieldUpdater } from '../field/useFieldUpdater';
 import FieldStructureEditor from './FieldStructureEditor';
 import { Modal } from '../../../../../app/modal/Modal';
+import styles from './FieldStructureModal.module.css';
 
 /**
  * @file Modal that edits the sub-fields of a document or block field.
@@ -15,7 +15,7 @@ import { Modal } from '../../../../../app/modal/Modal';
  * DesignerStore. Closing the modal therefore does nothing destructive:
  * the edits are already in the store and can be undone through the
  * top-level history. No Apply/Cancel split, no mergeChanges, no dirty
- * tracking.
+ * tracking. Its boxes are a CSS module (herp-ui, handover 10.10).
  */
 
 export interface FieldStructureModalProps {
@@ -45,9 +45,9 @@ export default function FieldStructureModal({
             onApply={onClose}
             onClose={onClose}
         >
-            <Box sx={{ display: 'flex', height: '100%', overflow: 'hidden' }}>
+            <div className={styles.modalBody}>
                 <ModalBody parentField={parentField} />
-            </Box>
+            </div>
         </Modal>
     );
 }
@@ -95,13 +95,13 @@ function ModalBody({
     }, [pushFieldUpdate, liveParent]);
 
     return (
-        <Box sx={{ display: 'flex', width: '100%', height: '100%' }}>
+        <div className={styles.editor}>
             <FieldStructureEditor
                 parentHid={parentHid}
                 bundle={parentField.bundle}
                 fields={fields}
                 onFieldsChange={handleFieldsChange}
             />
-        </Box>
+        </div>
     );
 }

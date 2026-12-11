@@ -66,6 +66,8 @@ export const MUI_FREE_PATHS: ReadonlyArray<string> = [
     "apps/web/src/sections/admin/designer/_shared/palette",
     "apps/web/src/sections/admin/designer/_shared/panel",
     "apps/web/src/sections/admin/designer/_shared/toolbar",
+    "apps/web/src/sections/admin/designer/_shared/field",
+    "apps/web/src/sections/admin/designer/_shared/structure",
     "apps/web/src/sections/admin/designer/_shared/widget",
     "apps/web/src/sections/admin/designer/_shared/list",
     "apps/web/src/sections/admin/designer/layouts",

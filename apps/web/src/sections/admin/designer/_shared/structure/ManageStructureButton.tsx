@@ -1,7 +1,5 @@
 import type { IField, ISchema } from 'herp-types';
-import { Button, Text } from "herp-ui";
-import { Box } from '@mui/material';
-import AccountTreeIcon from '@mui/icons-material/AccountTree';
+import { Button, Icon, Text } from "herp-ui";
 import { useContext, useState } from 'react';
 import T from '../../../../../components/translation/Translation';
 import FieldStructureModal from './FieldStructureModal';
@@ -31,11 +29,11 @@ export default function ManageStructureButton() {
         <>
             {/* No outer caption — the caller (FieldEdit) wraps this button
                 in a `LayoutFieldsetRaw` with a "Structure" header. */}
-            <Box sx={{ my: 1 }}>
+            <div className={u.my1}>
                 <Button
                     variant="outlined"
                     size="small"
-                    startIcon={<AccountTreeIcon />}
+                    startIcon={<Icon name="account_tree" size="md" />}
                     onClick={() => setOpen(true)}
                     fullWidth className={btn.startAligned}
                 >
@@ -44,7 +42,7 @@ export default function ManageStructureButton() {
                         ({count})
                     </Text>
                 </Button>
-            </Box>
+            </div>
             {open && (
                 <FieldStructureModal
                     open={open}

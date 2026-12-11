@@ -1,8 +1,5 @@
 import type { IField, IFieldMultiple, IFieldTypeInformation } from 'herp-types';
-import { Button, Text } from "herp-ui";
-import { Box, List, ListItemButton, ListItemText } from '@mui/material';
-import CategoryIcon from '@mui/icons-material/Category';
-import ListAltIcon from '@mui/icons-material/ListAlt';
+import { Button, Icon, List, ListItem, ListItemButton, ListItemText, Text } from "herp-ui";
 import { useContext, useMemo, useState } from 'react';
 import T, { useT } from '../../../../../components/translation/Translation';
 import { Modal } from '../../../../../app/modal/Modal';
@@ -108,11 +105,11 @@ function ItemsChooserButton() {
         <>
             {/* No outer caption — the caller (FieldEdit) wraps this button
                 in a `LayoutFieldsetRaw` with an "Items" header. */}
-            <Box sx={{ my: 1 }}>
+            <div className={u.my1}>
                 <Button
                     variant="outlined"
                     size="small"
-                    startIcon={<ListAltIcon />}
+                    startIcon={<Icon name="list_alt" size="md" />}
                     onClick={() => setOpen(true)}
                     fullWidth className={btn.startAligned}
                 >
@@ -123,7 +120,7 @@ function ItemsChooserButton() {
                         </Text>
                     )}
                 </Button>
-            </Box>
+            </div>
 
             <Modal
                 open={open}
@@ -132,7 +129,7 @@ function ItemsChooserButton() {
                 onApply={() => setOpen(false)}
                 onClose={() => setOpen(false)}
             >
-                <Box sx={{ p: 2 }}>
+                <div className={u.p2}>
                     <ItemsFieldTypePicker
                         items={liveItems}
                         fieldTypes={fieldTypes}
@@ -144,7 +141,7 @@ function ItemsChooserButton() {
                         lockInputWidgets={ctx.lockItemsInputWidgets ?? false}
                         lockDisplayWidgets={ctx.lockItemsDisplayWidgets ?? false}
                     />
-                </Box>
+                </div>
             </Modal>
         </>
     );
@@ -162,14 +159,14 @@ function ItemsFieldTypePicker({
     const current = fieldTypes.find((ft) => ft.fieldType === items.fieldType);
 
     return (
-        <Box sx={{ my: 1 }}>
+        <div className={u.my1}>
             <Text className={`${u.block} ${u.mb05}`} variant="caption" color="muted">
                 <T>Items field type</T>
             </Text>
             <Button
                 variant="outlined"
                 size="small"
-                startIcon={<CategoryIcon />}
+                startIcon={<Icon name="category" size="md" />}
                 onClick={() => setOpen(true)}
                 fullWidth className={btn.startAligned}
             >
@@ -183,22 +180,22 @@ function ItemsFieldTypePicker({
                 onApply={() => setOpen(false)}
                 onClose={() => setOpen(false)}
             >
-                <Box sx={{ p: 2 }}>
+                <div className={u.p2}>
                     <List dense disablePadding>
                         {fieldTypes.map((ft) => (
-                            <ListItemButton
-                                key={ft.fieldType}
-                                selected={ft.fieldType === items.fieldType}
-                                onClick={() => { onChange(ft.fieldType); setOpen(false); }}
-                                sx={{ borderRadius: 1, mb: 0.5 }}
-                            >
-                                <ListItemText primary={ft.label} secondary={ft.description} />
-                            </ListItemButton>
+                            <ListItem key={ft.fieldType}>
+                                <ListItemButton
+                                    selected={ft.fieldType === items.fieldType}
+                                    onClick={() => { onChange(ft.fieldType); setOpen(false); }}
+                                >
+                                    <ListItemText primary={ft.label} secondary={ft.description} />
+                                </ListItemButton>
+                            </ListItem>
                         ))}
                     </List>
-                </Box>
+                </div>
             </Modal>
-        </Box>
+        </div>
     );
 }
 
