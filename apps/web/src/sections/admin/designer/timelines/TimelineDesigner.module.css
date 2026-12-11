@@ -1,0 +1,41 @@
+/**
+ * @file Styles of the timeline designer: the preview pane beside the configuration pane (one to
+ * two), the framed preview with its record picker row, and the gap above the actions fieldset.
+ */
+
+.panes {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--herp-space-2);
+}
+
+.previewPane {
+    flex: 1;
+    min-width: 0;
+}
+
+.configPane {
+    flex: 2;
+    min-width: 0;
+}
+
+.actions {
+    margin-top: var(--herp-space-2);
+}
+
+.preview {
+    padding: var(--herp-space-2);
+    border: 1px solid var(--herp-color-divider);
+    border-radius: var(--herp-radius-sm);
+}
+
+.recordRow {
+    display: flex;
+    align-items: center;
+    gap: var(--herp-space-1);
+    margin-bottom: var(--herp-space-2);
+}
+
+.recordSelect {
+    min-width: 220px;
+}

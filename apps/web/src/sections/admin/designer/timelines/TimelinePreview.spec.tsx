@@ -9,7 +9,8 @@ import { Provider } from "jotai";
 /**
  * @file Spec of the preview pane of the timeline designer. It lists example records of the
  * timeline's target entity. The entity keeps its bundle as a hid, so the list path takes the
- * bundle name from the bundle list. The first record is picked once the list is there.
+ * bundle name from the bundle list. The first record is picked once the list is there, and the
+ * record picker shows the chosen record by its label.
  */
 
 vi.mock("../../../../components/translation/Translation", () => ({
@@ -65,5 +66,24 @@ describe("TimelinePreview", () => {
         );
         await waitFor(() => expect(onContentIdChange).toHaveBeenCalledWith(RECORD_HID));
         expect(requests.filter((path) => path.startsWith("/content/"))).toEqual(["/content/ordermanagement/inquiry"]);
+    });
+
+    it("shows the chosen record by its label in the record picker", async () => {
+        const { client } = serve();
+        const timeline = { _hid: TIMELINE_HID, type: "timeline", target: ENTITY_HID, sources: {} } as unknown as ITimeline;
+        const { getByRole } = render(
+            <QueryClientProvider client={client}>
+                <Provider>
+                    <TimelinePreview
+                        hid={TIMELINE_HID}
+                        timeline={timeline}
+                        contentId={RECORD_HID}
+                        onContentIdChange={vi.fn()}
+                        configOverride={timeline}
+                    />
+                </Provider>
+            </QueryClientProvider>,
+        );
+        await waitFor(() => expect(getByRole("combobox", { name: "Preview record" }).textContent).toContain("First inquiry"));
     });
 });

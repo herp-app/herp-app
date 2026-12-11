@@ -1,7 +1,6 @@
 import type { FormActionRef } from "../../../../components/forms/FormAction";
-import { Text } from "herp-ui";
+import { Select, Text, type SelectOption } from "herp-ui";
 import type { ITimeline, ITimelineEntry, IEntity, ISchema, IValues, LayoutField } from "herp-types";
-import { Box, MenuItem, Paper, Select } from "@mui/material";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAtomValue } from "jotai";
 import Axios from "axios";
@@ -31,11 +30,14 @@ import { useDataContextById } from "../../../../app/dataContext/DataContext";
 import { useSystemLogMessage } from "../../../../components/systemLogMessages/SystemLogMessagesContext";
 import { randomId } from "../../../../components/systemLogMessages/utils";
 import { DesignerSaveButton, DesignerToolbar } from '../_shared/toolbar/DesignerToolbar';
+import styles from "./TimelineDesigner.module.css";
 
 /**
  * @file Admin designer for timeline configurations. Imports FormProvider from the formContext
  * Provider module directly, which keeps the production build free of a circular chunk dependency.
- * The preview lists records of the target entity under the bundle name from the bundle directory.
+ * The preview lists records of the target entity under the bundle name from the bundle directory;
+ * the record picker is the herp-ui Select, the panes and the preview frame are styled in
+ * TimelineDesigner.module.css.
  */
 
 const PREVIEW_FORM_HID = generateTemporaryHid("Form");
@@ -196,8 +198,8 @@ function TimelineDesignerInner({ hid, timeline, schema }: { hid: string; timelin
             actions={<DesignerToolbar><DesignerSaveButton onClick={() => formRef.current?.saved()} /></DesignerToolbar>}
         />
         <SectionContent>
-            <Box sx={{ display: "flex", gap: 2, alignItems: "flex-start" }}>
-                <Box sx={{ flex: 1, minWidth: 0 }}>
+            <div className={styles.panes}>
+                <div className={styles.previewPane}>
                     <TimelinePreview
                         hid={hid}
                         timeline={timeline}
@@ -207,8 +209,8 @@ function TimelineDesignerInner({ hid, timeline, schema }: { hid: string; timelin
                         feedOverride={previewFeed}
                         invalid={previewInvalid}
                     />
-                </Box>
-                <Box sx={{ flex: 2, minWidth: 0 }}>
+                </div>
+                <div className={styles.configPane}>
                     <Form
                         hid={`timelineConfig:${hid}`}
                         key={`timelineConfig:${hid}`}
@@ -223,7 +225,7 @@ function TimelineDesignerInner({ hid, timeline, schema }: { hid: string; timelin
                     {/* Actions use the specialised chooser (pick existing + create a
                         menu), which a generic form field can't do — so they live
                         outside the <Form>, wrapped in a matching fieldset. */}
-                    <Box sx={{ mt: 2 }}>
+                    <div className={styles.actions}>
                         <LayoutFieldsetRaw _hid="" label={t("Actions")}>
                             <ActionsList
                                 bundle={getHid(timeline.bundle) || String(timeline.bundle ?? "")}
@@ -236,9 +238,9 @@ function TimelineDesignerInner({ hid, timeline, schema }: { hid: string; timelin
                                 suggestedActionKind="link"
                             />
                         </LayoutFieldsetRaw>
-                    </Box>
-                </Box>
-            </Box>
+                    </div>
+                </div>
+            </div>
         </SectionContent>
     </Section>;
 }
@@ -271,34 +273,36 @@ export function TimelinePreview({ hid, timeline, contentId, onContentIdChange, c
     const { data: list, isFetching } = useContent<IValues>(listPath);
 
     const records = useMemo(() => list?.data ?? [], [list]);
+    const recordOptions = useMemo<SelectOption[]>(() => records.map((record) => {
+        const id = String(record._hid);
+        return { value: id, label: getLabel(record) || id };
+    }), [records]);
 
     // Default to the first record once the list arrives.
     useEffect(() => {
         if (!contentId && records.length > 0) onContentIdChange(String(records[0]._hid));
     }, [records, contentId, onContentIdChange]);
 
-    return <Paper variant="outlined" sx={{ p: 2 }}>
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 2 }}>
+    return <div className={styles.preview}>
+        <div className={styles.recordRow}>
             <Text variant="body2" color="muted"><T>Preview record</T>:</Text>
             <Select
+                className={styles.recordSelect}
                 size="small"
-                value={contentId}
-                onChange={(e) => onContentIdChange(e.target.value)}
-                displayEmpty
-                sx={{ minWidth: 220 }}
-            >
-                {records.length === 0 && <MenuItem value="" disabled>{isFetching ? t("Loading…") : t("No records")}</MenuItem>}
-                {records.map((c) => {
-                    const id = String(c._hid);
-                    return <MenuItem key={id} value={id}>{getLabel(c) || id}</MenuItem>;
-                })}
-            </Select>
+                label={t("Preview record")}
+                hideLabel
+                value={contentId || null}
+                onValueChange={(id) => onContentIdChange(id ?? "")}
+                options={recordOptions}
+                placeholder={isFetching ? t("Loading…") : records.length === 0 ? t("No records") : undefined}
+                disabled={records.length === 0}
+            />
             {invalid && (
                 <Text variant="caption" color="warning">
                     <T>Config incomplete — preview shows the last valid state.</T>
                 </Text>
             )}
-        </Box>
+        </div>
 
         {isHidOrTempId(contentId)
             ? <FormProvider
@@ -316,5 +320,5 @@ export function TimelinePreview({ hid, timeline, contentId, onContentIdChange, c
             : <Text variant="body2" color="muted">
                 <T>Pick a record to preview the timeline.</T>
             </Text>}
-    </Paper>;
+    </div>;
 }
