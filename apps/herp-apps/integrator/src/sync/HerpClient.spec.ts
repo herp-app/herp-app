@@ -202,4 +202,35 @@ describe("withoutWorkflowTriggering", () => {
         expect(remove.mock.calls[0]?.[1]).toEqual(flag);
         expect(quiet.rest).toBe(herp.rest);
     });
+
+    it("keeps the caller's own write options beside the flag", async () => {
+        const herp = new InMemoryHerpClient();
+        const quiet = withoutWorkflowTriggering(herp);
+        const update = jest.spyOn(herp, "update");
+
+        const created = await quiet.create("masterdata", "things", { name: "a" });
+        await quiet.update(created._hid, { name: "b" }, { keepAuditFields: true });
+
+        expect(update.mock.calls[0]?.[2]).toEqual({ keepAuditFields: true, skipWorkflowTriggering: true });
+    });
+});
+
+describe("createHerpClientFromApp keepAuditFields", () => {
+    it("hands the option to keep the audit fields to the connector's update", async () => {
+        const { connector, calls } = buildFakeConnector();
+        const client = createHerpClientFromApp({ connector });
+
+        await client.update("Content__masterdata__things.1", { name: "b" }, { keepAuditFields: true });
+
+        expect(calls.map((call) => [call.method, call.options])).toEqual([["content.updateRaw", { keepAuditFields: true }]]);
+    });
+
+    it("refuses it on a connector that cannot send the flag", async () => {
+        const { connector } = buildFakeConnector();
+        delete (connector.content as { updateRaw?: unknown }).updateRaw;
+        const client = createHerpClientFromApp({ connector });
+
+        await expect(client.update("Content__masterdata__things.1", { name: "b" }, { keepAuditFields: true }))
+            .rejects.toThrow(/audit/);
+    });
 });

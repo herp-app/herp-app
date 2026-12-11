@@ -251,6 +251,13 @@ export interface ISyncTableToHerp {
      * and `createOnly`. The table must be the only source of records with this key in the entity.
      */
     deleteMissing?: boolean;
+    /**
+     * The table writes side data onto records another table owns (price tiers, texts), which is no
+     * edit of the record: every update asks herp to leave `updatedBy` and `updatedAt` as they are, so
+     * the editor and save time the owning table replayed stay. A value the mapping replays itself
+     * still wins. Creates are stamped as always. Needs `Special__content__createdFields` (update).
+     */
+    keepAuditFields?: boolean;
     /** Row-level mapping; may be omitted when `aggregate` is set. */
     mapping?: Array<IMappingEntry>;
     aggregate?: ISyncTableAggregate;

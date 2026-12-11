@@ -7,7 +7,7 @@ import type {
     Transformers,
 } from "../interfaces/interfaces.js";
 import type { HashModel } from "../sync/HashTable.js";
-import type { HerpContent, IHerpClient } from "../sync/HerpClient.js";
+import type { HerpContent, IHerpClient, IHerpWriteOptions } from "../sync/HerpClient.js";
 import { withoutWorkflowTriggering } from "../sync/HerpClient.js";
 import type RunReport from "../sync/RunReport.js";
 import type { IReportSink } from "../sync/RunReport.js";
@@ -25,6 +25,7 @@ import transform, { type TransformContext } from "../transformers/index.js";
  * A bulk run may write without starting workflows in herp (`skipWorkflowTriggering`, the night sync).
  * After a complete bulk run a table with `deleteMissing` deletes the herp records whose row is gone.
  * A single row that synced hands its key to the aggregate tables that follow it (`followParent`).
+ * A side-data table (`keepAuditFields`) updates its records without changing their editor and save time.
  */
 
 export interface ISyncTableStatus {
@@ -1326,7 +1327,7 @@ export default class AdapterTable {
 
             // The api's write response is the stored document — the baseline,
             // matching the row-level write path (see _writeHerp).
-            const saved = await this._writer.update(doc._hid, merged);
+            const saved = await this._writer.update(doc._hid, merged, this._updateOptions);
             const storedValues = saved?.values ?? merged;
             this._rememberDoc(saved?.values ? saved : { _hid: doc._hid, values: merged });
             if (this.hashTableModel) {
@@ -1461,6 +1462,11 @@ export default class AdapterTable {
         return this._quietHerp ?? this.herp;
     }
 
+    /** The options of the table's updates: a side-data table (`keepAuditFields`) keeps the record's audit fields. */
+    private get _updateOptions(): IHerpWriteOptions | undefined {
+        return this.definition.sync.toHerp?.keepAuditFields === true ? { keepAuditFields: true } : undefined;
+    }
+
     private _rememberDoc(doc: HerpContent | undefined): void {
         const keyField = this.definition.sync.toHerp?.keys.herp;
         if (!this._docsByKey || !doc || !keyField) return;
@@ -1507,7 +1513,7 @@ export default class AdapterTable {
             if (dryRun) return merged;
             // The api answers the update with the stored document (server-
             // computed fields included) — that is the hash baseline, no re-fetch.
-            const saved = await this._writer.update(existing._hid, merged);
+            const saved = await this._writer.update(existing._hid, merged, this._updateOptions);
             const doc = saved?.values ? saved : { _hid: existing._hid, values: merged };
             this._rememberDoc(doc);
             return doc.values;

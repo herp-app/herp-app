@@ -367,6 +367,8 @@ export function validateSyncTable(input: unknown, filename?: string): ISyncTable
             }
             if (th.createOnly !== undefined && typeof th.createOnly !== "boolean")
                 issues.push({ path: "sync.toHerp.createOnly", message: "must be boolean when set" });
+            if (th.keepAuditFields !== undefined && typeof th.keepAuditFields !== "boolean")
+                issues.push({ path: "sync.toHerp.keepAuditFields", message: "must be boolean when set" });
             // keys.column is always required (row id for the hash table);
             // keys.herp only when documents are looked up by it — createOnly
             // targets (append-only, no herp-side key field) may omit it.

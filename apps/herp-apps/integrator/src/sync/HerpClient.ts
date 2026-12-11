@@ -48,10 +48,13 @@ export interface IHerpListOptions {
 /**
  * Options of a write. `skipWorkflowTriggering` asks herp to start no workflow for it (the night
  * sync, whose derived values are rebuilt afterwards); herp grants it only with the special
- * permission `Special__content__skipWorkflowTriggering`.
+ * permission `Special__content__skipWorkflowTriggering`. `keepAuditFields` asks an update to leave
+ * the record's `updatedBy` and `updatedAt` as they are (side data that is no edit of the record);
+ * herp grants it only with `Special__content__createdFields` (update).
  */
 export interface IHerpWriteOptions {
     skipWorkflowTriggering?: boolean;
+    keepAuditFields?: boolean;
 }
 
 export interface IHerpClient {
@@ -158,6 +161,10 @@ export function createHerpClientFromApp(app: { connector?: unknown }): IHerpClie
             if (options?.skipWorkflowTriggering) {
                 throw new Error(`update: this connector cannot write ${hid} without starting workflows`);
             }
+            // Nor can it keep the audit fields: the write would stamp the app user as the editor.
+            if (options?.keepAuditFields) {
+                throw new Error(`update: this connector cannot write ${hid} and keep its audit fields`);
+            }
             const existing = await c.get(hid);
             if (!existing) throw new Error(`update: ${hid} not found`);
             existing.values = { ...existing.values, ...values };
@@ -173,17 +180,18 @@ export function createHerpClientFromApp(app: { connector?: unknown }): IHerpClie
 
 /**
  * The client a run without workflow triggers writes through: every create, update and delete asks
- * herp to start no workflow, reads and the generic REST access go to the wrapped client unchanged.
+ * herp to start no workflow, beside the caller's own write options (keepAuditFields); reads and the
+ * generic REST access go to the wrapped client unchanged.
  */
 export function withoutWorkflowTriggering(client: IHerpClient): IHerpClient {
-    const quiet: IHerpWriteOptions = { skipWorkflowTriggering: true };
+    const quiet = (options?: IHerpWriteOptions): IHerpWriteOptions => ({ ...options, skipWorkflowTriggering: true });
     return {
         list: (bundle, entity, opts) => client.list(bundle, entity, opts),
         listRaw: (bundle, entity, opts) => client.listRaw(bundle, entity, opts),
         get: (hid) => client.get(hid),
-        create: (bundle, entity, values) => client.create(bundle, entity, values, quiet),
-        update: (hid, values) => client.update(hid, values, quiet),
-        delete: (hid) => client.delete(hid, quiet),
+        create: (bundle, entity, values, options) => client.create(bundle, entity, values, quiet(options)),
+        update: (hid, values, options) => client.update(hid, values, quiet(options)),
+        delete: (hid, options) => client.delete(hid, quiet(options)),
         rest: client.rest,
     };
 }

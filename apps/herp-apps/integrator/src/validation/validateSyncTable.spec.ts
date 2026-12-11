@@ -359,6 +359,16 @@ describe("validateSyncTable createOnly (append-only targets)", () => {
         expect(() => validateSyncTable(bad)).toThrow(/createOnly.*boolean/);
     });
 
+    it("accepts a boolean keepAuditFields and rejects any other value", () => {
+        const good = JSON.parse(JSON.stringify(validToHerpOnly)) as TestToHerpConfig & Record<string, unknown>;
+        (good.sync.toHerp as Record<string, unknown>).keepAuditFields = true;
+        expect(() => validateSyncTable(good)).not.toThrow();
+
+        const bad = JSON.parse(JSON.stringify(validToHerpOnly)) as TestToHerpConfig & Record<string, unknown>;
+        (bad.sync.toHerp as Record<string, unknown>).keepAuditFields = "yes";
+        expect(() => validateSyncTable(bad)).toThrow(/keepAuditFields.*boolean/);
+    });
+
     it("rejects createOnly combined with aggregate", () => {
         const bad = createOnlyConfig();
         bad.sync.toHerp.keys = { herp: "averpId", column: "ID", herpField: "fixedPrices" };
