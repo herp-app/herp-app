@@ -1,7 +1,7 @@
 import type { FieldPath, IForm, ISchema, IValues } from "herp-types";
 import type { FormActionRef } from "../../components/forms/FormAction";
 import Axios from "axios";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Form from "../../components/forms/Form";
 import { FormValidationModes } from "herp-types";
 import Config from "../../Config";
@@ -52,7 +52,9 @@ import outer from "../../ui/spacing/outerSpacing.module.css";
  * and `onCreated` to take the new record of a create itself (then the form does not switch to the
  * record and the tab is not promoted to its edit). `onCreatedUnreadable` tells a host about a create
  * whose record the user may not read. An empty contentId in the own scope means "no record": a host
- * that shows a create form inside a record page hides that record with it. The prefill is checked
+ * that shows a create form inside a record page hides that record with it. A create form whose host
+ * set none publishes `contentId` without a value itself, so an element of its layout filtered by the
+ * record waits without a configuration warning, and an outer record stays out. The prefill is checked
  * field by field, so one refused value drops only itself.
  */
 
@@ -162,7 +164,16 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
     // under the bundle hid.
     const contentPath = useMemo(() => contentPathOf(configuration?.entity, nameOf), [configuration?.entity, nameOf]);
 
-    const [, setContentId] = useDataContextSet<{contentId: string}>("contentId");
+    const [, setContentId] = useDataContextSet<{contentId?: string}>("contentId");
+    // A create form has no record. Its own scope then publishes `contentId` without a value, unless
+    // the host set one (the create rail of a calendar). An element filtered by the record (a view
+    // placed in the form) waits, and that wait is no configuration mistake (useContextRequestGate).
+    // The `contentId` of an outer scope (the root follows the focused tab of a split) stays out.
+    const ownHasContentId = useOwnDataContextById("contentId") !== undefined;
+    useEffect(() => {
+        if (contentId || ownHasContentId) return;
+        setContentId({});
+    }, [contentId, ownHasContentId, setContentId]);
     const [saving, setSaving] = useState(false);
     const [resetSignal, setResetSignal] = useState(0);
     const [isOutOfSync, setIsOutOfSync] = useState(false);
