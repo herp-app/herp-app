@@ -12,16 +12,7 @@ entity: Entity.6a8ff8f6dc41d228f4326796
 layouts:
   - layout: Layout.6b009fbef97e0cafd888ef6c
     slots:
-      - _hid: Item.6aff1259b92193ca379c9ad1
-        slotId: top
-        element:
-          field:
-            fieldReference: Field__reference.61f29df17afd9f0d7c938638
-      - _hid: Item.6aff1259b92193ca379c9ad2
-        slotId: top
-        element:
-          field:
-            fieldReference: Field__reference.61794c0201d384b838f98f6b
+      # The strip: who, from which quantity, for which article.
       - _hid: Item.6aff1259b92193ca379c9ad3
         slotId: top
         element:
@@ -32,13 +23,25 @@ layouts:
         element:
           field:
             fieldReference: Field__measure.6a8ff6eb16c33b1e15ffa3f0
+      - _hid: Item.6aff1259b92193ca379c9ad1
+        slotId: top
+        element:
+          field:
+            fieldReference: Field__reference.61f29df17afd9f0d7c938638
+      - _hid: Item.6aff1259b92193ca379c9ad2
+        slotId: top
+        element:
+          field:
+            fieldReference: Field__reference.61794c0201d384b838f98f6b
       - _hid: Item.6aff1259b92193ca379c9ad4
         slotId: details
         element:
           field:
             fieldReference: Field__string.6a8ff8f6e3c356006d98d2d9
+      # The card "Price" names the tiers: no label of their own.
       - _hid: Item.6aff1259b92193ca379c9ad5
-        slotId: details
+        slotId: prices
+        displayWidget: FieldWidget.6b1babe59bc256c3b844a5d9
         element:
           field:
             fieldReference: Field__document.6aa547f0f5da60ff48269719

@@ -1,0 +1,45 @@
+# A customer article info as a card in the list of the customer page: the product and the variant,
+# the end text, the minimum order quantity, then the tiers. The article pages use
+# customerArticleInfoArticleCard, the same card with the customer in place of the article.
+_hid: Display.6b1babe35e25951671b1b279
+type: display
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a077a7a6cc90c1e87e74
+name: customerArticleInfoCard
+label: Customer Article Info Card
+description: A customer article info with its article, end text, minimum order quantity and tiers
+hideEmptyFields: true
+entity: Entity.6a8ff8f6dc41d228f4326796
+layouts:
+  - layout: Layout.6b1babe357b740f8d05559c3
+    slots:
+      - _hid: Item.6b1babe651d0d719afcd6b07
+        slotId: head
+        element:
+          field:
+            fieldReference: Field__reference.61f29df17afd9f0d7c938638
+        displayWidget: FieldWidget.6b1babe47f98eff877b46c18
+      - _hid: Item.6b1babe631dcf9f1c9c2cb85
+        slotId: head
+        element:
+          field:
+            fieldReference: Field__reference.61794c0201d384b838f98f6b
+        displayWidget: FieldWidget.6b1babe435a80da5455a644c
+      - _hid: Item.6b1babe6133125ce6934b2d5
+        slotId: head
+        element:
+          field:
+            fieldReference: Field__string.6a8ff8f6e3c356006d98d2d9
+        displayWidget: FieldWidget.6b1babe4835e4df3cebfd400
+      - _hid: Item.6b1babe61d07e1d799be1908
+        slotId: facts
+        element:
+          field:
+            fieldReference: Field__measure.6a8ff6eb16c33b1e15ffa3f0
+        displayWidget: FieldWidget.6b1babe41f94cdb483dfdeda
+      - _hid: Item.6b1babe767389fc9eaa461e5
+        slotId: prices
+        element:
+          field:
+            fieldReference: Field__document.6aa547f0f5da60ff48269719
+        displayWidget: FieldWidget.6b1babe59bc256c3b844a5d9

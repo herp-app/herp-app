@@ -21,6 +21,8 @@ strings:
   8D - Conclusion: 8D - Zusammenfassung
   8D Report: 8D Report
   A complaint about an order, worked through the 8D steps.: Eine Reklamation zu einer Bestellung, bearbeitet in den 8D-Schritten.
+  "A customer article info on its article, with its customer, end text, minimum order quantity and tiers": "Eine Kundenartikel-Info an ihrem Artikel, mit Kunde, Endtext, Mindestbestellmenge und Staffel"
+  "A customer article info with its article, end text, minimum order quantity and tiers": "Eine Kundenartikel-Info mit Artikel, Endtext, Mindestbestellmenge und Staffel"
   A customer order with its positions, conditions, documents and delivery dates.: Eine Kundenbestellung mit ihren Positionen, Bedingungen, Dokumenten und Lieferterminen.
   A delivery condition for orders: Eine Lieferbedingung für Bestellungen
   "A filter-based adjustment of a position's unit price: customer conditions, regional rules, promotions, surcharges, discounts. All active rules whose filter matches the position context are applied in priority order; a rule with `stop` ends the chain. There is no best-price logic: the most specific price table is the source, rules stack on top of it.": "Eine filterbasierte Anpassung des Stückpreises einer Position: Kundenkonditionen, regionale Regeln, Aktionen, Zuschläge, Rabatte. Alle aktiven Regeln, deren Filter zum Kontext der Position passt, werden nach Priorität angewendet; eine Regel mit `stop` beendet die Kette. Es gibt keine Bestpreis-Logik: Quelle ist die spezifischste Preisstaffel, die Regeln setzen darauf auf."
@@ -111,10 +113,14 @@ strings:
   Customer: Kunde
   customer: Kunde
   Customer Article Info: Kundenartikel-Info
+  Customer Article Info Card: Kundenartikel-Info-Karte
+  Customer Article Info Card (on the article): Kundenartikel-Info-Karte (am Artikel)
+  Customer Article Info Card Layout: Kundenartikel-Info-Kartenlayout
   Customer Article Info Customer Input: Kunden-Eingabe der Kundenartikel-Info
   Customer Article Info Layout: Kundenartikel-Info-Layout
   Customer Article Info Widget: Kundenartikel-Info-Widget
   Customer Article Infos: Kundenartikel-Infos
+  Customer number and name: Kundennummer und Name
   Customer Order Number: Kunden Bestellnummer
   Customer articles: Kundenartikel
   Customer conditions, promotions, surcharges and discounts on position prices: Kundenkonditionen, Aktionen, Zuschläge und Rabatte auf Positionspreise
@@ -171,6 +177,7 @@ strings:
   Done: Erledigt
   Drop a manual choice: Manuelle Auswahl verwerfen
   Due Date: Erledigt bis
+  End text of a customer article info card: Endtext einer Kundenartikel-Info-Karte
   EU business (reverse charge): EU-Unternehmen (Reverse Charge)
   EU consumer: EU-Verbraucher
   Edit: Bearbeiten
@@ -285,6 +292,7 @@ strings:
   "Menu action on an order: renders the order confirmation PDF from the order with its positions and totals and files it in the order's documents. The PDF calculates nothing: the totals node does. The texts the template marks as editable can be adjusted in the preview before the PDF is created.": "Menüaktion an einer Bestellung: erstellt das PDF der Auftragsbestätigung aus der Bestellung mit ihren Positionen und Summen und legt es in den Dokumenten der Bestellung ab. Das PDF rechnet nichts, das tut der Summen-Knoten. Die Texte, die die Vorlage als änderbar markiert, lassen sich vor dem Erstellen in der Vorschau anpassen."
   Message: Nachricht
   Messages: Meldungen
+  Minimum order quantity inline: Mindestbestellmenge (inline)
   Mode: Modus
   Multiple Default Display: Standardanzeige für Listen
   My Inquiries: Meine Anfragen
@@ -407,6 +415,7 @@ strings:
   Product: Herp-Artikel
   Product calculation: Herp-Artikel-Kalkulation
   Product calculation (as stored at the product): Herp-Artikel-Kalkulation (Stand am Herp-Artikel)
+  Product of a customer article info card: Herp-Artikel einer Kundenartikel-Info-Karte
   Product price table: Preisstaffel Herp-Artikel
   Provided price: Bereitgestellter Preis
   Provided prices: Bereitgestellte Preise
@@ -541,6 +550,7 @@ strings:
   Tier quantity: Menge
   Tiers: Staffelstufen
   Tiers as: Staffeln als
+  Tiers without label: Staffeln ohne Beschriftung
   "Tiers: the price of a tier applies from its quantity on. Exact: the price was made for exactly the quantity of the record.": "Staffeln: Der Preis einer Staffel gilt ab ihrer Menge. Exakt: Der Preis wurde genau für die Menge des Datensatzes gemacht."
   Timeline Entry: Zeitleisten-Eintrag
   Timeline Number: Zeitleisten-Nummer
@@ -563,6 +573,7 @@ strings:
   User: Benutzer
   User input form: Eingabeformular
   Users list of orders: Bestellliste des Benutzers
+  Variant of a customer article info card: Artikel-Variante einer Kundenartikel-Info-Karte
   VAT id: USt-IdNr.
   Valid From: Gültig ab
   Valid from: Gültig ab

@@ -4,9 +4,10 @@ bundle: Bundle.6179165c20b32aa362bfba11
 feature: Feature.6b12a077a7a6cc90c1e87e74
 name: customerArticleInfoLayout
 label: Customer Article Info Layout
-# Like the customer and variant pages (designer, 2026-11-20): a key-facts strip with what the record
-# belongs to and its quantities, the end text and the price table in one card, and the activity rail
-# (created / updated in its footer). The assignment and record cards are for editing.
+# Like the contract price of his-general: a key-facts strip with the customer and the quantities (and
+# the article while reading), the price table over the full width, then the end text. At the bottom
+# the article and the record: a record made on its variant or product has them set already, so the
+# pickers are out of the way. Both bottom cards are for editing.
 root:
   id: root
   layout: stack
@@ -26,57 +27,85 @@ root:
                   layout: grid
                   gap: none
                   minColumnWidth: 160
+    - fieldset:
+        id: fieldset-prices
+        props:
+          label: Price
+          icon: sell
+          variant: card
+          collapsible: true
+          defaultOpen: true
+          region:
+            id: region-prices
+            layout: stack
+            gap: sm
+            elements:
+              - slot:
+                  id: prices
+    - fieldset:
+        id: fieldset-details
+        props:
+          label: End Text
+          icon: description
+          variant: card
+          collapsible: true
+          defaultOpen: true
+          region:
+            id: region-details
+            layout: stack
+            gap: sm
+            elements:
+              - slot:
+                  id: details
     - region:
-        id: region-cards
-        layout: stack
+        id: region-bottom
+        layout: grid
+        columns:
+          - span: 6
+          - span: 6
         gap: sm
         elements:
-          # Product, variant and customer: pickers while editing, strip cells while reading.
-          - fieldset:
-              id: fieldset-assignment
-              props:
-                label: Assignment
-                icon: link
-                variant: card
-                collapsible: true
-                defaultOpen: true
-                region:
-                  id: region-assignment
-                  layout: stack
-                  gap: sm
-                  elements:
-                    - slot:
-                        id: assignment
-          - fieldset:
-              id: fieldset-details
-              props:
-                label: Details
-                icon: description
-                variant: card
-                collapsible: true
-                defaultOpen: true
-                region:
-                  id: region-details
-                  layout: stack
-                  gap: sm
-                  elements:
-                    - slot:
-                        id: details
-          - fieldset:
-              id: fieldset-record
-              props:
-                label: Record
-                icon: info
-                variant: card
-                collapsible: true
-                defaultOpen: true
-                region:
-                  id: region-record
-                  layout: stack
-                  gap: sm
-                  elements:
-                    - slot:
-                        id: metadata
+          # Product and variant: pickers while editing, strip cells while reading.
+          - region:
+              id: region-bottom-left
+              layout: stack
+              gap: sm
+              elements:
+                - fieldset:
+                    id: fieldset-assignment
+                    props:
+                      label: Article
+                      icon: category
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-assignment
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: assignment
+          - region:
+              id: region-bottom-right
+              layout: stack
+              gap: sm
+              elements:
+                - fieldset:
+                    id: fieldset-record
+                    props:
+                      label: Record
+                      icon: info
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-record
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: metadata
 # Sidebar rail: the column right of the page, its sections as an accordion and the record's created /
 # updated lines as its footer. Each section is a slot.
 sidebarRail:
