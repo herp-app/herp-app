@@ -4,13 +4,15 @@ import { T, type DisplayWidgetProps, type InputWidgetProps } from "herp-widget";
 import { entryRef, providedPricesOf } from "../pricing/providedPrices.js";
 import type { ProvidedPrice } from "../pricing/types.js";
 import { ProvidedPriceView } from "./ProvidedPriceView.js";
+import { useContextUnitSymbol } from "./TierView.js";
 import { useProviderStates } from "./useProviderStates.js";
 import styles from "./price.module.css";
 
 /**
  * @file The `providedPricesInput` and `providedPricesDisplay` widgets: the default widgets of the
  * field `providedPrices`. They show every entry other apps provide behind one line that unfolds
- * them (folded at first, in forms and on pages), and nothing at all while there is none: the form places the field so that a provider can write into it, but an installation
+ * them (folded at first, in forms and on pages, the tiers with the unit of the article), and
+ * nothing at all while there is none: the form places the field so that a provider can write into it, but an installation
  * without a provider app sees neither a label nor an empty list. The input removes only an entry
  * of an app that is no longer installed: any other entry its provider would write again, so it is
  * changed at its source. A provider brings its own widget for its entries in the slot
@@ -22,10 +24,11 @@ import styles from "./price.module.css";
  * provided prices are background to the price, looked at now and then. Nothing at all while there
  * is no entry.
  */
-function ProvidedPriceList(props: { value: unknown; compact?: boolean; onRemove?: (entry: ProvidedPrice) => void }) {
-    const { value, compact, onRemove } = props;
+function ProvidedPriceList(props: { value: unknown; onRemove?: (entry: ProvidedPrice) => void }) {
+    const { value, onRemove } = props;
     const entries = useMemo(() => providedPricesOf(value), [value]);
     const { stateOf } = useProviderStates(entries);
+    const unit = useContextUnitSymbol();
     const [open, setOpen] = useState(false);
     // Nothing to show while no app provides a price: an installation without a provider sees no trace of the list.
     if (entries.length === 0) {
@@ -42,7 +45,7 @@ function ProvidedPriceList(props: { value: unknown; compact?: boolean; onRemove?
                     {entries.map((entry, index) => (
                         <Stack key={entry._hid ?? entryRef(entry)} spacing={1.5}>
                             {index > 0 && <Divider />}
-                            <ProvidedPriceView entry={entry} state={stateOf(entry.provider)} compact={compact}
+                            <ProvidedPriceView entry={entry} state={stateOf(entry.provider)} unit={unit}
                                 onRemove={onRemove ? () => onRemove(entry) : undefined} />
                         </Stack>
                     ))}
@@ -63,5 +66,5 @@ export function ProvidedPricesInput(props: InputWidgetProps<Array<ProvidedPrice>
 }
 
 export function ProvidedPricesDisplay(props: DisplayWidgetProps<Array<ProvidedPrice> | null>) {
-    return <ProvidedPriceList value={props.value} compact />;
+    return <ProvidedPriceList value={props.value} />;
 }

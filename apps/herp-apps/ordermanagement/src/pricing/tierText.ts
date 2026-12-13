@@ -1,6 +1,6 @@
 import { enumerationItem } from "herp-types";
 import type { EnumerationItemsHolder } from "herp-types";
-import type { PriceTier } from "./types.js";
+import type { Measure, PriceTier } from "./types.js";
 
 /**
  * @file What the price table display writes out, without React: the tiers by quantity, whether they
@@ -9,8 +9,12 @@ import type { PriceTier } from "./types.js";
  * populated reference's or the one of the article read for the comparison (a customer article info,
  * a contract price). Its symbol comes from the unit field's items when the record's schema has them,
  * else from the symbols of the core's unit list, else it is the key. The widget translates it
- * ("pc" reads "Stk").
+ * ("pc" reads "Stk"). The tiers in one line ("from 1 pc: 12,50 € · from 100 pc: 11,00 €") serve a
+ * table cell, the chosen source of a position price and the like.
  */
+
+/** Translates an English text and fills its placeholders, like the widgets' `useT()`. */
+export type Translate = (text: string, replace?: Record<string, string>) => string;
 
 /** The symbols of the core's unit list whose key is not the symbol. Every other key is its own symbol. */
 const CORE_SYMBOLS: Readonly<Record<string, string>> = {
@@ -60,4 +64,24 @@ function unitOf(value: unknown): string | undefined {
 export function articleUnitKey(record: { unit?: unknown; variant?: unknown; product?: unknown } | undefined, article?: { unit?: unknown } | null): string | undefined {
     const populated = (reference: unknown) => (isRecord(reference) ? unitOf(reference.unit) : undefined);
     return unitOf(record?.unit) ?? populated(record?.variant) ?? populated(record?.product) ?? unitOf(article?.unit);
+}
+
+/** The quantity a tier starts at, with the unit when there is one: "from 100 pc", else "from 100". */
+export function tierFrom(qty: number, unit: string | undefined, t: Translate): string {
+    return unit
+        ? t("from $qty $unit", { "$qty": formatQuantity(qty), "$unit": unit })
+        : t("from $qty", { "$qty": formatQuantity(qty) });
+}
+
+/**
+ * The tiers in one line by quantity: "from 1 pc: 12,50 € · from 100 pc: 11,00 €". One price from the
+ * first unit on reads "12,50 € per pc". `money` writes out a price.
+ */
+export function tierLine(tiers: ReadonlyArray<PriceTier>, unit: string | undefined, t: Translate, money: (price: Measure) => string): string {
+    const sorted = sortedTiers(tiers);
+    if (isSinglePrice(sorted)) {
+        const price = money(sorted[0].price);
+        return unit ? t("$price per $unit", { "$price": price, "$unit": unit }) : price;
+    }
+    return sorted.map((tier) => `${tierFrom(tier.qty, unit, t)}: ${money(tier.price)}`).join(" · ");
 }

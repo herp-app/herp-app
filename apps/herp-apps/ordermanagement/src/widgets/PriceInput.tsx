@@ -7,7 +7,7 @@ import type { LegacyPriceSource, PriceBasis, PriceCandidate, PriceChoice, PriceD
 import { currencySign } from "../pricing/types.js";
 import PriceSummary from "./PriceSummary.js";
 import { usePriceProviderChannel } from "./usePriceProviderChannel.js";
-import { tiersInLine } from "./ProvidedPriceView.js";
+import { TierView, useUnitSymbol } from "./TierView.js";
 import { LEVEL_LABELS, amountOf, formatMoney, formatSignedMoney, hidOf, sourceLabel } from "./priceFormat.js";
 import styles from "./price.module.css";
 
@@ -18,7 +18,8 @@ import styles from "./price.module.css";
  * its label, its tiers and its record: this widget never knows the app that provides it. While a
  * provider's widget says on the price provider channel that it computes, the price shows that it is
  * busy and waits, and resolves once when the provider is done (see pricing/providerChannel.ts). When
- * a provider's run failed, its entry in the form is stale: the price leaves it out and warns.
+ * a provider's run failed, its entry in the form is stale: the price leaves it out and warns. The
+ * tiers of the chosen source read like the price table, in one line with the unit of the article.
  */
 
 export interface PriceWidgetConfiguration {
@@ -82,6 +83,8 @@ export default function PriceInput(props: Props) {
     const inquiry = useFormField("inquiry");
     const qty = useFormField("qty");
     const providedField = useFormField("providedPrices");
+    // The unit of the article the position names, for the tiers of the chosen source.
+    const unit = useUnitSymbol({ variant: variant?.value, product: product?.value }, undefined);
     // The providers whose widgets compute right now: the live price waits for them. The providers
     // whose last run failed: their entries are left out until they compute again.
     const channel = usePriceProviderChannel();
@@ -270,7 +273,7 @@ export default function PriceInput(props: Props) {
                     {/* The picked source unfolded: its tiers, and for a provided price the provider's record. */}
                     {selected?.tiers?.length ? (
                         <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
-                            <Text variant="body" color="muted">{tiersInLine(selected.tiers)}</Text>
+                            <TierView tiers={selected.tiers} unit={unit} layout="line" muted />
                             {selected.providerRef && (
                                 <Button size="small" variant="text" startIcon={<Icon name="open_in_new" size="md" />} onClick={() => openRecord(selected.providerRef!)}>
                                     <T>Open source</T>

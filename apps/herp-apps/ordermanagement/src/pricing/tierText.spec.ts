@@ -1,10 +1,11 @@
 import { describe, expect, it } from "@jest/globals";
-import { articleUnitKey, formatQuantity, isSinglePrice, sortedTiers, unitSymbol } from "./tierText.js";
+import { articleUnitKey, formatQuantity, isSinglePrice, sortedTiers, tierFrom, tierLine, unitSymbol } from "./tierText.js";
 
 /**
  * @file Specs of what the price table display writes out: the tiers by quantity, when they are one
  * price from the first unit on, the quantity as people read it, and the unit of the article with its
- * symbol, from the record itself, a populated reference or the article read for the comparison.
+ * symbol, from the record itself, a populated reference or the article read for the comparison, and
+ * the tiers in one line.
  */
 
 const eur = (amount: number) => ({ amount, unit: "EUR" });
@@ -71,5 +72,28 @@ describe("articleUnitKey", () => {
         expect(articleUnitKey(undefined)).toBeUndefined();
         expect(articleUnitKey({ unit: "" }, { unit: null })).toBeUndefined();
         expect(articleUnitKey({ variant: "Content__masterdata__productVariant.1" })).toBeUndefined();
+    });
+});
+
+describe("tierFrom and tierLine", () => {
+    // A translator like the widgets' useT: it fills the placeholders of the English text.
+    const t = (text: string, replace?: Record<string, string>) =>
+        Object.entries(replace ?? {}).reduce((out, [key, value]) => out.replace(key, value), text);
+    const money = (price: { amount: number }) => `${price.amount.toFixed(2).replace(".", ",")} €`;
+
+    it("names the quantity a tier starts at, with the unit when there is one", () => {
+        expect(tierFrom(100, "pc", t)).toBe("from 100 pc");
+        expect(tierFrom(1000, undefined, t)).toBe("from 1.000");
+    });
+
+    it("writes several tiers in one line by quantity, each with its start and price", () => {
+        const tiers = [{ qty: 100, price: eur(11) }, { qty: 1, price: eur(12.5) }];
+        expect(tierLine(tiers, "pc", t, money)).toBe("from 1 pc: 12,50 € · from 100 pc: 11,00 €");
+        expect(tierLine(tiers, undefined, t, money)).toBe("from 1: 12,50 € · from 100: 11,00 €");
+    });
+
+    it("writes one price from the first unit on as the price per unit", () => {
+        expect(tierLine([{ qty: 1, price: eur(12.5) }], "pc", t, money)).toBe("12,50 € per pc");
+        expect(tierLine([{ qty: 1, price: eur(12.5) }], undefined, t, money)).toBe("12,50 €");
     });
 });
