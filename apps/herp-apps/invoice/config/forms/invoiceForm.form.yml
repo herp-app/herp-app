@@ -91,3 +91,9 @@ layouts:
         element:
           timeline:
             timelineReference: Timeline.6b16712c7d4b75f701ed4e7e
+actions:
+  - Menu.6b16712eb13563261fa21f4d
+actionLayout:
+  - Menu.6b16712eb13563261fa21f4d
+  - save
+  - saveBack

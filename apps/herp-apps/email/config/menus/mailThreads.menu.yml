@@ -49,7 +49,7 @@ _hid: Menu.6adbdc564e8d3d9096186e11
 type: menu
 bundle: Bundle.6adbdc445f549b792fddbfa1
 name: show_mail_thread
-label: Show
+label: View
 icon: remove_red_eye
 parent: Menu.6adbdc56b269f34cadb23c0d
 hiddenInLeftSidebar: true

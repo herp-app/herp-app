@@ -3,7 +3,7 @@ type: menu
 bundle: Bundle.6179165c20b32aa362bfba11
 feature: Feature.6b12a0776092132a80f3ed3e
 name: show_complaint
-label: Show
+label: View
 icon: remove_red_eye
 parent: Menu.657871230bad0748a02c7f79
 hiddenInLeftSidebar: true

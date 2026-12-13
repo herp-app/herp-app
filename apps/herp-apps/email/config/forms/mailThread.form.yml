@@ -19,3 +19,9 @@ layouts:
         element:
           field:
             fieldReference: Field__multiple.6af576121140cdc81a12c310
+actions:
+  - Menu.6adbdc564e8d3d9096186e11
+actionLayout:
+  - Menu.6adbdc564e8d3d9096186e11
+  - save
+  - saveBack

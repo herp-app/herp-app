@@ -78,3 +78,9 @@ layouts:
         element:
           field:
             fieldReference: Field__dynamicDocumentValues.6a8c3f04db59f3f6380b0b3c
+actions:
+  - Menu.6aa7ed761770010a7f952785
+actionLayout:
+  - Menu.6aa7ed761770010a7f952785
+  - save
+  - saveBack

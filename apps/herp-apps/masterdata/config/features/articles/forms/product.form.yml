@@ -119,3 +119,9 @@ layouts:
         # Labels, order and tooltips are set at the workflows' start nodes.
         element:
           workflowActions: {}
+actions:
+  - Menu.6a9fdd9c0af0d712eb8896ad
+actionLayout:
+  - Menu.6a9fdd9c0af0d712eb8896ad
+  - save
+  - saveBack

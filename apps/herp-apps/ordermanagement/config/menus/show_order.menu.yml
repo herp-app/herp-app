@@ -2,7 +2,7 @@ _hid: Menu.6a9fdd9ec5c9c0b2c73e3dee
 type: menu
 bundle: Bundle.6179165c20b32aa362bfba11
 name: show_order
-label: Show
+label: View
 icon: remove_red_eye
 parent: Menu.617a9b9a150a19e400f16757
 hiddenInLeftSidebar: true

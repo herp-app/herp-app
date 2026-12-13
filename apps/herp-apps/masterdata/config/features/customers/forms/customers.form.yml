@@ -95,6 +95,12 @@ layouts:
         element:
           timeline:
             timelineReference: Timeline.6a324b3b5fe08a435dc56c6e
+actions:
+  - Menu.6a324cb35fe08a435dc6c9c0
+actionLayout:
+  - Menu.6a324cb35fe08a435dc6c9c0
+  - save
+  - saveBack
 contextSchema:
   duplicate:
     type: field

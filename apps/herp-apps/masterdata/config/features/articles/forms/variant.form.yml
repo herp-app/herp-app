@@ -135,3 +135,9 @@ layouts:
         filter: '{"_hid":"","fields":{"roles":{"$in":["production"]}}}'
         members:
           - fieldset-production
+actions:
+  - Menu.6a9fdd9cf841b133b9285274
+actionLayout:
+  - Menu.6a9fdd9cf841b133b9285274
+  - save
+  - saveBack

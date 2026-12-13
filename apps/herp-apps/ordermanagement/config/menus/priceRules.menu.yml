@@ -29,7 +29,7 @@ _hid: Menu.6aa547f4c403606dea1ffb6c
 type: menu
 bundle: Bundle.6179165c20b32aa362bfba11
 name: show_priceRule
-label: Show
+label: View
 icon: remove_red_eye
 parent: Menu.6aa547f477347b38b3245fb3
 hiddenInLeftSidebar: true

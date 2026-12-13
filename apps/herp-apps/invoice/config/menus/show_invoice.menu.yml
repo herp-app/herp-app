@@ -2,7 +2,7 @@ _hid: Menu.6b16712eb13563261fa21f4d
 type: menu
 bundle: Bundle.6b166fc79df068864b25f42b
 name: show_invoice
-label: Show
+label: View
 icon: remove_red_eye
 parent: Menu.6b16712d266cc8f984d8f628
 hiddenInLeftSidebar: true
