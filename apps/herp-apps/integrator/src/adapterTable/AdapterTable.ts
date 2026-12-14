@@ -17,6 +17,7 @@ import _ from "lodash";
 import Adapter from "../adapter/Adapter.js";
 import HashTable from "../sync/HashTable.js";
 import { tableHookEngine } from "./tableHooks.js";
+import ChangeRuns from "./changeRuns.js";
 import transform, { type TransformContext } from "../transformers/index.js";
 
 /**
@@ -124,6 +125,12 @@ export interface AdapterTableOptions {
      * and CDC single-item); aggregate item mappings do not invoke it.
      */
     hooks?: ITableHooksModule;
+    /**
+     * Runs the change events one record at a time. Sync shares one between all its tables, so two
+     * tables writing the same record (a view and its base table) wait for each other too. Default:
+     * one of the table's own.
+     */
+    changeRuns?: ChangeRuns;
 }
 
 /**
@@ -174,6 +181,7 @@ export default class AdapterTable {
     protected _status: ISyncTableStatus;
     private _changeUnsubscribe?: () => void;
     private _pendingChanges: Array<Promise<unknown>> = [];
+    private readonly _changeRuns: ChangeRuns;
     private _installFailed = false;
     /** Hook state: whatever prepareRun returned, valid for the current run. */
     private _hookState: unknown;
@@ -212,6 +220,7 @@ export default class AdapterTable {
             onConflict: options.onConflict ?? "skip",
         };
         this.hooks = options.hooks;
+        this._changeRuns = options.changeRuns ?? new ChangeRuns();
 
         // Initial state is "done" — "never run yet" must not look like
         // "currently busy" to the herp task UI, which polls every status and
@@ -243,9 +252,12 @@ export default class AdapterTable {
         // its change feed would only poll a dead source into console spam.
         if (this.adapter.capabilities.changeFeed && this.definition.sync.toHerp && !this._installFailed) {
             this._changeUnsubscribe = this.adapter.onChange(this.tableName, (ev) => {
-                const p = this.syncItemToHerp(ev.id).catch((e) =>
-                    console.error(`syncItemToHerp(${ev.id}) failed`, e),
-                );
+                // One record at a time: several events of a new source record must not each create it.
+                const scheduled = this._changeRuns.schedule(this._changeLockKey(ev.id), `${this.name}:${ev.id}`, async () => {
+                    await this.syncItemToHerp(ev.id);
+                });
+                if (!scheduled) return;
+                const p = scheduled.catch((e) => console.error(`syncItemToHerp(${ev.id}) failed`, e));
                 this._pendingChanges.push(p);
                 p.finally(() => {
                     const i = this._pendingChanges.indexOf(p);
@@ -253,6 +265,15 @@ export default class AdapterTable {
                 });
             });
         }
+    }
+
+    /**
+     * The record a change event of this table writes: the target entity and the source id, so the
+     * tables of one entity keyed by the same id share it. An aggregate table writes its parent,
+     * which the child id does not name; its rows only update and wait for their own table.
+     */
+    private _changeLockKey(id: string): string {
+        return this.definition.sync.toHerp?.aggregate ? `${this.name}:${id}` : `${this.entity}:${id}`;
     }
 
     /**

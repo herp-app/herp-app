@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import Adapter from "../adapter/Adapter.js";
 import adapterFactory from "../adapter/adapterFactory.js";
 import adapterTableFactory from "../adapterTable/adapterTableFactory.js";
+import ChangeRuns from "../adapterTable/changeRuns.js";
 import { describeError } from "../adapterTable/AdapterTable.js";
 import DeadLetterStore, { type IDeadLetter } from "./DeadLetters.js";
 import { loadTableHooks } from "../adapterTable/tableHooks.js";
@@ -83,6 +84,8 @@ export default class Sync {
     private _configPath?: string;
     private _retry: RetryOptions;
     private _activeSync?: Promise<ISyncTableStatus[]>;
+    /** One record at a time across all tables: change events of a view and its base table write the same record. */
+    private readonly _changeRuns = new ChangeRuns();
 
     constructor(config: IConfiguration, opts: SyncOptions) {
         this._config = config;
@@ -156,7 +159,7 @@ export default class Sync {
                         );
                     }
                 }
-                const t = adapterTableFactory(def, adapters, this._herp, this._hashTable, this._valueFns, { hooks });
+                const t = adapterTableFactory(def, adapters, this._herp, this._hashTable, this._valueFns, { hooks, changeRuns: this._changeRuns });
                 this._tables.push(t);
             } catch (e) {
                 console.error(`SyncTable "${def.name}" init failed:`, (e as Error).message);

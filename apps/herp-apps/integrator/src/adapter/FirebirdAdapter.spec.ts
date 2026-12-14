@@ -3,6 +3,11 @@ import { jest, describe, it, expect } from "@jest/globals";
 import { EventEmitter } from "node:events";
 import FirebirdAdapter from "./FirebirdAdapter.js";
 
+/**
+ * @file Specs of the Firebird adapter against a scripted pool: info, BLOB reading, lost connections
+ * and the change feed poll.
+ */
+
 const config: IServiceFirebird = {
     name: "fb",
     adapter: "firebird",
@@ -236,5 +241,43 @@ describe("FirebirdAdapter lost connections", () => {
         const sql = buildReconnecting(failingPool("Dynamic SQL Error, Table unknown"), workingPool([]), 500);
         await expect(sql.adapter.count("SELECT COUNT(*) FROM NOPE")).rejects.toThrow(/Table unknown/);
         expect(sql.rebuilds()).toBe(0);
+    });
+});
+
+describe("FirebirdAdapter change feed", () => {
+    it("claims every HERPSYNC row of a poll but hands each source row to its listeners once", async () => {
+        const deleted: unknown[] = [];
+        const pool: FakePool = {
+            get(cb) {
+                cb(undefined, {
+                    query(q, params, qcb) {
+                        if (/FROM HERPSYNC WHERE DONE = 2/.test(q)) {
+                            // Created, saved and printed: the invoice three times, a position once.
+                            qcb(undefined, [
+                                { ID: 41, FTABLE: "BRRC                 ", FID: 20917, DONE: 2 },
+                                { ID: 42, FTABLE: "BRRCP", FID: 138731, DONE: 2 },
+                                { ID: 43, FTABLE: "BRRC", FID: 20917, DONE: 2 },
+                                { ID: 44, FTABLE: "BRRC", FID: 20917, DONE: 2 },
+                            ]);
+                            return;
+                        }
+                        if (/^DELETE FROM HERPSYNC/.test(q)) deleted.push(params[0]);
+                        qcb(undefined, []);
+                    },
+                    detach() {},
+                });
+            },
+        };
+        const adapter = buildAdapter(pool);
+        const invoices: string[] = [];
+        const positions: string[] = [];
+        adapter.onChange("BRRC", (ev) => invoices.push(ev.id));
+        adapter.onChange("BRRCP", (ev) => positions.push(ev.id));
+
+        await (adapter as unknown as { _tick(): Promise<void> })._tick();
+
+        expect(deleted).toEqual([41, 42, 43, 44]);
+        expect(invoices).toEqual(["20917"]);
+        expect(positions).toEqual(["138731"]);
     });
 });

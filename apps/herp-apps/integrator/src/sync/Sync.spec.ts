@@ -14,6 +14,25 @@ import { ValueFunctions } from "../transformers/valueFnc.js";
  * exports to a CSV target.
  */
 
+/** An in-memory herp that answers after a few milliseconds, like the real api over HTTP. */
+class SlowHerpClient extends InMemoryHerpClient {
+    private async _later(): Promise<void> {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    override async list(...args: Parameters<InMemoryHerpClient["list"]>): ReturnType<InMemoryHerpClient["list"]> {
+        await this._later();
+        return super.list(...args);
+    }
+    override async create(...args: Parameters<InMemoryHerpClient["create"]>): ReturnType<InMemoryHerpClient["create"]> {
+        await this._later();
+        return super.create(...args);
+    }
+    override async update(...args: Parameters<InMemoryHerpClient["update"]>): ReturnType<InMemoryHerpClient["update"]> {
+        await this._later();
+        return super.update(...args);
+    }
+}
+
 async function withTempConfigDir(
     contents: Record<string, unknown>,
 ): Promise<{ path: string; cleanup: () => Promise<void> }> {
@@ -1122,6 +1141,59 @@ describe("Sync aggregate tables that follow their parent (followParent)", () => 
         mem.emit("HEADS", "1");
         await drain();
         expect(herp.all("docs", "record")[0]?.values.document).toBeUndefined();
+
+        await sync.dispose();
+        await cleanup();
+    });
+});
+
+describe("Sync change events of one record from several tables", () => {
+    /** Two tables that write the same record, like `orders` (V_BAUF) and `orders_status` (BAUF). */
+    const orderTable = (name: string, table: string, column: string, field: string) => ({
+        name,
+        serviceName: "mem",
+        table,
+        entity: "masterdata__things",
+        sync: {
+            toHerp: {
+                sources: {
+                    main: {
+                        all: `SELECT * FROM ${table}`,
+                        count: `SELECT COUNT(*) FROM ${table}`,
+                        id: `SELECT * FROM ${table} WHERE id = %id%`,
+                    },
+                },
+                keys: { herp: "externalId", column: "ID" },
+                mapping: [
+                    { herp: "externalId", column: "ID", mandatory: true },
+                    { herp: field, column },
+                ],
+            },
+        },
+    });
+
+    it("creates one record when a new source record reports a change in two tables at once", async () => {
+        const herp = new SlowHerpClient();
+        const { path, cleanup } = await withTempConfigDir({
+            "orders.yml": orderTable("orders", "ORDERS", "NAME", "name"),
+            "ordersStatus.yml": orderTable("orders_status", "ORDER_HEAD", "STATUS", "status"),
+        });
+        const sync = new Sync(
+            { services: [{ name: "mem", adapter: "inMemory" }], hashTable: { dialect: "sqlite", storage: ":memory:" } },
+            { configurationPath: path, herp, valueFns: ValueFunctions.fromObject({}), retry: { attempts: 2, baseDelayMs: 1 } },
+        );
+        await sync.init();
+        const mem = sync.adapter("mem") as InMemoryAdapter;
+        mem.seed("ORDERS", [{ ID: 5, NAME: "new order" }]);
+        mem.seed("ORDER_HEAD", [{ ID: 5, STATUS: "created" }]);
+
+        mem.emit("ORDERS", "5");
+        mem.emit("ORDER_HEAD", "5");
+        await Promise.all(sync.tables.map((table) => table.drainPendingChanges()));
+
+        const docs = herp.all("masterdata", "things");
+        expect(docs).toHaveLength(1);
+        expect(docs[0].values).toMatchObject({ externalId: 5, name: "new order", status: "created" });
 
         await sync.dispose();
         await cleanup();
