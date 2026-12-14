@@ -9,7 +9,7 @@ hid: App.6afc25f94376153374c325e2
 bundle: Bundle.60225c7f7b6d3248e45a5f00
 
 # The version the core compares against what is installed: it decides whether an update is pending.
-version: 1.0.1
+version: 1.0.2
 
 # The app asks for no permission and never acts as a user: every call to herp is signed with the
 # api key of the caller, so the role of that key decides what it may read and write.

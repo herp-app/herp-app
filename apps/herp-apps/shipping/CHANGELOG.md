@@ -1,5 +1,13 @@
 # herp-app-shipping
 
+## 1.3.12
+
+### Patch Changes
+
+- Updated dependencies [ebe0118]
+  - herp-connect@1.3.1
+  - herp-app@1.4.1
+
 ## 1.3.11
 
 ### Patch Changes

@@ -1,5 +1,13 @@
 # herp-app-website
 
+## 0.0.11
+
+### Patch Changes
+
+- Updated dependencies [ebe0118]
+  - herp-connect@1.3.1
+  - herp-app@1.4.1
+
 ## 0.0.10
 
 ### Patch Changes

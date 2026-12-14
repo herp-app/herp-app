@@ -1,5 +1,14 @@
 # herp-app-mcp-admin
 
+## 1.0.2
+
+### Patch Changes
+
+- Updated dependencies [ebe0118]
+  - herp-connect@1.3.1
+  - herp-app@1.4.1
+  - herp-mcp@1.0.2
+
 ## 1.0.1
 
 ### Patch Changes

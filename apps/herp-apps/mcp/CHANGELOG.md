@@ -1,5 +1,14 @@
 # herp-app-mcp
 
+## 1.3.1
+
+### Patch Changes
+
+- Updated dependencies [ebe0118]
+  - herp-connect@1.3.1
+  - herp-app@1.4.1
+  - herp-mcp@1.0.2
+
 ## 1.3.0
 
 ### Minor Changes

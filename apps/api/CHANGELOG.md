@@ -1,5 +1,17 @@
 # api
 
+## 0.16.1
+
+### Patch Changes
+
+-   ebe0118: 🕓 An import that writes side data onto a record, such as price tiers or texts on an article, no longer makes the import user the last editor. The record keeps the editor and save time it had.
+    🕓 New `?keepAuditFields=true` on `PUT /api/content/:bundle/:entity/:id`: the update leaves `updatedBy` and `updatedAt` as they are. A value the request sends itself still wins. It needs the permission `Special__content__createdFields` with `update`, otherwise the answer is 403 and nothing is written.
+    🕓 herp-connect: `updateRaw` and `update` take `keepAuditFields` in their options. It is sent as `?keepAuditFields=true` in the signed request target, after the other flags.
+    🕓 Integrator: new `keepAuditFields: true` under `sync.toHerp` for a table that writes side data onto records another table owns. Every update of the table, rows and aggregated groups, sends the flag. Creates are stamped as before. A run without workflows keeps the flag next to its own. validateSyncTable checks that it is a boolean. The integrator already holds the permission.
+-   🐛 A menu no longer offers a view whose records the user may not read. A group keeps its entries and loses only its own link, a plain entry is left out. Before, such an entry showed and hovering it already answered with a permission error, because hovering loads the view.
+    🐛 The fields of a referenced record show the values of that record again, not the ones of the record of the page around it. A contract price card showed the price of its own variant.
+    🩹 A create form inside a record page says that it has no record yet, so a view placed in it logs a warning instead of reading the record of the page.
+
 ## 0.16.0
 
 ### Minor Changes

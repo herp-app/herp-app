@@ -1,5 +1,13 @@
 # web
 
+## 0.16.1
+
+### Patch Changes
+
+-   🐛 A menu no longer offers a view whose records the user may not read. A group keeps its entries and loses only its own link, a plain entry is left out. Before, such an entry showed and hovering it already answered with a permission error, because hovering loads the view.
+    🐛 The fields of a referenced record show the values of that record again, not the ones of the record of the page around it. A contract price card showed the price of its own variant.
+    🩹 A create form inside a record page says that it has no record yet, so a view placed in it logs a warning instead of reading the record of the page.
+
 ## 0.16.0
 
 ### Minor Changes

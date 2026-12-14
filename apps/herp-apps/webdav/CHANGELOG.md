@@ -1,5 +1,11 @@
 # herp-app-webdav
 
+## 1.1.1
+
+### Patch Changes
+
+- herp-app@1.4.1
+
 ## 1.1.0
 
 ### Minor Changes

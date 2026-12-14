@@ -8,7 +8,7 @@ hid: App.6a3a51ca9dc66fa53f62dd6f
 bundle: Bundle.6438f93c9893109d5aaa5aea
 
 # The version the core compares against what is installed: it decides whether an update is pending.
-version: 1.0.12
+version: 1.0.13
 
 # Ports this app needs reachable from outside herp. Asking, not taking: nothing is published until
 # the operator maps it, and they decide the host port and the interface.

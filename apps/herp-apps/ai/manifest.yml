@@ -8,7 +8,7 @@ bundle: Bundle.6ae1ccbaa552fc128ece65c6
 
 # The version the core compares against what is installed: it decides whether an update is pending
 # and which migrations that update covers. Raise it in the same commit that adds the release notes.
-version: 0.3.1
+version: 0.3.2
 
 # What the app asks to be allowed to do. Deliberately short: whatever a prompt is about arrives as a
 # node input from the workflow, the node's tools run as the user the job runs as, and the assistant's

@@ -1,6 +1,6 @@
 {
   "name": "herp-app-webdav",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Serves herp content as a WebDAV filesystem: the folder tree is an app setting with its own editor widget, files are Assets.",
   "type": "module",
   "main": "build/index.js",

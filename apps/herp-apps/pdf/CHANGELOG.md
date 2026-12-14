@@ -1,5 +1,13 @@
 # herp-app-pdf
 
+## 0.6.1
+
+### Patch Changes
+
+- Updated dependencies [ebe0118]
+  - herp-connect@1.3.1
+  - herp-app@1.4.1
+
 ## 0.6.0
 
 ### Minor Changes
