@@ -35,6 +35,7 @@ const VALID: Array<IMountConfig> = [
                 filter: { fields: { customer: { $eq: "{{context(parent:/_hid)}}" } } },
                 recordLabel: "{{context(record:/orderNo)}}",
                 listLimit: 50,
+                sort: { orderDate: -1, orderNo: 1 },
                 children: [
                     { reference: "positions", label: "Position {{index}}", children: [{ asset: "printFiles", label: "Druckdateien", assetType: ASSET_TYPE, multiple: true }] },
                     { items: "parts", children: [{ asset: "image", multiple: false }] },
@@ -54,6 +55,8 @@ const VALID: Array<IMountConfig> = [
         ],
     },
 ];
+
+const SORT_ERROR = "\"sort\" must name at least one field, each with 1 (ascending) or -1 (descending)";
 
 function messages(problems: ReadonlyArray<IMountProblem>): Array<string> {
     return problems.map((problem) => problem.message);
@@ -138,6 +141,7 @@ describe("validateMounts", () => {
                 entity: "crm__order",
                 label: 3,
                 filter: "status = open",
+                sort: { orderNo: "desc" },
                 listLimit: 0,
                 tenantScope: "yes",
                 children: [{ asset: "files", multiple: 1 }, { dynamicAssets: "values", schemaSource: { referenceField: "product" } }],
@@ -145,10 +149,13 @@ describe("validateMounts", () => {
             { name: "b", children: {} },
             { name: "c", entity: { bundle: "crm" } },
             { name: "d", children: [{ list: "A632" }] },
+            { name: "e", entity: "crm__order", sort: {} },
+            { name: "f", entity: "crm__order", sort: ["orderNo"] },
         ]);
         expect(problems).toEqual([
             { path: [0], severity: "error", message: "\"{key}\" must be a text", replace: { "{key}": "label" } },
             { path: [0], severity: "error", message: "\"filter\" must be a JSON object" },
+            { path: [0], severity: "error", message: SORT_ERROR },
             { path: [0], severity: "error", message: "\"listLimit\" must be a whole number above 0" },
             { path: [0], severity: "error", message: "\"{key}\" must be true or false", replace: { "{key}": "tenantScope" } },
             { path: [0, 0], severity: "error", message: "\"{key}\" must be true or false", replace: { "{key}": "multiple" } },
@@ -156,6 +163,8 @@ describe("validateMounts", () => {
             { path: [1], severity: "error", message: "\"children\" must be a list of folders" },
             { path: [2], severity: "error", message: "\"entity\" must be a text like bundle__entity" },
             { path: [3, 0], severity: "error", message: "\"list\" must be a list of texts or objects" },
+            { path: [4], severity: "error", message: SORT_ERROR },
+            { path: [5], severity: "error", message: SORT_ERROR },
         ]);
     });
 

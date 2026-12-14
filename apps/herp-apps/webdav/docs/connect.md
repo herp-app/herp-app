@@ -48,8 +48,8 @@ finds the technical details in the system log. If neither helps, switch on **Log
 (see [Settings](settings.md)).
 
 **A folder shows fewer records than expected.** A folder lists at most as many records as its limit
-(see "How many records a folder lists" in [The folder tree](folders.md)). The app writes a warning
-to its log when it cuts a listing.
+(see "How many records a folder lists" in [The folder tree](folders.md)). Its sort decides which
+records these are. The app writes a warning to its log when it cuts a listing.
 
 **A folder is missing.** The folder editor lists the folders it cannot serve below the tree, with the
 reason. The app leaves them out, with everything below them.

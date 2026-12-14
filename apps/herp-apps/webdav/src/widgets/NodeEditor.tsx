@@ -11,6 +11,7 @@ import {
     itemFieldsOf,
     recordFieldChoices,
     schemaSourceOf,
+    sortFieldChoices,
     targetEntityOf,
     type FieldMap,
     type FieldNodeKind,
@@ -28,7 +29,8 @@ import styles from "./MountTree.module.css";
  * @file The editor of the chosen folder: the settings of its kind, with pickers that read the herp
  * configuration as the admin (the entities, the fields of the record above the folder, the asset
  * types), so references resolve without typing names. A name template gets a picker that inserts a
- * field of the record. Filter and loop entries are JSON drafts that are only taken when they parse.
+ * field of the record. A list of records is sorted by one field picked from its entity. Filter and
+ * loop entries are JSON drafts that are only taken when they parse.
  * "Edit as JSON" replaces the folder, its subfolders included, with pasted JSON.
  */
 
@@ -163,6 +165,55 @@ function LimitField({ value, patch }: { value: number | undefined; patch: Patch 
     );
 }
 
+/** The times every record carries, offered before the fields of the entity. */
+const SYSTEM_SORT_FIELDS: ReadonlyArray<IPickerOption> = [
+    { value: "updatedAt", label: "Last changed" },
+    { value: "createdAt", label: "Created" },
+];
+
+/**
+ * The order of the records: one field and its direction. A new field keeps the direction chosen
+ * before. A sort by several fields (written as JSON) is only shown, so the editor never drops a key.
+ */
+function SortFields({ sort, fields, patch }: { sort: IMountChild["sort"]; fields: FieldMap | undefined; patch: Patch }) {
+    const t = useT();
+    const keys = Object.keys(sort ?? {});
+    const field = keys.length === 1 ? keys[0] : undefined;
+    const options = useMemo(
+        () => withCurrent([
+            ...SYSTEM_SORT_FIELDS.map((option) => ({ value: option.value, label: t(option.label) })),
+            ...sortFieldChoices(fields).map((choice) => ({ value: choice.key, label: choice.label })),
+        ], field),
+        [fields, field, t],
+    );
+    if (keys.length > 1) {
+        return <Text variant="caption" color="muted">{t("Sorted by {fields}. Edit as JSON to change it.", { "{fields}": keys.join(", ") })}</Text>;
+    }
+    const direction = field ? sort?.[field] ?? 1 : 1;
+    return (
+        <>
+            <Select
+                size="small"
+                label={t("Sort by")}
+                value={field ?? null}
+                options={options}
+                emptyOption={t("Last changed first")}
+                helperText={t("Which records come first, and so which get a folder when there are more than the limit. The file manager orders the folders it shows itself.")}
+                onValueChange={(key) => patch({ sort: key ? { [key]: direction } : undefined })}
+            />
+            {field && (
+                <Select
+                    size="small"
+                    label={t("Order")}
+                    value={direction === -1 ? "desc" : "asc"}
+                    options={[{ value: "asc", label: t("Ascending") }, { value: "desc", label: t("Descending") }]}
+                    onValueChange={(value) => patch({ sort: { [field]: value === "desc" ? -1 : 1 } })}
+                />
+            )}
+        </>
+    );
+}
+
 function EntityPicker({ value, onPick }: { value: IMountChild["entity"]; onPick: (entity: string) => void }) {
     const t = useT();
     const entities = useConfiguration<unknown>("/entities", { refetchOnWindowFocus: false });
@@ -243,6 +294,7 @@ function EntityNodeFields({ node, place, patch }: { node: IMountChild; place: Mo
                 accept={isPlainObject}
                 onAccept={(filter) => patch({ filter: filter as IMountChild["filter"] })}
             />
+            <SortFields sort={node.sort} fields={fields} patch={patch} />
             <LimitField value={node.listLimit} patch={patch} />
             {(node.entity === "system__tenants" || node.tenantScope !== undefined) && (
                 <Checkbox

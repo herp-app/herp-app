@@ -8,13 +8,14 @@ import {
     itemFieldsOf,
     recordFieldChoices,
     schemaSourceOf,
+    sortFieldChoices,
     targetEntityOf,
     type FieldMap,
 } from "./fieldChoices.js";
 
 /**
  * @file Specs of the field lookups of the folder editor: which fields of the record above a node fit
- * each node kind, where a reference leads, which fields an embedded item has, what an asset field
+ * each node kind, which fields a list of records can be sorted by, where a reference leads, which fields an embedded item has, what an asset field
  * says about its folder, and the options of the entity and asset type pickers. The field maps are
  * shaped like the fully populated `fields` of `/entities/<bundle>/<entity>`.
  */
@@ -81,6 +82,24 @@ describe("recordFieldChoices", () => {
     it("offers every populated field of the record for a name template", () => {
         expect(keys(recordFieldChoices(ORDER_FIELDS))).toContain("orderNo");
         expect(keys(recordFieldChoices(ORDER_FIELDS))).not.toContain("notPopulated");
+    });
+});
+
+describe("sortFieldChoices", () => {
+    it("offers the fields with one plain value each, sorted by label", () => {
+        const fields: FieldMap = {
+            ...ORDER_FIELDS,
+            dueDate: { fieldType: "dateOnly", label: "Due" },
+            amount: { fieldType: "number", label: "Amount" },
+            status: { fieldType: "enumeration", label: "Status" },
+            number: { fieldType: "serial", label: "Number" },
+            period: { fieldType: "dateRange", label: "Period" },
+        };
+        expect(keys(sortFieldChoices(fields))).toEqual(["amount", "dueDate", "number", "orderNo", "status"]);
+    });
+
+    it("offers nothing without fields", () => {
+        expect(sortFieldChoices(undefined)).toEqual([]);
     });
 });
 

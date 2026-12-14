@@ -73,21 +73,23 @@ export default class HerpApi {
     // ── Content ──────────────────────────────────────────────────────────
 
     /**
-     * The records of an entity, up to `limit`. herp hands out at most HERP_PAGE_SIZE records per
-     * request, so a larger limit is fetched page by page. A record that moved between two pages
-     * (changed while they load) is kept once. `length` is herp's count of all matching records.
+     * The records of an entity, up to `limit`, in the order of `sort` (herp's own order without
+     * it). herp hands out at most HERP_PAGE_SIZE records per request, so a larger limit is fetched
+     * page by page, every page with the same sort. A record that moved between two pages (changed
+     * while they load) is kept once. `length` is herp's count of all matching records.
      */
     public async listContent(
         credentials: IPrincipalCredentials,
         bundle: string,
         entity: string,
-        args: { filter?: Record<string, unknown>; limit?: number; tenant?: string },
+        args: { filter?: Record<string, unknown>; sort?: Record<string, 1 | -1>; limit?: number; tenant?: string },
     ): Promise<IListResponse> {
         const page = (limit: number | undefined, skip: number): Promise<IListResponse> => {
             const params: Array<string> = [];
             if (limit !== undefined) params.push(`limit=${limit}`);
             if (skip > 0) params.push(`skip=${skip}`);
             if (args.filter) params.push(`filter=${encodeURIComponent(JSON.stringify(args.filter))}`);
+            if (args.sort) params.push(`sort=${encodeURIComponent(JSON.stringify(args.sort))}`);
             const query = params.length > 0 ? `?${params.join("&")}` : "";
             const path = `/content/${encodeURIComponent(bundle)}/${encodeURIComponent(entity)}${query}`;
             return this._json<IListResponse>(credentials, "get", path, undefined, args.tenant);

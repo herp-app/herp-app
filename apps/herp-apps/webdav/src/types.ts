@@ -68,6 +68,12 @@ export interface IMountChild {
     /** Listing cap for THIS list; overrides inherited/global values. */
     listLimit?: number;
     /**
+     * Order of the records, in herp's list sort shape: field key → 1 (ascending) or -1 (descending),
+     * the first key first. It decides which records the cap keeps. Unset, herp lists the records
+     * changed last first.
+     */
+    sort?: Record<string, 1 | -1>;
+    /**
      * Tenant root: on an entity list over `system__tenants`, descending a
      * tenant folder scopes EVERYTHING below it to that tenant (sent as the
      * `X-Tenant` header). Access stays governed by the user's permissions —

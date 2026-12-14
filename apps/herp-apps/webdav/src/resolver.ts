@@ -85,6 +85,8 @@ type EntityListCursor = {
     kind: "entityList";
     address: IContentAddress;
     filter?: Record<string, unknown>;
+    /** Order of the records; it decides which ones the cap keeps. */
+    sort?: Record<string, 1 | -1>;
     recordLabel?: string;
     /** Effective cap of this listing (node > inherited > global). */
     listLimit: number;
@@ -594,6 +596,7 @@ export default class WebdavResolver {
                 kind: "entityList",
                 address: this._addressOf(node),
                 filter: node.filter,
+                sort: node.sort,
                 recordLabel: node.recordLabel,
                 listLimit: node.listLimit ?? inheritedLimit ?? this._listLimit,
                 recordChildren: node.children ?? [],
@@ -631,11 +634,12 @@ export default class WebdavResolver {
         // Key per principal — the api returns permission-filtered results, so
         // one user's listing must never be served to another. Includes the
         // fully RESOLVED filter, so a customer's reverse listing keys on that
-        // customer's hid (ACME ≠ Globex).
-        const key = `${credentials.keyId} ${cursor.tenant ?? ""} ${cursor.address.bundle}/${cursor.address.entity} ${cursor.listLimit} ${JSON.stringify(filter ?? null)}`;
+        // customer's hid (ACME ≠ Globex), and the sort, which decides what the cap keeps.
+        const key = `${credentials.keyId} ${cursor.tenant ?? ""} ${cursor.address.bundle}/${cursor.address.entity} ${cursor.listLimit} ${JSON.stringify(filter ?? null)} ${JSON.stringify(cursor.sort ?? null)}`;
         return this._listCache.get(key, async () => {
             const result = await this._api.listContent(credentials, cursor.address.bundle, cursor.address.entity, {
                 filter,
+                sort: cursor.sort,
                 limit: cursor.listLimit,
                 tenant: cursor.tenant,
             });

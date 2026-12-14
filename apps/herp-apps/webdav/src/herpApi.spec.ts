@@ -5,8 +5,8 @@ import { parseContentHid, referencedHids } from "./resolver.js";
 
 /**
  * @file Specs of the herp API client and its helpers: the multipart body of an upload, the parsing
- * of content hids and references, and listing records past herp's cap of 500 records per request
- * (against a small fake herp that caps like the real one).
+ * of content hids and references, and listing records past herp's cap of 500 records per request,
+ * in the asked order (against a small fake herp that caps like the real one).
  */
 
 async function collect(stream: Readable): Promise<string> {
@@ -75,7 +75,7 @@ describe("listContent", () => {
     let server: FastifyInstance;
     let api: HerpApi;
     let records: Array<ApiRecord>;
-    let calls: Array<{ limit?: number; skip: number }>;
+    let calls: Array<{ limit?: number; skip: number; sort?: string }>;
     /** Runs after each request, to change the records between two pages. */
     let afterRequest: () => void;
 
@@ -84,10 +84,10 @@ describe("listContent", () => {
         calls = [];
         afterRequest = () => undefined;
         server = Fastify({ logger: false });
-        server.get<{ Querystring: { limit?: string; skip?: string } }>("/api/content/crm/customer", (request, reply) => {
+        server.get<{ Querystring: { limit?: string; skip?: string; sort?: string } }>("/api/content/crm/customer", (request, reply) => {
             const asked = request.query.limit ? Number(request.query.limit) : undefined;
             const skip = request.query.skip ? Number(request.query.skip) : 0;
-            calls.push({ limit: asked, skip });
+            calls.push({ limit: asked, skip, sort: request.query.sort });
             const limit = asked === undefined ? undefined : Math.min(asked, HERP_CAP);
             const data = records.slice(skip, limit === undefined ? undefined : skip + limit);
             const length = records.length;
@@ -116,6 +116,17 @@ describe("listContent", () => {
         expect(result.data.map((record) => record._hid)).toEqual(records.slice(0, 700).map((record) => record._hid));
         expect(result.length).toBe(1234);
         expect(calls).toEqual([{ limit: 500, skip: 0 }, { limit: 200, skip: 500 }]);
+    });
+
+    it("sends the sort with every page, so the pages follow one order", async () => {
+        await api.listContent(CREDENTIALS, "crm", "customer", { limit: 700, sort: { orderNo: -1 } });
+        expect(calls.map((call) => call.sort)).toEqual(["{\"orderNo\":-1}", "{\"orderNo\":-1}"]);
+    });
+
+    it("sends no sort when none is asked for, so herp's order applies", async () => {
+        await api.listContent(CREDENTIALS, "crm", "customer", { limit: 1 });
+        expect(calls).toHaveLength(1);
+        expect(calls[0].sort).toBeUndefined();
     });
 
     it("makes one request for a limit below the cap", async () => {

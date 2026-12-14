@@ -58,7 +58,7 @@ const TEXT_KEYS = ["name", "label", "recordLabel", "reference", "items", "asset"
 const BOOLEAN_KEYS = ["tenantScope", "multiple"] as const;
 
 /** Every key a node may carry. */
-const NODE_KEYS = new Set<string>([...TEXT_KEYS, ...BOOLEAN_KEYS, "entity", "filter", "listLimit", "list", "schemaSource", "children"]);
+const NODE_KEYS = new Set<string>([...TEXT_KEYS, ...BOOLEAN_KEYS, "entity", "filter", "sort", "listLimit", "list", "schemaSource", "children"]);
 
 /** The kinds that read a field of the record above them. */
 const RECORD_KINDS = new Set<MountNodeKind>(["reference", "items", "asset", "dynamicAssets"]);
@@ -130,6 +130,11 @@ function errorsOf(node: Record<string, unknown>): Array<IMountMessage> {
     }
     if (hasKey(node, "filter") && !isPlainObject(node.filter)) {
         errors.push({ message: "\"filter\" must be a JSON object" });
+    }
+    // An empty sort is refused, not read as none: herp would take it as "oldest first".
+    const sort = node.sort;
+    if (hasKey(node, "sort") && !(isPlainObject(sort) && Object.keys(sort).length > 0 && Object.values(sort).every((direction) => direction === 1 || direction === -1))) {
+        errors.push({ message: "\"sort\" must name at least one field, each with 1 (ascending) or -1 (descending)" });
     }
     if (hasKey(node, "listLimit") && !(Number.isInteger(node.listLimit) && Number(node.listLimit) > 0)) {
         errors.push({ message: "\"listLimit\" must be a whole number above 0" });

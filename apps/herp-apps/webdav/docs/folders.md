@@ -13,6 +13,8 @@ as the JSON text of a list of folders. The app takes a saved change at once, wit
   folder. Both offer only the kinds of folder that work in that place. Click a folder to edit it on the
   right. The pickers know the entities, the fields of the record above the folder and the asset
   types, so you choose instead of typing names. A folder name per record gets "Insert a field".
+  "Sort by" and "Order" sort the records of a folder by one field. A sort by several fields is
+  written as JSON.
 - **Folding.** The tree starts folded to the top level. Open folders one by one with their arrow, or
   all at once. A closed folder shows a warning sign when a folder below it has a problem.
 - **Move, copy, remove.** The chosen folder moves up and down among its neighbours. "Copy" takes it
@@ -59,13 +61,16 @@ the folders in it no longer see that record, only its tenant.
     "entity": "sales__order",
     "filter": { "fields": { "status": { "$eq": "open" } } },
     "recordLabel": "{{context(record:/orderNo)}}",
+    "sort": { "orderDate": -1 },
     "listLimit": 500,
     "children": [ … ]
 }
 ```
 
 `entity` is `<bundle>__<entity>`. `filter` has the shape of a list filter in herp. `recordLabel` is the
-folder name per record. The folders in `children` are repeated in each record folder.
+folder name per record. `sort` decides which records come first: a field key with `1` (ascending) or
+`-1` (descending), and several fields in a row, the first one first. Without `sort` the records
+changed last come first. The folders in `children` are repeated in each record folder.
 
 Below a record, this kind lists records that point to that record: the orders of a customer, for
 example. The filter reads the record above with `{{context(parent:/…)}}`, so no field on the
@@ -211,6 +216,11 @@ WebDAV has no pages, so a folder lists all its records up to a limit. The neares
 the folder's own, else the one of a folder above, else the setting **Records per folder** (200 when
 empty). The app writes a warning to its log when it cuts a listing. herp hands out at most 500
 records per request, so a larger limit is loaded in several requests.
+
+When a filter matches more records than the limit, the folder's `sort` decides which ones it lists:
+the first ones in that order. With `"sort": { "orderDate": -1 }` a folder limited to 200 shows the
+200 newest orders. Without `sort` these are the records changed last. The file manager then orders
+the folders it shows by itself, by name or by date.
 
 A big folder takes longer to open. Raise the setting **Listing cache** for it, see
 [Settings](settings.md).

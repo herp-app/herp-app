@@ -8,7 +8,8 @@ import type { IWebdavAppConfig } from "./types.js";
 
 /**
  * @file End-to-end specs of the DAV verbs against a mocked herp API: the folder kinds, naming,
- * writes, locks, loops, tenants and failure messages, and settings saved while the app runs.
+ * the order of a listing, writes, locks, loops, tenants and failure messages, and settings saved
+ * while the app runs.
  */
 
 const KEY_ID = "660d1a0fefbaa42b368316dc";
@@ -527,21 +528,34 @@ const PRODUCT_A632 = "Content__masterdata__products.0000000000000000000000d1";
 
 interface IProductsState {
     products: Array<Record<string, unknown>>;
-    listCalls: Array<{ filter?: Record<string, unknown>; limit?: number }>;
+    listCalls: Array<{ filter?: Record<string, unknown>; limit?: number; sort?: Record<string, 1 | -1> }>;
     updates: Array<Record<string, unknown>>;
+}
+
+/** Orders records like herp: by each key of the sort in turn, 1 ascending, -1 descending. */
+function sortRecords(records: Array<Record<string, unknown>>, sort: Record<string, 1 | -1> | undefined): Array<Record<string, unknown>> {
+    if (!sort) return records;
+    return [...records].sort((a, b) => {
+        for (const [key, direction] of Object.entries(sort)) {
+            const order = String(a[key] ?? "").localeCompare(String(b[key] ?? ""));
+            if (order !== 0) return order * direction;
+        }
+        return 0;
+    });
 }
 
 function buildProductsApi(state: IProductsState): FastifyInstance {
     const app = Fastify({ logger: false });
 
-    app.get<{ Querystring: { filter?: string; limit?: string } }>("/api/content/masterdata/products", (request, reply) => {
+    app.get<{ Querystring: { filter?: string; limit?: string; sort?: string } }>("/api/content/masterdata/products", (request, reply) => {
         const filter = request.query.filter
             ? (JSON.parse(request.query.filter) as { fields?: Record<string, { $regex?: string; $in?: Array<string> }> })
             : undefined;
         const limit = request.query.limit ? Number(request.query.limit) : undefined;
-        state.listCalls.push({ filter, limit });
+        const sort = request.query.sort ? (JSON.parse(request.query.sort) as Record<string, 1 | -1>) : undefined;
+        state.listCalls.push({ filter, limit, sort });
 
-        let matched = state.products;
+        let matched = sortRecords(state.products, sort);
         for (const [field, condition] of Object.entries(filter?.fields ?? {})) {
             if (condition.$regex) {
                 const regex = new RegExp(condition.$regex, "i");
@@ -738,6 +752,35 @@ describe("static folders and nested entity lists", () => {
         // The sibling without its own value inherits the mount's 5.
         await limited.resolve({ keyId: KEY_ID, secret: "s3cret" }, "Produkte/Alle", 1);
         expect(state.listCalls.find((call) => call.limit === 5)).toBeDefined();
+    });
+
+    it("sorts a listing by the node's sort before the limit cuts it", async () => {
+        const banner = { fields: { title: { $regex: "banner" } } };
+        const sorted = new WebdavResolver(
+            new HerpApi({ host: "http://127.0.0.1", port: (mockApi.server.address() as { port: number }).port, routePrefix: "/api" }),
+            {
+                ...NESTED_MOUNTS,
+                mounts: [
+                    {
+                        name: "products",
+                        label: "Produkte",
+                        children: [
+                            // The same entity, filter and limit: only the sort tells the two listings apart.
+                            { name: "first", label: "Erste", entity: "masterdata__products", filter: banner, recordLabel: "{{context(record:/sku)}}", listLimit: 1 },
+                            { name: "last", label: "Letzte", entity: "masterdata__products", filter: banner, recordLabel: "{{context(record:/sku)}}", listLimit: 1, sort: { sku: -1 } },
+                        ],
+                    },
+                ],
+            },
+        );
+        const credentials = { keyId: KEY_ID, secret: "s3cret" };
+
+        const first = await sorted.resolve(credentials, "Produkte/Erste", 1);
+        const last = await sorted.resolve(credentials, "Produkte/Letzte", 1);
+
+        expect(first.children?.map((entry) => entry.name)).toEqual(["P-100"]);
+        expect(last.children?.map((entry) => entry.name)).toEqual(["P-101"]);
+        expect(state.listCalls.map((call) => call.sort)).toEqual([undefined, { sku: -1 }]);
     });
 
     it("hides record levels from static contexts and vice versa", async () => {

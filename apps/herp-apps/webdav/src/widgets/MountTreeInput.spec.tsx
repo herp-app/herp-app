@@ -19,7 +19,7 @@ import type { IMountChild } from "../types.js";
  * folders above a chosen one and keeps them open across the views; it adds and edits folders, copies
  * a folder with what is below it and pastes it where its kind fits (the system clipboard gets its
  * JSON as well), picks
- * a field of the record above with its asset type, takes pasted JSON and refuses what is no JSON,
+ * a field of the record above with its asset type, sorts the records of a folder, takes pasted JSON and refuses what is no JSON,
  * opens a broken text in the JSON view, and lists the problems of the tree.
  */
 
@@ -271,6 +271,38 @@ describe("MountTreeInput", () => {
         expect(Array.from(field.options).map((option) => option.value)).toEqual(["", "logo"]);
         type(field, "logo");
         expect(lastTree()[0].children).toEqual([{ asset: "logo", multiple: false, assetType: "AssetType.6b0000000000000000000001" }]);
+    });
+
+    it("sorts the records of a folder by a field of its entity or by when they changed", () => {
+        configurations["/entities/crm/order"] = {
+            fields: {
+                orderNo: { fieldType: "string", label: "Order no" },
+                logo: { fieldType: "asset", label: "Logo" },
+            },
+        };
+        render(JSON.stringify(ORDERS));
+        click(textElement("Aufträge"));
+        const sortBy = labelled<HTMLSelectElement>("Sort by");
+        expect(Array.from(sortBy.options).map((option) => option.value)).toEqual(["", "updatedAt", "createdAt", "orderNo"]);
+        expect(container.querySelector("[aria-label=\"Order\"]")).toBeNull();
+
+        type(sortBy, "orderNo");
+        expect(lastTree()[0].sort).toEqual({ orderNo: 1 });
+
+        rerenderWithWritten();
+        type(labelled<HTMLSelectElement>("Order"), "desc");
+        expect(lastTree()[0].sort).toEqual({ orderNo: -1 });
+
+        rerenderWithWritten();
+        type(labelled<HTMLSelectElement>("Sort by"), "");
+        expect(lastTree()[0]).not.toHaveProperty("sort");
+    });
+
+    it("leaves a sort by several fields to the JSON view", () => {
+        render(JSON.stringify([{ ...ORDERS[0], sort: { orderDate: -1, orderNo: 1 } }]));
+        click(textElement("Aufträge"));
+        expect(container.querySelector("[aria-label=\"Sort by\"]")).toBeNull();
+        expect(findText("Sorted by orderDate, orderNo. Edit as JSON to change it.")).toBeDefined();
     });
 
     it("takes pasted JSON in the JSON view", () => {

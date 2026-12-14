@@ -74,6 +74,15 @@ strings:
   Insert a field: Feld einfügen
   Filter (JSON): Filter (JSON)
   'Which records get a folder, like the filter of a list. {{context(parent:/_hid)}} is the record above, {{context(currentUser:/_hid)}} the user.': 'Welche Datensätze einen Ordner bekommen, wie der Filter einer Liste. {{context(parent:/_hid)}} ist der Datensatz darüber, {{context(currentUser:/_hid)}} der Nutzer.'
+  Sort by: Sortieren nach
+  Last changed first: Zuletzt geänderte zuerst
+  Last changed: Zuletzt geändert
+  Created: Angelegt
+  'Which records come first, and so which get a folder when there are more than the limit. The file manager orders the folders it shows itself.': 'Welche Datensätze zuerst kommen und damit, welche einen Ordner bekommen, wenn es mehr als das Limit sind. Die Ordner, die er zeigt, ordnet der Dateimanager selbst.'
+  Order: Reihenfolge
+  Ascending: Aufsteigend
+  Descending: Absteigend
+  'Sorted by {fields}. Edit as JSON to change it.': 'Sortiert nach {fields}. Zum Ändern als JSON bearbeiten.'
   'A whole number above 0.': 'Eine ganze Zahl über 0.'
   'Empty takes the limit of the folder above, else of the app settings.': 'Leer übernimmt das Limit des Ordners darüber, sonst das der App-Einstellungen.'
   Everything below belongs to the tenant of the folder: Alles darunter gehört zum Mandanten des Ordners
@@ -113,6 +122,7 @@ strings:
   '"{key}" must be true or false': '"{key}" muss true oder false sein'
   '"entity" must be a text like bundle__entity': '"entity" muss ein Text wie bundle__entity sein'
   '"filter" must be a JSON object': '"filter" muss ein JSON-Objekt sein'
+  '"sort" must name at least one field, each with 1 (ascending) or -1 (descending)': '"sort" muss mindestens ein Feld nennen, jedes mit 1 (aufsteigend) oder -1 (absteigend)'
   '"listLimit" must be a whole number above 0': '"listLimit" muss eine ganze Zahl über 0 sein'
   '"list" must be a list of texts or objects': '"list" muss eine Liste von Texten oder Objekten sein'
   '"schemaSource" needs referenceField and schemaField as texts': '"schemaSource" braucht referenceField und schemaField als Texte'

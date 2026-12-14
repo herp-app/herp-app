@@ -2,7 +2,7 @@ import type { IMountChild } from "../types.js";
 
 /**
  * @file The field lookups of the folder editor, pure: which fields of the record above a node fit
- * each node kind, where a reference leads, which fields an embedded item has, what an asset field
+ * each node kind, which fields a list of records can be sorted by, where a reference leads, which fields an embedded item has, what an asset field
  * tells about its folder, and the options of the entity and asset type pickers. The fields come
  * from `/entities/<bundle>/<entity>`, which hands them out fully populated; a field that is still a
  * hid is skipped. Types are kept small and local, because the widget bundle imports nothing but
@@ -88,6 +88,14 @@ export function recordFieldChoices(fields: FieldMap | undefined): Array<IFieldCh
     return byLabel(Object.entries(fields ?? {})
         .filter((entry): entry is [string, FieldDefinition] => isObject(entry[1]))
         .map(([key, field]) => ({ key, label: typeof field.label === "string" && field.label ? field.label : key })));
+}
+
+/** The field types that hold one plain value, so herp can sort a list by them. */
+const SORTABLE_TYPES = new Set(["string", "number", "percentage", "date", "dateOnly", "boolean", "enumeration", "serial", "phone"]);
+
+/** The fields a list of records can be sorted by, sorted by label. */
+export function sortFieldChoices(fields: FieldMap | undefined): Array<IFieldChoice> {
+    return recordFieldChoices(fields).filter((choice) => SORTABLE_TYPES.has(fieldTypeOf(fields?.[choice.key]) ?? ""));
 }
 
 /** The fields a node of a kind can read, sorted by label. */
