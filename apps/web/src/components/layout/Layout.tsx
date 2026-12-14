@@ -1,8 +1,8 @@
-import type { HerpId, ILayoutConfiguration, ILayoutRegion, ILayoutSlotMapping, LayoutField, LayoutSlotElementVariantKey } from 'herp-types';
+import type { HerpId, ILayoutConfiguration, ILayoutRegion, ILayoutSlotMapping, ILayoutTabsData, LayoutField, LayoutSlotElementVariantKey } from 'herp-types';
 import React, { useCallback, useMemo, useState } from 'react';
 import { useAtomValue } from 'jotai';
 import { FieldRowList } from 'herp-ui';
-import { layoutChildRegions } from 'herp-types/utils';
+import { containerSlotKey, containerSlotsOf, isContainerKind, layoutChildRegions, resolvePlacementSlots } from 'herp-types/utils';
 import LayoutRegion from './LayoutRegion';
 import LayoutEmbedded from '../layout/LayoutEmbedded';
 import LayoutText from './LayoutText';
@@ -14,6 +14,8 @@ import LayoutTimeline from '../timeline/LayoutTimeline';
 import LayoutVersions from '../versions/LayoutVersions';
 import LayoutUsages from '../usages/LayoutUsages';
 import LayoutWorkflowActions from '../workflowActions/LayoutWorkflowActions';
+import LayoutFieldset from './LayoutFieldset';
+import LayoutTabs from './LayoutTabs';
 import { getHid } from '../../utils/helper';
 import { getSlotElementKind } from './elementUtils';
 import HtmlComment from '../../utils/HtmlComment';
@@ -53,7 +55,11 @@ import WidgetDebugFrame, { widgetDebugEnabled, widgetDebugLabel } from './Widget
  * root region, or the plain fields without a layout) as the rail's first section. The placement
  * conditions of the slots inside a page area are evaluated with that page area's placement as the
  * `ctx_pageArea` pseudo field (`placed` / `inline`), like the structural nodes of its region; every
- * other placement without it.
+ * other placement without it. A container placement (a placed card `fieldset`, placed `tabs`)
+ * renders the placements that name it as their `parent` in its inner slots (`herp-types`
+ * `utils/layoutContainers`); a placement whose parent breaks the rule renders in its own slot. A container is gated like a layout node by
+ * its placement id, so a visibility group hides it with its content. Placed tabs with a label sit in
+ * the frame of a placed card.
  */
 
 /** A pre-rendered field component the host (`FieldsLayer`,
@@ -83,7 +89,8 @@ type Props = {
      *  renders `widget` only. Unset behaves as a form (the legacy rule). */
     host?: LayoutHostKind;
     /** The host hides its empty fields (a display with `hideEmptyFields`). Effective only on a
-     *  display host and while the viewer's show-empty switch is off. */
+     *  display host and while the viewer's show-empty switch is off. A form host always hides the
+     *  elements marked `empty` (its layer marks only locked, empty fields). */
     hideEmpty?: boolean;
 };
 
@@ -99,6 +106,8 @@ type RendererCtx = {
     slot: ILayoutSlotMapping;
     hostElements: Array<ILayoutHostElement>;
     host?: LayoutHostKind;
+    /** The slot map being built: a container renders its inner slots from it. */
+    slotMap: Map<string, React.ReactNode>;
 };
 
 /** Renderer signature: return the rendered node (will be keyed by the caller)
@@ -205,18 +214,61 @@ const LAYOUT_ELEMENT_RENDERERS: Record<LayoutSlotElementVariantKey, ElementRende
     workflowActions: ({ slot }) => {
         const workflowActions = slot.element.workflowActions;
         if (!workflowActions) return undefined;
-        return <LayoutWorkflowActions title={workflowActions.title} />;
+        return <LayoutWorkflowActions {...workflowActions} />;
+    },
+    fieldset: ({ slot, slotMap }) => {
+        const fieldset = slot.element.fieldset;
+        if (!fieldset) return undefined;
+        // The card's region holds one slot per inner slot of the container; without an id nothing
+        // can name the card as its parent, so it stays empty.
+        const id = slot._hid ?? '';
+        const region: ILayoutRegion = {
+            id: `${id}/region`,
+            layout: 'stack',
+            elements: id ? containerSlotsOf(slot.element).map((inner) => ({ slot: { id: containerSlotKey(id, inner) } })) : [],
+        };
+        return <LayoutFieldset data={{ id, props: { ...fieldset, region } }} slotMap={slotMap} />;
+    },
+    tabs: ({ slot, slotMap }) => {
+        const tabs = slot.element.tabs;
+        if (!tabs) return undefined;
+        // One tab per inner slot; without an id nothing can name the tabs as their parent, so the
+        // tabs stay empty. With a label the tabs sit in the frame of a placed card.
+        const id = slot._hid ?? '';
+        const { tabs: list, defaultTab, label, ...frame } = tabs;
+        const data: ILayoutTabsData = {
+            id: `${id}/tabs`,
+            props: {
+                defaultTab,
+                tabs: containerSlotsOf(slot.element).map((inner) => {
+                    const tab = list.find((t) => t.id === inner)!;
+                    return {
+                        id: inner, label: tab.label, icon: tab.icon,
+                        region: { id: `${id}/${inner}/region`, layout: 'stack', elements: id ? [{ slot: { id: containerSlotKey(id, inner) } }] : [] },
+                    };
+                }),
+            },
+        };
+        if (!label) return <LayoutTabs data={data} slotMap={slotMap} />;
+        const region: ILayoutRegion = { id: `${id}/region`, layout: 'stack', elements: [{ tabs: data }] };
+        return <LayoutFieldset data={{ id, props: { ...frame, label, region } }} slotMap={slotMap} />;
     },
 };
 
 /** How the dispatcher treats empty fields: `hiding` drops them. */
 type EmptyFieldHiding = {
     hiding: boolean;
+    /** Whether content that reports itself empty (embedded views, …) is dropped too: a display
+     *  host only; a form keeps its lists, it hides only the fields its layer marks. */
+    hidingContent: boolean;
     /** Keys of the non-field placements that report themselves empty (see `LayoutEmptyContent`). */
     emptyContent: ReadonlySet<string>;
     /** Report sink of those placements. */
     onReportEmptyContent: (placementKey: string, empty: boolean) => void;
 };
+
+/** The placements whose content is fields of the host: no presentation boundary around them. */
+const HOLDS_FIELDS: ReadonlySet<LayoutSlotElementVariantKey> = new Set<LayoutSlotElementVariantKey>(['field', 'fieldset', 'tabs']);
 
 /** The non-field placements that can tell whether they have anything to show. */
 const REPORTS_EMPTY: ReadonlySet<LayoutSlotElementVariantKey> = new Set<LayoutSlotElementVariantKey>(['view', 'workflowActions']);
@@ -261,7 +313,7 @@ function buildSlotMap(
     host: LayoutHostKind | undefined,
     empty: EmptyFieldHiding,
     pageAreaSlots: ReadonlyMap<string, PageAreaPlacement>,
-): { slotMap: Map<string, React.ReactNode>; emptiedSlots: Set<string> } {
+): { slotMap: Map<string, React.ReactNode>; emptiedSlots: Set<string>; placedSlots: Set<string> } {
     const slotNodes = new Map<string, React.ReactNode[]>();
     const push = (slotId: string, node: React.ReactNode) => {
         const arr = slotNodes.get(slotId) ?? [];
@@ -285,47 +337,55 @@ function buildSlotMap(
         return scoped;
     };
 
+    // The map the containers read their inner slots from: filled below, read when rendered.
+    const slotMap = new Map<string, React.ReactNode>();
+    // Where each placement renders: its slot, or the inner slot of the container it names.
+    const resolved = resolvePlacementSlots(config.slots);
+
     for (let i = 0; i < config.slots.length; i++) {
         const slot = config.slots[i];
+        const { slotKey, outerSlotId } = resolved[i];
         const kind = getSlotElementKind(slot.element);
-        if (!kind) { otherSlots.add(slot.slotId); continue; }
+        if (!kind) { otherSlots.add(slotKey); continue; }
         // Per-placement inline visibility — drop the placement when its
         // condition is false. (Structural / slot-level gating happens in
-        // LayoutElement via the visibility context.)
-        if (!visibilityOf(slot.slotId).isConditionVisible(slot.condition ?? undefined)) { otherSlots.add(slot.slotId); continue; }
+        // LayoutElement via the visibility context.) A container is gated like a
+        // layout node, by its placement id.
+        const slotVisibility = visibilityOf(outerSlotId);
+        if (!slotVisibility.isConditionVisible(slot.condition ?? undefined)) { otherSlots.add(slotKey); continue; }
+        if (isContainerKind(kind) && slot._hid && !slotVisibility.isNodeVisible(slot._hid)) { otherSlots.add(slotKey); continue; }
         if (kind === 'field' && empty.hiding) {
             const match = matchHostElement(slot, hostElements);
             if (match?.empty) {
                 const pathId = match.key ?? getHid(match.hid);
-                push(slot.slotId, <LayoutEmptyFieldReporter key={`${slot.slotId}-${i}`} pathId={pathId} />);
-                emptyDropSlots.add(slot.slotId);
+                push(slotKey, <LayoutEmptyFieldReporter key={`${slotKey}-${i}`} pathId={pathId} />);
+                emptyDropSlots.add(slotKey);
                 continue;
             }
         }
-        const placementKey = `${slot.slotId}-${i}`;
+        const placementKey = `${slotKey}-${i}`;
         // Content that reports itself empty counts like a hidden empty field while the host
         // hides those; it stays mounted (hidden) so it keeps watching its data.
         const contentEmpty = REPORTS_EMPTY.has(kind) && empty.emptyContent.has(placementKey);
-        if (contentEmpty && empty.hiding) emptyDropSlots.add(slot.slotId);
-        else otherSlots.add(slot.slotId);
+        if (contentEmpty && empty.hidingContent) emptyDropSlots.add(slotKey);
+        else otherSlots.add(slotKey);
         const renderer = LAYOUT_ELEMENT_RENDERERS[kind];
-        const node = renderer({ slot, hostElements, host });
+        const node = renderer({ slot, hostElements, host, slotMap });
         if (!node) continue;
         // Non-field content (timelines, embedded views/displays, badges, …) starts from the
-        // system label defaults instead of the host's.
-        let content = kind === 'field' ? node : <FieldPresentationBoundary>{node}</FieldPresentationBoundary>;
+        // system label defaults instead of the host's; a card holds the host's fields.
+        let content = HOLDS_FIELDS.has(kind) ? node : <FieldPresentationBoundary>{node}</FieldPresentationBoundary>;
         if (REPORTS_EMPTY.has(kind)) {
             content = (
-                <LayoutEmptyContent placementKey={placementKey} hiding={empty.hiding} empty={contentEmpty} onReport={empty.onReportEmptyContent}>
+                <LayoutEmptyContent placementKey={placementKey} hiding={empty.hidingContent} empty={contentEmpty} onReport={empty.onReportEmptyContent}>
                     {content}
                 </LayoutEmptyContent>
             );
         }
         const keyed = <React.Fragment key={placementKey}>{content}</React.Fragment>;
-        push(slot.slotId, keyed);
+        push(slotKey, keyed);
     }
 
-    const slotMap = new Map<string, React.ReactNode>();
     for (const [slotId, nodes] of slotNodes) {
         slotMap.set(slotId, <>{nodes}</>);
     }
@@ -333,7 +393,9 @@ function buildSlotMap(
     for (const slotId of emptyDropSlots) {
         if (!otherSlots.has(slotId)) emptiedSlots.add(slotId);
     }
-    return { slotMap, emptiedSlots };
+    // Where the placements render: a placement naming a container fills the container's inner slot.
+    const placedSlots = new Set(resolved.map(({ slotKey }) => slotKey));
+    return { slotMap, emptiedSlots, placedSlots };
 }
 
 export default function Layout({ elements, configuration, slotOverrides, host, hideEmpty }: Props) {
@@ -342,9 +404,11 @@ export default function Layout({ elements, configuration, slotOverrides, host, h
     const config = configuration?.[0];
     const visibility = useLayoutVisibility(config);
     // Empty fields are hidden on a display host that asks for it, unless the
-    // viewer switched them back on.
+    // viewer switched them back on. A form host hides only the fields its layer
+    // marks empty: the ones nobody can fill there (see FieldsLayer).
     const showEmpty = useAtomValue(showEmptyFieldsAtom);
-    const hidingEmpty = hideEmpty === true && !showEmpty && host === 'display';
+    const hidingOnDisplay = hideEmpty === true && !showEmpty && host === 'display';
+    const hidingEmpty = hidingOnDisplay || (!showEmpty && host === 'form');
     // The non-field placements (embedded views) that reported they have nothing to show.
     const [emptyContent, setEmptyContent] = useState<ReadonlySet<string>>(NO_EMPTY_CONTENT);
     const onReportEmptyContent = useCallback((placementKey: string, empty: boolean) => {
@@ -387,10 +451,10 @@ export default function Layout({ elements, configuration, slotOverrides, host, h
     // entry; the renderer doesn't need to pick among siblings anymore.
     const root = config.layout.root;
     const sidebarRail = config.layout.sidebarRail;
-    const { slotMap, emptiedSlots } = buildSlotMap(elements, config, visibility, host, { hiding: hidingEmpty, emptyContent, onReportEmptyContent }, pageAreaSlots);
-    // Every slot with a placement, whatever its condition says: a card none of whose slots is
-    // listed renders nothing (`isRegionWithoutPlacements`).
-    const placedSlots = new Set(config.slots.map((slot) => slot.slotId));
+    // `placedSlots`: every slot with a placement, whatever its condition says (a placement naming a
+    // container counts for the container's inner slot): a card none of whose slots is listed renders
+    // nothing (`isRegionWithoutPlacements`).
+    const { slotMap, emptiedSlots, placedSlots } = buildSlotMap(elements, config, visibility, host, { hiding: hidingEmpty, hidingContent: hidingOnDisplay, emptyContent, onReportEmptyContent }, pageAreaSlots);
     // Code-supplied slot overrides win over the config element for the same id.
     if (slotOverrides) {
         for (const [slotId, node] of Object.entries(slotOverrides)) {
@@ -405,7 +469,7 @@ export default function Layout({ elements, configuration, slotOverrides, host, h
     return <PageAreaTargetProvider value={null}>
         <LayoutPageAreaScope value={pageTargets}>
             <LayoutVisibilityProvider value={visibility}>
-                <LayoutSlotStateContext.Provider value={{ emptiedSlots, hidingEmpty, placedSlots }}>
+                <LayoutSlotStateContext.Provider value={{ emptiedSlots, hidingEmpty: hidingOnDisplay, placedSlots }}>
                     <HtmlComment text={`LAYOUT: ${config.slots.length} slot(s)`} />
                     {!railPage && page}
                     {(sidebarRail?.enabled === true || railPage) && pageTargets?.sidebarRail !== undefined && (

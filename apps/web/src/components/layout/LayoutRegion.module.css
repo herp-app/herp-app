@@ -1,6 +1,7 @@
 /**
  * @file Styles of a layout region: a grid whose columns come in as `--region-columns`, or a stack.
- * The gap is a class of LayoutGap.module.css.
+ * A grid of page columns (`data-stacks-narrow`, measured by the container around it) shows its
+ * columns one below the other below 720px. The gap is a class of LayoutGap.module.css.
  */
 
 .grid {
@@ -11,4 +12,15 @@
 .stack {
     display: flex;
     flex-direction: column;
+}
+
+.columnsContainer {
+    container-type: inline-size;
+    min-width: 0;
+}
+
+@container (width < 720px) {
+    .grid[data-stacks-narrow] {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }

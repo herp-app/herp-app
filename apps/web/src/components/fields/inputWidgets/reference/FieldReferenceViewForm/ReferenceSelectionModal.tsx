@@ -11,14 +11,20 @@ import ReferenceSelectionForm from "./ReferenceSelectionForm";
 import ReferenceSelectionView from "./ReferenceSelectionView";
 import { styled } from '@mui/material/styles';
 import { DataContextProvider } from "../../../../../app/dataContext/DataContext";
-import { Modal } from "../../../../../app/modal/Modal";
+import { RecordWindow } from "../../../../../app/modal/RecordWindow";
+import { FieldHighlight } from "herp-ui";
+import { MultipleListContext } from "../../multiple/multipleListContext";
+import { SingleColumnLayout } from "../../../../layout/singleColumnLayout";
 import EditIcon from '@mui/icons-material/Edit';
 import NoteAddIcon from '@mui/icons-material/NoteAdd';
 import PlaylistAddCheckIcon from '@mui/icons-material/PlaylistAddCheck';
 
 /**
- * @file Modal of the view/form reference widget: set the reference by selecting from a view or by
- * creating or editing the referenced record in a form.
+ * @file Window of the view/form reference widget: set the reference by selecting from a view or by
+ * creating or editing the referenced record in a form. On a page in a tab it docks as a column beside
+ * the page (`RecordWindow`), so the page stays editable; elsewhere it is centred. Opened on one action
+ * (a button of the field) it is titled by what it does with the record ("New Address") and shows no
+ * tabs, the field's buttons switch; without one it starts on its chooser and keeps the tabs.
  */
 
 type Props = {
@@ -44,6 +50,8 @@ type Props = {
      * Callers not passing it keep the chooser behavior.
      */
     initialAction?: "selectView" | "createForm" | "editForm";
+    /** The referenced record's kind, translated ("Address"): titles the window by its action. */
+    recordLabel?: string;
     /** Pre-resolved reference filter — appended to the select view's query. */
     referenceFilter?: IValues;
     /** The filter's unresolved-pill error — blocks the select list. */
@@ -79,7 +87,7 @@ const ActionCard = styled(Card)(({theme}) => ({
 
 export default function ReferenceSelectionModal (props: Props) {
     const t = useT();
-    const { open, handleClose, title, configuration, onChange, value, referenceFilter, referenceFilterError, referenceFilterWaitsFor, initialAction, multiple, selection, initialSelection, onApply } = props;
+    const { open, handleClose, title, configuration, onChange, value, referenceFilter, referenceFilterError, referenceFilterWaitsFor, initialAction, multiple, selection, initialSelection, onApply, recordLabel } = props;
     const availableKeys = Object.keys(configuration).filter(key => [...value ? ["editForm"] : [], "createForm", "selectView"].includes(key)); // add editForm field only when values for editing are available
     const defaultAction = initialAction && availableKeys.includes(initialAction)
         ? initialAction
@@ -157,22 +165,34 @@ export default function ReferenceSelectionModal (props: Props) {
         close();
     }
 
-    return <Modal
+    // Opened on one action: titled by it, no tabs (the field's buttons switch).
+    const onOneAction = initialAction !== undefined && activeTab !== "setAction";
+    const actionTitle = !recordLabel || !onOneAction ? undefined
+        : activeTab === "createForm" ? t("New $title", { $title: recordLabel })
+        : activeTab === "editForm" ? t("Edit $title", { $title: recordLabel })
+        : activeTab === "selectView" ? t("Choose $title", { $title: recordLabel })
+        : undefined;
+
+    return <RecordWindow
         open={open ? open : false}
-        label={title}
+        label={actionTitle ?? title}
         size="xl"
         onApply={apply}
         onClose={close}
         showApply={activeTab !== "setAction"}
         applyLabel={activeTab === "createForm" ? t("Create") : activeTab === "editForm" ? t("Update") : undefined}
     >
+    {/* The ring, the list and the one-column place of the field that opened the window are not the window's. */}
+    <FieldHighlight>
+    <MultipleListContext.Provider value={null}>
+    <SingleColumnLayout.Provider value={false}>
     <Box sx={{ display: "flex", flexDirection: "column", height: "100%" }}>
     <TabContext value={activeTab}>
         {/**
          * Need custom DataContextProvider to store different contentId.
          */}
         <DataContextProvider contextName="referenceSelection">
-            <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
+            {!onOneAction && <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
                 <Tabs 
                     value={activeTab} 
                     onChange={handleTabChange} 
@@ -201,7 +221,7 @@ export default function ReferenceSelectionModal (props: Props) {
                         icon={<NoteAddIcon />}
                     />}
                 </Tabs>
-            </Box>
+            </Box>}
             
             <TabPanelDialog value="createForm">
                 {configuration.createForm && <ReferenceSelectionForm
@@ -303,5 +323,8 @@ export default function ReferenceSelectionModal (props: Props) {
         </DataContextProvider>
     </TabContext>
   </Box>
-  </Modal>
+  </SingleColumnLayout.Provider>
+  </MultipleListContext.Provider>
+  </FieldHighlight>
+  </RecordWindow>
 }

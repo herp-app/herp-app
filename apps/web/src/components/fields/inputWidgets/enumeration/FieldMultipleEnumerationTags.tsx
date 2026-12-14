@@ -103,7 +103,7 @@ function FieldMultipleEnumerationTags(props: IFieldsInputWidgetProps<Array<strin
             placeholder={textFieldOverrides.props.placeholder}
             size={compact ? "small" : undefined}
             required={!field.optional}
-            disabled={disabled}
+            locked={disabled}
             error={invalid}
             helperText={helperText}
             options={options}

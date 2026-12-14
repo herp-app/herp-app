@@ -11,6 +11,8 @@ import { DateRangeFieldSection } from "./DateRangeFieldSection";
 import { DateTimePickerSection } from "./DateTimePickerSection";
 import { DetailPageSection } from "./DetailPageSection";
 import { DialogSection } from "./DialogSection";
+import { FlowNodeSection } from "./FlowNodeSection";
+import { FieldHighlightSection } from "./FieldHighlightSection";
 import { FieldRowListSection } from "./FieldRowListSection";
 import { IconButtonSection } from "./IconButtonSection";
 import { IconSection } from "./IconSection";
@@ -21,6 +23,9 @@ import { MenuSection } from "./MenuSection";
 import { PageHeaderSection } from "./PageHeaderSection";
 import { PresenceProposalSection } from "./PresenceProposalSection";
 import { ProgressSection } from "./ProgressSection";
+import { ReferenceProposalSection } from "./ReferenceProposalSection";
+import { RecordWindowProposalSection } from "./RecordWindowProposalSection";
+import { UnsavedChangesProposalSection } from "./UnsavedChangesProposalSection";
 import { SelectSection } from "./SelectSection";
 import { SwitchSection } from "./SwitchSection";
 import { TableSection } from "./TableSection";
@@ -60,6 +65,7 @@ export const GALLERY_SECTIONS: ReadonlyArray<GallerySection> = [
     { id: "time-field", title: "TimeField", component: TimeFieldSection },
     { id: "date-time-picker", title: "DateTimePicker", component: DateTimePickerSection },
     { id: "date-range-field", title: "DateRangeField", component: DateRangeFieldSection },
+    { id: "field-highlight", title: "FieldHighlight", component: FieldHighlightSection },
     { id: "autocomplete", title: "Autocomplete", component: AutocompleteSection },
     { id: "button", title: "Button", component: ButtonSection },
     { id: "toggle-group", title: "ToggleGroup", component: ToggleGroupSection },
@@ -81,6 +87,10 @@ export const GALLERY_SECTIONS: ReadonlyArray<GallerySection> = [
     { id: "chip", title: "Chip", component: ChipSection },
     { id: "detail-page", title: "Detail page", component: DetailPageSection },
     { id: "field-row-list", title: "FieldRowList", component: FieldRowListSection },
+    { id: "flow-node", title: "FlowNode", component: FlowNodeSection },
     { id: "presence-proposal", title: "Presence (proposal)", component: PresenceProposalSection },
+    { id: "reference-proposal", title: "Reference field (proposal)", component: ReferenceProposalSection },
+    { id: "record-window-proposal", title: "Record windows (proposal)", component: RecordWindowProposalSection },
+    { id: "unsaved-changes-proposal", title: "Unsaved changes (proposal)", component: UnsavedChangesProposalSection },
     { id: "icon", title: "Icon", component: IconSection },
 ];

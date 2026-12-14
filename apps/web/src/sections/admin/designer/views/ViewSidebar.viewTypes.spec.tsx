@@ -12,6 +12,7 @@ import { VIEW_TYPE_DESIGNERS } from "./viewTypeDesigner";
  * list of the type with its hids, the key a changed action list is written to and the block
  * settings the switches read. The view types move into a registry and these tests must stay green.
  * The planner hides the shared switches sorting and pagination, and with them the default sort and the limit.
+ * The switches are kit Switches (`role="switch"`, `aria-checked`).
  */
 
 type Kind = "table" | "kanban" | "cardList" | "listDetail" | "planner";
@@ -344,9 +345,9 @@ function renderSidebar(view: IView) {
     return callbacks;
 }
 
-/** The text of the chip. The chip sits right before the button "Change…". */
+/** The text of the chip. The chip sits right before the button "Change". */
 function kindLabel(): string {
-    return screen.getByRole("button", { name: "Change…" }).previousElementSibling?.textContent ?? "";
+    return screen.getByRole("button", { name: "Change" }).previousElementSibling?.textContent ?? "";
 }
 
 /** All fieldsets in their order, each with the names of the type editors inside. */
@@ -371,14 +372,15 @@ function actionListFieldsets(): string[] {
     return screen.getAllByTestId("actions-list").map((list) => list.closest("[data-testid=fieldset]")?.getAttribute("data-label") ?? "");
 }
 
-function switchOf(label: string): HTMLInputElement | null {
-    return screen.queryByLabelText(label) as HTMLInputElement | null;
+/** The kit Switch of this label (a `role="switch"` element). */
+function switchOf(label: string): HTMLElement | null {
+    return screen.queryByRole("switch", { name: label });
 }
 
 function isOn(label: string): boolean {
     const input = switchOf(label);
     if (!input) throw new Error(`The switch "${label}" is not there.`);
-    return input.checked;
+    return input.getAttribute("aria-checked") === "true";
 }
 
 /** Whether a switch is on, or "absent" when the sidebar does not show it. */
@@ -394,7 +396,7 @@ function displayOptions(): DisplayOptions {
         sorting: onOrAbsent("Sorting"),
         pagination: onOrAbsent("Pagination"),
         bulkOperations: isOn("Bulk operations"),
-        header: header ? header.checked : "absent",
+        header: header ? header.getAttribute("aria-checked") === "true" : "absent",
         defaultSort: screen.queryByTestId("default-sort")?.textContent ?? "absent",
         limit: limit ? limit.value : "absent",
     };
@@ -520,7 +522,7 @@ describe("ViewSidebar per view type", () => {
         it("sends a switched setting up together with the other settings of the view type", () => {
             const { onSettingsChange, onViewTypeChange } = renderSidebar(viewOf(viewTypeOf(kind)));
 
-            fireEvent.click(screen.getByLabelText("Filter bar"));
+            fireEvent.click(screen.getByRole("switch", { name: "Filter bar" }));
 
             expect(onSettingsChange).toHaveBeenCalledTimes(1);
             expect(onSettingsChange).toHaveBeenCalledWith(expected.settingsAfterFilterClick);
@@ -532,7 +534,7 @@ describe("ViewSidebar per view type", () => {
         it("is there for a table and writes hideHeader", () => {
             const { onSettingsChange } = renderSidebar(viewOf(viewTypeOf("table")));
 
-            fireEvent.click(screen.getByLabelText("Header"));
+            fireEvent.click(screen.getByRole("switch", { name: "Header" }));
 
             expect(onSettingsChange).toHaveBeenCalledWith({ disableFilter: true, hideHeader: false });
         });
@@ -617,7 +619,7 @@ describe("ViewSidebar per view type", () => {
         it("sends a switched setting up alone", () => {
             const { onSettingsChange } = renderSidebar(viewOf(viewType));
 
-            fireEvent.click(screen.getByLabelText("Sorting"));
+            fireEvent.click(screen.getByRole("switch", { name: "Sorting" }));
 
             expect(onSettingsChange).toHaveBeenCalledTimes(1);
             expect(onSettingsChange).toHaveBeenCalledWith({ disableSorting: true });

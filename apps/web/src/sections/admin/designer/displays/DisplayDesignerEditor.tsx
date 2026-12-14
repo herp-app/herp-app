@@ -1,10 +1,5 @@
 import type { IEntity, IField, ILayout, IValues } from 'herp-types';
-import { Button, IconButton } from "herp-ui";
-import { Box, Link, Tab, Tabs, Tooltip, Typography } from '@mui/material';
-import T from '../../../../components/translation/Translation';
-import SaveIcon from '@mui/icons-material/Save';
-import TuneIcon from '@mui/icons-material/Tune';
-import ViewQuiltIcon from '@mui/icons-material/ViewQuilt';
+import { useT } from '../../../../components/translation/Translation';
 import { useCallback, useMemo, useState } from 'react';
 import { queryClient } from '../../../../Initializer';
 import Section from '../../../../ui/section/Section';
@@ -14,6 +9,9 @@ import SidebarRight from '../../../../ui/SidebarRight';
 import { useChanges } from '../_shared/save/DesignerSave';
 import { useSelection } from '../_shared/SelectionContext';
 import { DesignerHistoryButtons } from '../_shared/history/DesignerHistoryButtons';
+import { DesignerSaveButton, DesignerToolButton, DesignerToolbar } from '../_shared/toolbar/DesignerToolbar';
+import { DesignerPaletteTabs } from '../_shared/frame/DesignerPaletteTabs';
+import frame from '../_shared/frame/DesignerFrame.module.css';
 import DesignerSaveModal, { type SaveAction } from '../_shared/save/DesignerSaveModal';
 import { useElementPlacer } from '../_shared/layout/ElementPlacer';
 import type { SaveResult } from '../_shared/save/references';
@@ -23,13 +21,11 @@ import {
     type PlacedField,
 } from '../_shared/layout/placedField';
 import { useLayoutDesignerDispatch, useLayoutDesignerState } from '../layouts/LayoutDesignerContext';
-import { DeleteDropZone } from '../layouts/LayoutDesignerBottomBar';
 import {
     LayoutDesignerCanvas,
     LayoutDesignerSettings,
     useLayoutDesignerEditable,
 } from '../_shared/layout/LayoutDesigner';
-import { LayoutPaletteItems } from '../_shared/layout/LayoutPaletteItems';
 import { PageAreaPreviewToggle } from '../_shared/layout/PageAreaPreviewToggle';
 import LayoutChooser from '../_shared/layout/LayoutChooser';
 import FieldEdit from '../_shared/field/FieldEdit';
@@ -41,7 +37,6 @@ import DisplaySettingsSidebar, { type DisplayMetadata } from './DisplaySettingsS
 import { FieldPresentationBoundary } from '../../../../components/fields/fieldPresentation';
 import { useDesignerKeyboardShortcuts } from '../_shared/useDesignerKeyboardShortcuts';
 import { get } from 'lodash';
-import outer from "../../../../ui/spacing/outerSpacing.module.css";
 
 /**
  * @file Display Designer editor UI. Mirrors `FormDesignerEditor` — Section header
@@ -83,6 +78,7 @@ export function DisplayDesignerEditor({
     actions: string[];
     onActionsChange: (next: string[]) => void;
 }) {
+    const t = useT();
     const { selection } = useSelection();
     const { selectedPath, advancedMode } = useLayoutDesignerState();
     const layoutEditable = useLayoutDesignerEditable();
@@ -105,7 +101,6 @@ export function DisplayDesignerEditor({
         }
         return undefined;
     }, [selection.fieldHid, previewValues, entity.fields]);
-    const [tab, setTab] = useState<'fields' | 'layout'>('fields');
     const [layoutChooserOpen, setLayoutChooserOpen] = useState(false);
     const [saveModalOpen, setSaveModalOpen] = useState(false);
     const pendingChanges = useChanges();
@@ -191,39 +186,14 @@ export function DisplayDesignerEditor({
             <SectionHeader
                 title={displayLabel || 'Display Designer'}
                 actions={
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                    <DesignerToolbar>
                         <DisplayPreviewControls entity={entity} />
-                        <Tooltip title="Choose layout">
-                            <IconButton size="small" onClick={() => setLayoutChooserOpen(true)}>
-                                <ViewQuiltIcon fontSize="small" />
-                            </IconButton>
-                        </Tooltip>
+                        <DesignerToolButton icon="view_quilt" label={t('Choose layout')} onClick={() => setLayoutChooserOpen(true)} />
                         <PageAreaPreviewToggle />
-                        <Tooltip title="Advanced mode">
-                            <IconButton
-                                size="small"
-                                onClick={() => layoutDispatch({ type: 'TOGGLE_ADVANCED' })}
-                                color={advancedMode ? 'primary' : 'default'}
-                            >
-                                <TuneIcon fontSize="small" />
-                            </IconButton>
-                        </Tooltip>
+                        <DesignerToolButton icon="tune" label={t('Advanced mode')} active={advancedMode} onClick={() => layoutDispatch({ type: 'TOGGLE_ADVANCED' })} />
                         <DesignerHistoryButtons />
-                        <Button
-                            size="small"
-                            variant="contained"
-                            startIcon={<SaveIcon />}
-                            disabled={!hasChanges}
-                            onClick={() => setSaveModalOpen(true)} className={outer.ml1}
-                        >
-                            Save
-                            {hasChanges && (
-                                <Typography component="span" variant="caption" sx={{ ml: 0.5, opacity: 0.85 }}>
-                                    ({pendingChanges.length})
-                                </Typography>
-                            )}
-                        </Button>
-                    </Box>
+                        <DesignerSaveButton disabled={!hasChanges} count={pendingChanges.length} onClick={() => setSaveModalOpen(true)} />
+                    </DesignerToolbar>
                 }
             />
             <SectionContent>
@@ -243,56 +213,23 @@ export function DisplayDesignerEditor({
                     onSuccess={handleSaveSuccess}
                 />
 
-                <Box sx={{ display: 'flex', height: '100%', m: -2 }}>
-                    <Box
-                        sx={{
-                            width: 280, minWidth: 280,
-                            borderRight: 1, borderColor: 'divider',
-                            bgcolor: 'background.paper',
-                            display: 'flex', flexDirection: 'column',
-                        }}
-                        onMouseDown={(e) => e.stopPropagation()}
+                <div className={frame.body}>
+                    <DesignerPaletteTabs
+                        id="display"
+                        defaultWidth={280}
+                        firstTab={{ value: 'fields', label: 'Fields' }}
+                        layoutEditable={layoutEditable}
+                        onChooseLayout={() => setLayoutChooserOpen(true)}
                     >
-                        <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="fullWidth">
-                            <Tab value="fields" label="Fields" />
-                            <Tab value="layout" label="Layout" />
-                        </Tabs>
-                        <Box sx={{ flexGrow: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-                            {tab === 'fields' && (
-                                <DisplayFieldsPalette fields={entityFields} />
-                            )}
-                            {tab === 'layout' && layoutEditable && (
-                                <Box sx={{ flexGrow: 1, overflow: 'auto' }}><LayoutPaletteItems /></Box>
-                            )}
-                            {tab === 'layout' && !layoutEditable && (
-                                <Box sx={{ p: 2, overflow: 'auto' }}>
-                                    <Typography variant="body2" color="text.secondary">
-                                        <T>Layout structure is locked while a template is selected.</T>
-                                        {' '}
-                                        <Link
-                                            component="button"
-                                            type="button"
-                                            underline="hover"
-                                            onClick={() => setLayoutChooserOpen(true)}
-                                            sx={{ verticalAlign: 'baseline', cursor: 'pointer' }}
-                                        >
-                                            <T>Click here to change layout</T>
-                                        </Link>
-                                    </Typography>
-                                </Box>
-                            )}
-                        </Box>
-                        <Box sx={{ p: 1, borderTop: 1, borderColor: 'divider' }}>
-                            <DeleteDropZone />
-                        </Box>
-                    </Box>
+                        <DisplayFieldsPalette fields={entityFields} />
+                    </DesignerPaletteTabs>
 
-                    <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                    <div className={frame.main}>
                         <SidebarRight
                             id="displayDesignerSidebar"
                             open={true}
                             sidebar={
-                                <Box onMouseDown={(e) => e.stopPropagation()} sx={{ p: 1 }}>
+                                <div className={frame.sidebarContent} onMouseDown={(e) => e.stopPropagation()}>
                                     {/* Sidebar dispatch — see FormDesignerEditor for the
                                         ordering rationale (field/embedded → FieldEdit;
                                         text/display/view → PlacementSettings; layout-element
@@ -318,10 +255,10 @@ export function DisplayDesignerEditor({
                                                     actions={actions}
                                                     onActionsChange={onActionsChange}
                                                 />}
-                                </Box>
+                                </div>
                             }
                         >
-                            <Box sx={{ flexGrow: 1, overflow: 'auto', height: '100%' }}>
+                            <div className={frame.canvas}>
                                 {/* Host boundary with the display's own defaults, like Display at
                                     runtime; slots and placements re-provide on top. */}
                                 <FieldPresentationBoundary
@@ -329,10 +266,10 @@ export function DisplayDesignerEditor({
                                 >
                                     <LayoutDesignerCanvas />
                                 </FieldPresentationBoundary>
-                            </Box>
+                            </div>
                         </SidebarRight>
-                    </Box>
-                </Box>
+                    </div>
+                </div>
             </SectionContent>
         </Section>
     );

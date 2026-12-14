@@ -1,0 +1,17 @@
+/**
+ * @file Styles of the views list card's head (herp-ui): the names on the left, the
+ * view type chip on the right.
+ */
+
+.head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--herp-space-1);
+}
+
+.names {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}

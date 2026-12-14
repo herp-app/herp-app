@@ -1,0 +1,41 @@
+/**
+ * @file Styles of the visibility groups panel (herp-ui): the panel below the
+ * settings, its header line, a group as a bordered box with its header line and its opened body,
+ * and the scrolling list of nodes a group applies to.
+ */
+
+.panel {
+    margin-top: var(--herp-space-2);
+}
+
+.header {
+    display: flex;
+    align-items: center;
+    margin-bottom: var(--herp-space-0-5);
+}
+
+.group {
+    margin-bottom: var(--herp-space-0-5);
+    border: 1px solid var(--herp-color-divider);
+    border-radius: var(--herp-radius-sm);
+}
+
+.groupHeader {
+    display: flex;
+    align-items: center;
+    padding: var(--herp-space-0-5);
+}
+
+.groupBody {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-1);
+    padding: 0 var(--herp-space-1) var(--herp-space-1);
+}
+
+.members {
+    display: flex;
+    flex-direction: column;
+    max-height: 200px;
+    overflow: auto;
+}

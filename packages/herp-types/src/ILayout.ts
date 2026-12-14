@@ -6,7 +6,8 @@ import type { IFieldWidget, LabelPlacement, WidgetLabelPlacement } from "./IFiel
  * tabs, wrappers, fixToTop and root-only page areas) plus its optional sidebar rail (`sidebarRail`:
  * sections beside the page, each a slot). The place that uses a layout maps its slots to fields or
  * standalone elements, and adds visibility rules. A tab of a tabs element can carry an icon. A tabs
- * element made in code can mount only its open tab.
+ * element made in code can mount only its open tab. A placement can be a container (a card or tabs placed
+ * in a slot): the placements inside it name it as their `parent` (see `utils/layoutContainers`).
  */
 
 // ── Conditional visibility ────────────────────────────────────────────
@@ -399,11 +400,62 @@ export interface IElementUsagesVariant {
  * entity gate names the record's entity and that the person may execute
  * (`GET /api/workflows/menu-triggers`), as buttons, grouped and ordered by the triggers' own `group`
  * and `weight`. The record comes from the data context, not from a reference, so the element works
- * on any entity. Filters (by group, label, category) are meant to come here later.
+ * on any entity. `style`, `group` and `exclude` choose the look and which triggers show (designer,
+ * 2026-11-25).
  */
 export interface IElementWorkflowActionsVariant {
     /** Optional heading above the list (literal or herp-expression), as on `versions` and `usages`. */
     title?: string;
+    /** `button` (default): outlined buttons; `link`: text links, e.g. inside a card of the page. */
+    style?: "button" | "link";
+    /** Only the triggers of this group (the group set on the trigger node); unset = every group. */
+    group?: string;
+    /** Workflows (hids) whose triggers this element leaves out, e.g. one that has its own place. */
+    exclude?: string[];
+}
+
+/**
+ * A card placed in a slot: a container placement. Its settings are those of the layout's fieldset
+ * element; its content are the placements that name it as their `parent` (inner slot `content`).
+ */
+export interface IElementFieldsetVariant {
+    label: string;
+    /** Static icon (name) shown before the label. */
+    icon?: string;
+    /** Static description shown under the label (translated by the renderer). */
+    description?: string;
+    /** Visual wrapper. Default: "section". */
+    variant?: FieldsetVariant;
+    /** Show an expand/collapse toggle. Default: true. */
+    collapsible?: boolean;
+    /** Initial open state when collapsible. Default: true. */
+    defaultOpen?: boolean;
+}
+
+/** A tab of a placed tabs container: its `id` names its inner slot. */
+export interface IElementTabsTab {
+    id: string;
+    label: string;
+    /** Icon name (an icon ligature) shown in front of the label. */
+    icon?: string;
+}
+
+/**
+ * Tabs placed in a slot: a container placement with one inner slot per tab (the tab's `id`); its
+ * content are the placements that name it and a tab as their `parent`. With a `label` the tabs sit in
+ * a frame with the settings of a placed card (label, icon, description, look, collapsing).
+ */
+export interface IElementTabsVariant {
+    tabs: IElementTabsTab[];
+    /** Id of the tab that is open first. Without it (or with an unknown id) the first tab opens. */
+    defaultTab?: string;
+    /** Heading of the frame around the tabs; without it the tabs have no frame. */
+    label?: string;
+    icon?: string;
+    description?: string;
+    variant?: FieldsetVariant;
+    collapsible?: boolean;
+    defaultOpen?: boolean;
 }
 
 export interface ILayoutSlotElement {
@@ -418,6 +470,10 @@ export interface ILayoutSlotElement {
     versions?: IElementVersionsVariant;
     usages?: IElementUsagesVariant;
     workflowActions?: IElementWorkflowActionsVariant;
+    /** A container: the placements naming it as `parent` render inside it. */
+    fieldset?: IElementFieldsetVariant;
+    /** A container: tabs, the placements naming it and one of its tabs as `parent` render in that tab. */
+    tabs?: IElementTabsVariant;
     // Heading / spacer / divider land here as their kinds ship.
 }
 
@@ -446,6 +502,12 @@ export type LayoutSlotElementVariantKey = keyof ILayoutSlotElement;
  * key would let a moved or reordered placement inherit the widget of whatever sat at its index
  * before. `null` resets.
  */
+/** The container a placement sits in: the container placement's `_hid` and one of its inner slots. */
+export interface ILayoutPlacementParent {
+    placement: string;
+    slot: string;
+}
+
 export interface ILayoutSlotMapping {
     /**
      * Stable id of the placement (`Item.<24 hex>`). The API gives one to a placement saved without
@@ -471,6 +533,9 @@ export interface ILayoutSlotMapping {
      *  placements sharing a `slotId` can be gated individually. For shared /
      *  structural visibility use {@link ILayoutConfiguration.visibilityGroups}. */
     condition?: ILayoutCondition | null;
+    /** The container placement this placement sits in (`utils/layoutContainers`). The placement
+     *  then renders in the container's inner slot; `slotId` keeps the container's outer slot. */
+    parent?: ILayoutPlacementParent | null;
 }
 
 /** Inspect a slot-mapping element value and return its variant key. Returns
@@ -490,6 +555,8 @@ export function slotElementVariantKey(
     if (element.versions) return "versions";
     if (element.usages) return "usages";
     if (element.workflowActions) return "workflowActions";
+    if (element.fieldset) return "fieldset";
+    if (element.tabs) return "tabs";
     return undefined;
 }
 

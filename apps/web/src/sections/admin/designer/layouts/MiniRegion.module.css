@@ -1,0 +1,60 @@
+/**
+ * @file Styles of the layout miniature (layout list and layout chooser; herp-ui).
+ * A miniature is the layout scaled down to a few pixels, so its gaps, corners and texts are fractions
+ * of the tokens (a quarter, half or three quarters of the 4px step, about 40 % of the caption size).
+ */
+
+.region {
+    min-height: 14px;
+}
+
+.grid {
+    display: grid;
+    gap: calc(var(--herp-space-0-5) * 0.75);
+}
+
+.stack {
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--herp-space-0-5) / 2);
+}
+
+.column {
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--herp-space-0-5) / 4);
+}
+
+.tabRow {
+    display: flex;
+    gap: calc(var(--herp-space-0-5) / 4);
+}
+
+.tab {
+    padding-inline: calc(var(--herp-space-0-5) / 2);
+    border-radius: calc(var(--herp-radius-sm) / 2) calc(var(--herp-radius-sm) / 2) 0 0;
+    background-color: var(--herp-color-selected-tint);
+    font-size: calc(var(--herp-text-caption-size) * 0.42);
+    line-height: calc(var(--herp-text-caption-size) * 0.67);
+    white-space: nowrap;
+}
+
+.caption {
+    color: var(--herp-color-text-muted);
+    font-size: calc(var(--herp-text-caption-size) * 0.42);
+    line-height: calc(var(--herp-text-caption-size) * 0.58);
+}
+
+.heading {
+    color: var(--herp-color-text-muted);
+    font-size: calc(var(--herp-text-caption-size) * 0.5);
+    font-weight: var(--herp-text-body-strong-weight);
+    line-height: calc(var(--herp-text-caption-size) * 0.67);
+}
+
+.slot {
+    min-width: 14px;
+    height: 14px;
+    border-radius: calc(var(--herp-radius-sm) / 4);
+    background-color: var(--herp-color-hover);
+}

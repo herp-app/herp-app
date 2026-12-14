@@ -1,0 +1,17 @@
+/**
+ * @file Styles of the menu designer's right sidebar (herp-ui): the undo / redo row
+ * and the line below it, and the line before the persona's default action.
+ */
+
+.history {
+    gap: var(--herp-space-0-5);
+    margin-bottom: var(--herp-space-1);
+}
+
+.divider {
+    margin-bottom: var(--herp-space-2);
+}
+
+.sectionDivider {
+    margin-block: var(--herp-space-2);
+}

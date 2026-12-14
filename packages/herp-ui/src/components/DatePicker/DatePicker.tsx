@@ -16,6 +16,7 @@ import {
 import { cx } from "../../utils/cx";
 import frame from "../FieldFrame/FieldFrame.module.css";
 import { hasContent } from "../FieldFrame/FieldFrame";
+import { useFieldHighlight } from "../FieldHighlight/FieldHighlight";
 import { Icon } from "../Icon/Icon";
 import { CalendarBody } from "./CalendarBody";
 import styles from "./DatePicker.module.css";
@@ -130,6 +131,7 @@ export const DatePicker = React.forwardRef<HTMLDivElement, DatePickerProps>(func
         id,
         className,
     } = props;
+    const highlight = useFieldHighlight();
 
     const controlled = value !== undefined;
     const external = React.useMemo(() => (value !== undefined ? toCalendarDate(value) : null), [value]);
@@ -186,6 +188,7 @@ export const DatePicker = React.forwardRef<HTMLDivElement, DatePickerProps>(func
                 <Label className={cx(frame.label, hideLabel && frame.visuallyHidden)}>
                     {label}
                     {required && <span className={frame.requiredMark} aria-hidden="true">{" *"}</span>}
+                    {locked && <Icon name="lock" size="sm" className={frame.lockIcon} />}
                 </Label>
             )}
             <Group className={frame.control}>
@@ -220,6 +223,7 @@ export const DatePicker = React.forwardRef<HTMLDivElement, DatePickerProps>(func
             data-disabled={disabled ? "" : undefined}
             data-changed={changed ? "" : undefined}
             data-locked={locked ? "" : undefined}
+            data-highlight={highlight}
         >
             {locale !== undefined ? <I18nProvider locale={locale}>{picker}</I18nProvider> : picker}
         </div>

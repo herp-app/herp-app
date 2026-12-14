@@ -1,28 +1,19 @@
 import type { IField, IFieldWidget, IView } from 'herp-types';
-import { Button, IconButton, Text } from "herp-ui";
-import {
-    Box,
-    FormControlLabel,
-    Popover,
-    Stack,
-    Switch,
-} from '@mui/material';
-import AddIcon from '@mui/icons-material/Add';
-import CloseIcon from '@mui/icons-material/Close';
-import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
-import WidgetsIcon from '@mui/icons-material/Widgets';
+import { Button, Icon, IconButton, Menu, MenuItem, Switch, Text } from "herp-ui";
 import { useMemo, useState } from 'react';
 import T, { useT } from '../../../../../components/translation/Translation';
 import { Modal } from '../../../../../app/modal/Modal';
 import { SortableList } from '../../_shared/SortableList';
 import { WidgetConfigurator } from '../../_shared/widget/WidgetConfigurator';
-import btn from "../../../../../ui/buttons/buttonLayout.module.css";
-import u from "../../../../../ui/layout/utils.module.css";
+import styles from "./TableColumnsEditor.module.css";
 
 /**
- * Table columns editor — list each column with a sortable toggle + remove
+ * @file Table columns editor — list each column with a sortable toggle + remove
  * button, plus an "Add column" picker showing the entity's fields that
- * aren't already wired up.
+ * aren't already wired up. A row is drag handle, name and controls (the kit Switch "Sort", the widget
+ * chooser, remove); in a sidebar narrower than 320px the controls move to a second line under the
+ * name, and the hint above wraps instead of cutting the Add button (designer, 2026-11-26). The Add
+ * button opens a kit Menu of the fields not yet in use; built on herp-ui.
  */
 export function TableColumnsEditor({
     view, onViewTypeChange,
@@ -103,27 +94,28 @@ export function TableColumnsEditor({
         return h ? String(h) : `col-${idx}`;
     };
 
-    // "+" button anchors a popover with the available entity fields.
+    // "+" button anchors a menu with the available entity fields.
     // Clicking a field appends it as a new column. Mirrors the
     // ActionsList add-flow (button > popover > list) so the two
     // sections feel consistent.
     const [addAnchor, setAddAnchor] = useState<HTMLElement | null>(null);
 
     return (
-        <Stack spacing={1}>
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div className={styles.editor}>
+            <div className={styles.head}>
                 <Text variant="caption" color="muted">
                     <T>Drag to reorder. Toggle sort per column.</T>
                 </Text>
                 <Button
                     size="small"
-                    startIcon={<AddIcon />}
+                    startIcon={<Icon name="add" size="md" />}
                     onClick={(e) => setAddAnchor(e.currentTarget)}
                     disabled={availableFields.length === 0}
+                    className={styles.addButton}
                 >
                     <T>Add</T>
                 </Button>
-            </Box>
+            </div>
             {columns.length === 0 && (
                 <Text variant="caption" color="muted">
                     <T>No columns yet — use the Add button.</T>
@@ -136,85 +128,60 @@ export function TableColumnsEditor({
                 renderItem={(col, idx, dragHandleProps, rowProps) => {
                     const f = col.field as unknown as { name?: string; label?: string };
                     return (
-                        <Box
-                            ref={rowProps.ref}
-                            style={rowProps.style}
-                            sx={{
-                                display: 'flex', alignItems: 'center', gap: 1,
-                                p: 1, borderRadius: 1, border: 1, borderColor: 'divider',
-                                bgcolor: 'background.paper',
-                            }}
-                        >
-                            <Box
-                                component="span"
-                                {...dragHandleProps}
-                                sx={{
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    color: 'text.secondary',
-                                    cursor: 'grab',
-                                    '&:active': { cursor: 'grabbing' },
-                                }}
-                            >
-                                <DragIndicatorIcon fontSize="small" />
-                            </Box>
-                            <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                        <div ref={rowProps.ref} style={rowProps.style} className={styles.row}>
+                            <span {...dragHandleProps} className={styles.handle}>
+                                <Icon name="drag_indicator" size="md" />
+                            </span>
+                            <span className={styles.name}>
                                 <Text variant="body2" noWrap>{f?.label || f?.name || '—'}</Text>
                                 <Text variant="caption" color="muted" noWrap>{f?.name}</Text>
-                            </Box>
-                            <FormControlLabel
-                                control={
-                                    <Switch
-                                        size="small"
-                                        checked={!!col.sortable}
-                                        onChange={(_, v) => handleToggleSortable(idx, v)}
-                                    />
-                                }
-                                label={<Text variant="caption"><T>Sort</T></Text>}
-                                sx={{ mr: 0 }}
-                            />
-                            <ColumnWidgetChooserButton
-                                field={col.field as unknown as IField}
-                                currentWidgetHid={widgetHidFor(col)}
-                                onCommit={(hid) => handleSetWidget(idx, hid)}
-                            />
-                            <IconButton size="small" onClick={() => handleRemove(idx)}>
-                                <CloseIcon fontSize="small" />
-                            </IconButton>
-                        </Box>
+                            </span>
+                            <span className={styles.controls}>
+                                <Switch
+                                    size="small"
+                                    checked={!!col.sortable}
+                                    onCheckedChange={(v) => handleToggleSortable(idx, v)}
+                                    label={t('Sort')}
+                                />
+                                <ColumnWidgetChooserButton
+                                    field={col.field as unknown as IField}
+                                    currentWidgetHid={widgetHidFor(col)}
+                                    onCommit={(hid) => handleSetWidget(idx, hid)}
+                                />
+                                <IconButton size="small" onClick={() => handleRemove(idx)} aria-label={t('Remove')}>
+                                    <Icon name="close" size="md" />
+                                </IconButton>
+                            </span>
+                        </div>
                     );
                 }}
             />
-            <Popover
+            <Menu
                 open={!!addAnchor}
                 anchorEl={addAnchor}
                 onClose={() => setAddAnchor(null)}
-                anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-                transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+                placement="bottom-end"
+                aria-label={t('Add column')}
             >
-                <Stack spacing={0.25} sx={{ p: 1, minWidth: 220 }}>
-                    {availableFields.length === 0 ? (
-                        <Text className={u.p1} variant="caption" color="muted">
-                            <T>All entity fields are already in use.</T>
-                        </Text>
-                    ) : (
-                        availableFields.map((f) => (
-                            <Button
-                                key={String(f._hid)}
-                                size="small"
-                                className={btn.startAligned}
-                                onClick={() => {
-                                    handleAdd(String(f._hid));
-                                    setAddAnchor(null);
-                                }}
-                            >
-                                {f.label || f.name}
-                            </Button>
-                        ))
-                    )}
-                </Stack>
-            </Popover>
-        </Stack>
+                {availableFields.length === 0 ? (
+                    <MenuItem disabled>
+                        <T>All entity fields are already in use.</T>
+                    </MenuItem>
+                ) : (
+                    availableFields.map((f) => (
+                        <MenuItem
+                            key={String(f._hid)}
+                            onClick={() => {
+                                handleAdd(String(f._hid));
+                                setAddAnchor(null);
+                            }}
+                        >
+                            {f.label || f.name}
+                        </MenuItem>
+                    ))
+                )}
+            </Menu>
+        </div>
     );
 }
 
@@ -249,7 +216,7 @@ function ColumnWidgetChooserButton({
                 title="Display widget"
                 color={currentWidgetHid ? 'primary' : 'default'}
             >
-                <WidgetsIcon fontSize="small" />
+                <Icon name="widgets" size="md" />
             </IconButton>
 
             <Modal
@@ -259,7 +226,7 @@ function ColumnWidgetChooserButton({
                 onApply={() => setOpen(false)}
                 onClose={() => setOpen(false)}
             >
-                <Box sx={{ height: '100%', p: 2, boxSizing: 'border-box' }}>
+                <div className={styles.widgetDialogBody}>
                     {fieldHid
                         ? <WidgetConfigurator
                             hid={fieldHid}
@@ -274,7 +241,7 @@ function ColumnWidgetChooserButton({
                         : <Text variant="caption" color="muted">
                             <T>This column's field could not be resolved.</T>
                         </Text>}
-                </Box>
+                </div>
             </Modal>
         </>
     );

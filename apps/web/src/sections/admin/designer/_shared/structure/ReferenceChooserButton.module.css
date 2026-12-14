@@ -1,0 +1,17 @@
+/**
+ * @file Styles of the reference settings of a field (herp-ui): the column of label,
+ * entity picker and filter editor, and an entity option with its content type below its name.
+ */
+
+.chooser {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-1);
+    margin-block: var(--herp-space-1);
+}
+
+.option {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}

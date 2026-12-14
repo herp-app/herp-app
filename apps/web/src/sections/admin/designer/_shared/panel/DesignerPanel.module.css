@@ -1,0 +1,122 @@
+/**
+ * @file Shared styles of the designer settings panels on herp-ui: the padded panel, the gap under a
+ * panel's heading and before a following block, a section set apart by a divider line above it, its
+ * title, a muted note, and a column of blocks with a small gap. Also for the view and menu panels:
+ * a column with a wide gap, a row of a field and its buttons, a narrow number field, a bordered box
+ * per entry, a tinted box for a read-only value, and a sortable row with its grab handle.
+ */
+
+.panel {
+    padding: var(--herp-space-1);
+}
+
+.headerGap {
+    margin-bottom: var(--herp-space-1);
+}
+
+.blockGap {
+    margin-top: var(--herp-space-2);
+}
+
+.indentedBlock {
+    margin-top: var(--herp-space-2);
+    padding-inline: var(--herp-space-1);
+}
+
+.section {
+    margin-top: var(--herp-space-1);
+    padding-top: var(--herp-space-1);
+    border-top: 1px solid var(--herp-color-divider);
+}
+
+.sectionTitle {
+    padding-inline: var(--herp-space-0-5);
+}
+
+.note {
+    padding: var(--herp-space-2);
+}
+
+.column {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-1);
+}
+
+.columnWide {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-2);
+}
+
+.row {
+    display: flex;
+    align-items: center;
+    gap: var(--herp-space-1);
+}
+
+.rowGrow {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.narrowField {
+    max-width: 220px;
+}
+
+.entryBox {
+    margin-bottom: var(--herp-space-1);
+    padding: var(--herp-space-1);
+    border: 1px solid var(--herp-color-divider);
+    border-radius: var(--herp-radius-sm);
+}
+
+.valueBox {
+    margin-top: var(--herp-space-1);
+    padding: var(--herp-space-1);
+    border-radius: var(--herp-radius-sm);
+    background-color: var(--herp-color-hover);
+}
+
+.sortableList {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-0-5);
+    margin-top: var(--herp-space-1);
+}
+
+.sortableRow {
+    display: flex;
+    align-items: center;
+    gap: var(--herp-space-0-5);
+    padding-block: var(--herp-space-0-5);
+}
+
+/* A sortable row drawn as a bordered box (action lists). */
+.boxedRow {
+    display: flex;
+    align-items: center;
+    gap: var(--herp-space-0-5);
+    padding: var(--herp-space-0-5) var(--herp-space-1);
+    border: 1px solid var(--herp-color-divider);
+    border-radius: var(--herp-radius-sm);
+    background-color: var(--herp-color-surface);
+}
+
+.dragHandle {
+    display: flex;
+    align-items: center;
+    color: var(--herp-color-text-muted);
+    cursor: grab;
+}
+
+.dragHandle:active {
+    cursor: grabbing;
+}
+
+.spaceBetween {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--herp-space-1);
+}

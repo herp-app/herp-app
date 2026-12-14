@@ -13,3 +13,12 @@
 .react-flow__node-output.selectable.selected {
     box-shadow: none;
 }
+
+/* Handles: a 12px circle in the node group's colour (--handle-color, set by NodeDisplayHandle) with a
+   ring in the surface colour (designer, 2026-11-20). */
+.react-flow__handle {
+    width: var(--herp-space-1-5);
+    height: var(--herp-space-1-5);
+    border: 2px solid var(--herp-color-surface);
+    background: var(--handle-color, var(--herp-color-border-control));
+}

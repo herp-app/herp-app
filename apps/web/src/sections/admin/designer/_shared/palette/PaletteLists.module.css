@@ -1,0 +1,52 @@
+/**
+ * @file Shared styles of the designers' palette lists (herp-ui): a full-height
+ * column with a fixed head (Existing / New tabs, search) and a scrolling list, the muted search
+ * icon, the note of an empty list and a column of type cards.
+ */
+
+.root {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+}
+
+.head {
+    flex-shrink: 0;
+    padding: var(--herp-space-1) var(--herp-space-1) 0;
+    background-color: var(--herp-color-surface);
+}
+
+.tabs {
+    margin-bottom: var(--herp-space-1);
+}
+
+.search {
+    margin-bottom: var(--herp-space-1);
+}
+
+.searchIcon {
+    color: var(--herp-color-text-disabled);
+}
+
+.scroll {
+    flex-grow: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: 0 var(--herp-space-1) var(--herp-space-1);
+}
+
+.scrollPadded {
+    padding-top: var(--herp-space-1);
+}
+
+.note {
+    display: block;
+    padding: var(--herp-space-1);
+}
+
+.cards {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-0-5);
+}

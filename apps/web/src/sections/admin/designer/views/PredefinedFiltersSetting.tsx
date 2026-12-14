@@ -1,11 +1,11 @@
 import type { ISavedViewFilter } from 'herp-types';
-import { Button, IconButton, Text } from "herp-ui";
-import { Box, TextField, Tooltip } from '@mui/material';
-import AddIcon from '@mui/icons-material/Add';
-import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import { Button, Icon, IconButton, Text, TextField, Tooltip } from "herp-ui";
 import T from '../../../../components/translation/Translation';
 import { DefaultFilterSetting } from '../_shared/DefaultFilterSetting';
 import u from "../../../../ui/layout/utils.module.css";
+import panel from '../_shared/panel/DesignerPanel.module.css';
+
+/** @file The view designer's editor of predefined filters (herp-ui). */
 
 /**
  * Author-defined reusable view filters (`IView.predefinedFilters`). Each row is
@@ -31,38 +31,38 @@ export function PredefinedFiltersSetting({ contentType, value, onChange }: {
     const remove = (index: number) => onChange(filters.filter((_, i) => i !== index));
 
     return (
-        <Box>
+        <div>
             <Text className={`${u.block} ${u.mb1}`} variant="caption" color="muted">
                 <T>Reusable filters shown in the filter bar's saved-filter menu (not user-deletable). Values may reference the context, e.g. the current user.</T>
             </Text>
 
             {filters.map((f, i) => (
-                <Box key={`${i}-${filters.length}`} sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 1, mb: 1 }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
+                <div key={`${i}-${filters.length}`} className={panel.entryBox}>
+                    <div className={`${panel.row} ${panel.headerGap}`}>
                         <TextField
                             size="small"
-                            fullWidth
+                            className={panel.rowGrow}
                             label={<T>Label</T>}
                             defaultValue={f.label}
-                            onBlur={(e) => patch(i, { label: e.target.value })}
+                            onBlur={(e) => patch(i, { label: e.currentTarget.value })}
                         />
                         <Tooltip title={<T>Delete</T>}>
                             <IconButton size="small" color="error" onClick={() => remove(i)}>
-                                <DeleteOutlineIcon fontSize="small" />
+                                <Icon name="delete_outline" size="md" />
                             </IconButton>
                         </Tooltip>
-                    </Box>
+                    </div>
                     <DefaultFilterSetting
                         contentType={contentType}
                         value={f.filter ?? ''}
                         onChange={(filter) => patch(i, { filter })}
                     />
-                </Box>
+                </div>
             ))}
 
-            <Button size="small" startIcon={<AddIcon />} onClick={add}>
+            <Button size="small" startIcon={<Icon name="add" size="md" />} onClick={add}>
                 <T>Add filter</T>
             </Button>
-        </Box>
+        </div>
     );
 }

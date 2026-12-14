@@ -1,0 +1,40 @@
+/**
+ * @file Styles of the display chooser (herp-ui): the select taking the row with its
+ * edit and create buttons level with the select's box, the display designer filling its dialog, and the create dialog's body
+ * with its button on the right.
+ */
+
+.row {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--herp-space-0-5);
+}
+
+.select {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.buttons {
+    display: flex;
+    gap: var(--herp-space-0-5);
+
+    /* Level with the select's box: below the label line and the field's label gap. */
+    margin-top: calc(var(--herp-text-label-line-height) + var(--herp-space-0-5));
+}
+
+.designer {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+.createBody {
+    padding: var(--herp-space-2);
+}
+
+.createActions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: var(--herp-space-2);
+}

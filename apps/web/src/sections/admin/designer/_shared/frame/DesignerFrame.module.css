@@ -1,0 +1,106 @@
+/**
+ * @file Styles of the designer frame on herp-ui: the body row (palette, canvas, settings sidebar)
+ * filling the section without its padding, the canvas column, the padded sidebar content, and the
+ * palette's tabs, its scrolling list, its locked note and its foot with the delete drop zone; the
+ * layout designer's page filling frame, its canvas column, the drag preview card and its save note.
+ */
+
+.body {
+    display: flex;
+    height: 100%;
+    margin: calc(-1 * var(--herp-space-2));
+}
+
+.main {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.sidebarContent {
+    padding: var(--herp-space-1);
+}
+
+.canvas {
+    flex: 1 1 auto;
+    height: 100%;
+    overflow: auto;
+}
+
+.canvasPadded {
+    flex: 1 1 auto;
+    box-sizing: border-box;
+    height: 100%;
+    padding: var(--herp-space-2);
+    overflow: auto;
+}
+
+.tabs {
+    flex-shrink: 0;
+}
+
+.paletteContent {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.paletteScroll {
+    flex: 1 1 auto;
+    overflow: auto;
+}
+
+.paletteLocked {
+    padding: var(--herp-space-2);
+    overflow: auto;
+}
+
+.paletteFooter {
+    flex-shrink: 0;
+    padding: var(--herp-space-1);
+    border-top: 1px solid var(--herp-color-divider);
+}
+
+.fill {
+    height: calc(100% + 2 * var(--herp-space-2));
+    margin: calc(-1 * var(--herp-space-2));
+}
+
+.row {
+    display: flex;
+    height: 100%;
+}
+
+.canvasColumn {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.canvasScroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+}
+
+.dragOverlay {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--herp-space-1);
+    padding: var(--herp-space-0-5) var(--herp-space-2);
+    border-radius: var(--herp-radius-sm);
+    background-color: var(--herp-color-surface);
+    box-shadow: var(--herp-elevation-4);
+}
+
+.saveBody {
+    min-width: 400px;
+    padding: var(--herp-space-2);
+}
+
+.saveActions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: var(--herp-space-2);
+}

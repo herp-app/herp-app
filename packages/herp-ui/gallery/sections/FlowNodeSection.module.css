@@ -1,0 +1,20 @@
+/**
+ * @file Styles of the FlowNode gallery section: a strip of canvas ground holding a small flow, the
+ * nodes in a row joined by short lines.
+ */
+
+.canvas {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--herp-space-1);
+    padding: var(--herp-space-3);
+    border: 1px solid var(--herp-color-divider);
+    border-radius: var(--herp-radius-sm);
+    background-color: var(--herp-color-surface-paper);
+}
+
+.link {
+    width: var(--herp-space-4);
+    border-top: 2px solid var(--herp-color-border-control);
+}

@@ -1,16 +1,11 @@
 import type { ComponentProps } from 'react';
-import { Text } from "herp-ui";
+import { Autocomplete, Text, TextField } from "herp-ui";
 import type { IEntity, IField, IFieldFilter, IFieldsInputWidgetProps, IFilter, IListResponse } from 'herp-types';
 import { parseContentType } from 'herp-types';
-import {
-    Autocomplete,
-    Box,
-    TextField,
-} from '@mui/material';
 import { useCallback, useMemo, useState } from 'react';
 import { stableStringify } from 'herp-types/utils';
 import { contentId, contentValues, currentUser, formValues } from 'herp-context';
-import T from '../../../../../components/translation/Translation';
+import T, { useT } from '../../../../../components/translation/Translation';
 import useConfiguration from '../../../../../utils/useConfiguration';
 import useBundleDirectory from '../../../../../utils/useBundleDirectory';
 import { entityContentTypeOf, unwrapList } from '../../../../../utils/bundleDirectory';
@@ -19,8 +14,10 @@ import FieldFilterChips from '../../../../../components/fields/inputWidgets/filt
 import { buildIFilterFromState, buildStateFromIFilter } from '../../../../../components/filter/filterWidget/filterWidgetConverter';
 import { ConfigContext } from '../../../../../app/dataContext/ConfigContext';
 
+import styles from './ReferenceChooserButton.module.css';
 /**
- * @file Form-widget override for the `reference` schema-path of a FieldReference.
+ * @file Form-widget override for the `reference` schema-path of a FieldReference (on herp-ui's
+ * Autocomplete and TextField).
  *
  * The default form rendering exposes the inner `{ type, filter }` document
  * with naive widgets — `type` is declared with `meta: reference: Entity`,
@@ -77,6 +74,7 @@ export function isBuilderRepresentableFilter(value: string): boolean {
 
 function ReferenceChooserButton(props: IFieldsInputWidgetProps<unknown>) {
     const { onChange, field: settingsField, path } = props;
+    const t = useT();
 
     // Read inner atoms — those drive the persisted shape. Reading the
     // parent (`value` prop) would only see the initial loaded value;
@@ -123,8 +121,8 @@ function ReferenceChooserButton(props: IFieldsInputWidgetProps<unknown>) {
         // on now-unknown fields fine; the user prunes them in the dialog.
     }, [onChange, typePath, strictNameOf]);
 
-    const handleRawFilterChange = useCallback((e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-        onChange(e.target.value || undefined, filterPath);
+    const handleRawFilterChange = useCallback((value: string) => {
+        onChange(value || undefined, filterPath);
     }, [onChange, filterPath]);
 
     // Mount-scoped on purpose (WorkflowEntityFilterWidget precedent): the
@@ -175,13 +173,14 @@ function ReferenceChooserButton(props: IFieldsInputWidgetProps<unknown>) {
                 )}
                 <TextField
                     size="small"
+                    aria-label={t('Filter')}
                     placeholder="Optional filter (JSON, supports template expressions)…"
-                    value={currentFilter}
-                    onChange={handleRawFilterChange}
+                    value={currentFilter ?? ''}
+                    onValueChange={handleRawFilterChange}
                     multiline
-                    minRows={1}
+                    rows={1}
+                    autoResize
                     maxRows={4}
-                    fullWidth
                 />
             </>);
         }
@@ -210,34 +209,34 @@ function ReferenceChooserButton(props: IFieldsInputWidgetProps<unknown>) {
     };
 
     return (
-        <Box sx={{ my: 1, display: 'flex', flexDirection: 'column', gap: 1 }}>
+        <div className={styles.chooser}>
             <Text variant="caption" color="muted">
                 <T>{settingsField.label}</T>
             </Text>
             <Autocomplete<IEntity>
                 size="small"
+                hideLabel
+                label={t(settingsField.label ?? 'Reference')}
                 options={entities}
                 value={selectedEntity ?? null}
-                onChange={(_, picked) => handlePickEntity(picked)}
+                onChange={(picked) => handlePickEntity(picked)}
                 getOptionLabel={(e) => e.label || e.name}
+                getOptionKey={(e) => String(e._hid)}
                 isOptionEqualToValue={(a, b) => String(a._hid) === String(b._hid)}
-                renderInput={(params) => (
-                    <TextField {...params} placeholder="Pick an entity to reference…" />
+                placeholder="Pick an entity to reference…"
+                openLabel={t('Show entities')}
+                clearLabel={t('Clear')}
+                renderOption={(e) => (
+                    <span className={styles.option}>
+                        <Text variant="body2" noWrap>{e.label || e.name}</Text>
+                        <Text variant="caption" color="muted" noWrap>
+                            {entityContentTypeOf(e, strictNameOf) ?? ''}
+                        </Text>
+                    </span>
                 )}
-                renderOption={(p, e) => (
-                    <li {...p} key={String(e._hid)}>
-                        <Box sx={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-                            <Text variant="body2" noWrap>{e.label || e.name}</Text>
-                            <Text variant="caption" color="muted" noWrap>
-                                {entityContentTypeOf(e, strictNameOf) ?? ''}
-                            </Text>
-                        </Box>
-                    </li>
-                )}
-                fullWidth
             />
             {renderFilterEditor()}
-        </Box>
+        </div>
     );
 }
 

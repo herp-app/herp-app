@@ -1,0 +1,19 @@
+/**
+ * @file Styles of the view's default sort setting (herp-ui): the field and the
+ * direction side by side, the field taking the room.
+ */
+
+.row {
+    display: flex;
+    gap: var(--herp-space-1);
+    margin-top: var(--herp-space-1);
+}
+
+.field {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.direction {
+    min-width: 130px;
+}

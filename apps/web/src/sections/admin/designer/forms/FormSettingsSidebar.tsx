@@ -1,7 +1,6 @@
 import type { ISchema, IValues, LabelPlacement } from 'herp-types';
 import { Text } from "herp-ui";
 import type { FormActionRef } from '../../../../components/forms/FormAction';
-import { Box } from '@mui/material';
 import { useMemo, useRef } from 'react';
 import Form from '../../../../components/forms/Form';
 import T from '../../../../components/translation/Translation';
@@ -11,6 +10,7 @@ import { HeaderTitleSetting } from '../_shared/HeaderTitleSetting';
 import { useConfigMenu } from '../_shared/useConfigMenu';
 import { FormActionsList } from './FormActionsList';
 import { VisibilityGroupsPanel } from '../layouts/VisibilityGroupsPanel';
+import panel from '../_shared/panel/DesignerPanel.module.css';
 
 /**
  * @file Right-sidebar panel that lets the user edit form-level metadata
@@ -92,13 +92,13 @@ export default function FormSettingsSidebar({
     if (!schemaForForm) return <LoadingConfiguration />;
 
     return (
-        <Box>
-            <Box sx={{ mb: 1 }}>
+        <div>
+            <div className={panel.headerGap}>
                 <Text variant="subtitle1"><T>Form Settings</T></Text>
                 <Text variant="caption" color="muted">
                     <T>Label, name and bundle of this form.</T>
                 </Text>
-            </Box>
+            </div>
             <Form
                 hid="formSettings"
                 name="formSettings"
@@ -123,6 +123,6 @@ export default function FormSettingsSidebar({
                 allMenus={allMenus}
             />
             <VisibilityGroupsPanel />
-        </Box>
+        </div>
     );
 }

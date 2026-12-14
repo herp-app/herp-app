@@ -1,0 +1,82 @@
+/**
+ * @file Styles of the table columns editor: the hint and the Add button wrap instead of cutting the
+ * button; a column row is a grid of drag handle, name and controls (sort switch, widget, remove) in a
+ * bordered card. The editor is a container: below 320px the controls move to a second line under the
+ * name. The column widget dialog's body fills the dialog with padding.
+ */
+
+.editor {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-1);
+    container-type: inline-size;
+}
+
+.head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--herp-space-0-5) var(--herp-space-1);
+}
+
+.addButton {
+    flex-shrink: 0;
+}
+
+.row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "handle name controls";
+    align-items: center;
+    gap: var(--herp-space-0-5) var(--herp-space-1);
+    padding: var(--herp-space-1);
+    border: 1px solid var(--herp-color-divider);
+    border-radius: var(--herp-radius-sm);
+    background-color: var(--herp-color-surface);
+}
+
+.handle {
+    grid-area: handle;
+    display: inline-flex;
+    align-items: center;
+    color: var(--herp-color-text-muted);
+    cursor: grab;
+}
+
+.handle:active {
+    cursor: grabbing;
+}
+
+.name {
+    grid-area: name;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.controls {
+    grid-area: controls;
+    display: flex;
+    align-items: center;
+    gap: var(--herp-space-0-5);
+}
+
+@container (width < 320px) {
+    .row {
+        grid-template-columns: auto minmax(0, 1fr);
+        grid-template-areas:
+            "handle name"
+            ". controls";
+    }
+
+    .controls {
+        justify-content: space-between;
+    }
+}
+
+.widgetDialogBody {
+    box-sizing: border-box;
+    height: 100%;
+    padding: var(--herp-space-2);
+}

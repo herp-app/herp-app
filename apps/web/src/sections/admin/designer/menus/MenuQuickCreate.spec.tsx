@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import MenuQuickCreate from "./MenuQuickCreate";
 
 /**
@@ -58,17 +58,27 @@ function renderDialog() {
     render(<MenuQuickCreate open onClose={() => undefined} linkHid="" bundle="" targetEditable />);
 }
 
-/** Opens the target select and gives its group headers in order. */
-function groupHeaders(): string[] {
+/** Opens the target select and gives its group headings in order. */
+async function groupHeaders(): Promise<string[]> {
     const [, targetSelect] = screen.getAllByRole("combobox");
-    fireEvent.mouseDown(targetSelect);
-    return Array.from(document.querySelectorAll(".MuiListSubheader-root")).map((element) => element.textContent ?? "");
+    await act(async () => {
+        fireEvent.pointerDown(targetSelect);
+        fireEvent.mouseDown(targetSelect);
+        fireEvent.pointerUp(targetSelect);
+        fireEvent.mouseUp(targetSelect);
+        fireEvent.click(targetSelect);
+    });
+    // Option groups are named by a heading; the action kind toggle is a group with an aria-label.
+    return screen.getAllByRole("group")
+        .map((group) => group.getAttribute("aria-labelledby"))
+        .filter((headingId): headingId is string => !!headingId)
+        .map((headingId) => document.getElementById(headingId)?.textContent ?? "");
 }
 
 describe("MenuQuickCreate target picker", () => {
-    it("groups the targets by bundle label, an unknown bundle by its hid, the rest last", () => {
+    it("groups the targets by bundle label, an unknown bundle by its hid, the rest last", async () => {
         renderDialog();
-        expect(groupHeaders()).toEqual([UNKNOWN_BUNDLE_HID, "crm", "Order management", "Other"]);
+        expect(await groupHeaders()).toEqual([UNKNOWN_BUNDLE_HID, "crm", "Order management", "Other"]);
     });
 
     it("reads the shared bundle list quietly", () => {

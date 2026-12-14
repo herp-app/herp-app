@@ -4,8 +4,8 @@ import { Tile, TileGrid, TileGroup } from "../Tile";
 
 /**
  * @file Gallery section of the herp-ui ToggleGroup: text segments, text with icons, icons only,
- * small, disabled, and a controlled tile that prints the chosen value. The calendar's mode switch is
- * the first user.
+ * small, disabled, segments with tooltips, and a controlled tile that prints the chosen value. The
+ * calendar's mode switch is the first user.
  */
 
 type CalendarMode = "month" | "week" | "workWeek" | "day" | "agenda";
@@ -26,6 +26,12 @@ const LAYOUTS: ReadonlyArray<ToggleGroupOption<Layout>> = [
     { value: "list", label: "List", icon: "view_list" },
     { value: "grid", label: "Grid", icon: "grid_view" },
     { value: "board", label: "Board", icon: "view_kanban" },
+];
+
+const TOOLTIP_MODES: ReadonlyArray<ToggleGroupOption<CalendarMode>> = [
+    { value: "month", label: "Month", tooltip: "All days of the month in a grid" },
+    { value: "week", label: "Week", tooltip: "Seven days with their hours" },
+    { value: "day", label: "Day", tooltip: "One day with its hours" },
 ];
 
 /** One tile with its own state, so every example can be clicked. */
@@ -73,6 +79,7 @@ export function ToggleGroupSection() {
                 <ModeTile name="small" options={TEXT_MODES} size="small" />
                 <IconOnlyTile name="Icons only, small" size="small" />
                 <ModeTile name="disabled" options={MODES} disabled />
+                <ModeTile name="With tooltips (label stays the name)" options={TOOLTIP_MODES} />
                 <ControlledTile />
             </TileGrid>
         </TileGroup>

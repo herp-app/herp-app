@@ -5,7 +5,8 @@ import { Tile, TileGrid, TileGroup } from "../Tile";
 /**
  * @file Gallery section of the herp-ui Select: every state of the shared field frame (placeholder,
  * value, helper, required, error, disabled, changed, locked, small), the optional field's "none"
- * choice, options with icons, several values, and the enumeration field's combination (lifecycle).
+ * choice, options with icons, several values, options under group headings, and the enumeration
+ * field's combination (lifecycle).
  */
 
 const UNITS: ReadonlyArray<SelectOption> = [
@@ -25,6 +26,14 @@ const LIFECYCLE: ReadonlyArray<SelectOption> = [
 const TENANTS: ReadonlyArray<SelectOption> = [
     { value: "his", label: "HIS Print & Service", textLabel: "HIS Print & Service", icon: <Avatar size="small" variant="rounded" color="primary">HP</Avatar> },
     { value: "flamingo", label: "Flamingo Wear", textLabel: "Flamingo Wear", icon: <Avatar size="small" variant="rounded" color="pink">FW</Avatar> },
+];
+
+const TARGETS: ReadonlyArray<SelectOption> = [
+    { value: "orderForm", label: "Order form", group: "Order management" },
+    { value: "offerForm", label: "Offer form", group: "Order management" },
+    { value: "customerForm", label: "Customer form", group: "CRM" },
+    { value: "contactForm", label: "Contact form", group: "CRM" },
+    { value: "looseForm", label: "Loose form", group: "Other" },
 ];
 
 function EnumerationTile() {
@@ -82,6 +91,9 @@ export function SelectSection() {
                     <MultipleTile />
                     <Tile name="Options with an avatar (tenant)">
                         <Select label="Tenant" options={TENANTS} defaultValue="his" />
+                    </Tile>
+                    <Tile name="Options under group headings (bundles)">
+                        <Select label="Target" options={TARGETS} placeholder="Pick a target…" />
                     </Tile>
                 </TileGrid>
             </TileGroup>

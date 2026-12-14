@@ -1,0 +1,24 @@
+/** @file Canvas look of a placed container in the layout designers: its chip on top (it drags the container) and its inner slots as drop zones below it, indented; a tab's zone is named by the tab. */
+
+.card {
+    display: flex;
+    flex-direction: column;
+}
+
+.card[data-dragging] {
+    opacity: 0.4;
+}
+
+.chip {
+    cursor: grab;
+}
+
+.content {
+    padding-top: var(--herp-space-0-5);
+    padding-left: var(--herp-space-2);
+}
+
+.innerLabel {
+    display: block;
+    padding-bottom: var(--herp-space-0-5);
+}

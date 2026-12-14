@@ -1,0 +1,16 @@
+/**
+ * @file Styles of the structure modal (herp-ui): the dialog body and the editor both
+ * fill the dialog as a row.
+ */
+
+.modalBody {
+    display: flex;
+    height: 100%;
+    overflow: hidden;
+}
+
+.editor {
+    display: flex;
+    width: 100%;
+    height: 100%;
+}

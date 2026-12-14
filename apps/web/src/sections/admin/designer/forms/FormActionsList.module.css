@@ -1,0 +1,54 @@
+/**
+ * @file Styles of the form designer's header-action editor (herp-ui): the block,
+ * its header with the add button, the sortable rows as bordered boxes with a grab handle, the
+ * built-in chip and the buttons that bring a hidden built-in back.
+ */
+
+.list {
+    margin-top: var(--herp-space-2);
+}
+
+.header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.rows {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-0-5);
+    margin-top: var(--herp-space-1);
+}
+
+.row {
+    display: flex;
+    align-items: center;
+    gap: var(--herp-space-0-5);
+    padding: var(--herp-space-0-5) var(--herp-space-1);
+    border: 1px solid var(--herp-color-divider);
+    border-radius: var(--herp-radius-sm);
+    background-color: var(--herp-color-surface);
+}
+
+.handle {
+    display: flex;
+    align-items: center;
+    color: var(--herp-color-text-muted);
+    cursor: grab;
+}
+
+.handle:active {
+    cursor: grabbing;
+}
+
+.builtinChip {
+    margin-right: var(--herp-space-0-5);
+}
+
+.hidden {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--herp-space-0-5);
+    margin-top: var(--herp-space-1);
+}

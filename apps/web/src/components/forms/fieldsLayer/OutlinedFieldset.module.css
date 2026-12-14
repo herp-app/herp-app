@@ -1,8 +1,10 @@
 /**
- * @file Styles of the composite-widget group: no frame; space above; the legend floated so browsers
- * lay it out as an ordinary block instead of in the border. A `field` legend takes the label style of
- * herp-ui's inputs; a `group` legend the strong body style in the text colour, with more space
- * above. The legend turns the error colour when the group is invalid.
+ * @file Styles of the composite-widget group: space above; the legend floated so browsers lay it out
+ * as an ordinary block instead of in the border. A `field` has no frame and its legend takes the label
+ * style of herp-ui's inputs. A `group` is an inset panel (designer, 2026-11-25: where a group starts
+ * and ends must be clear): the paper ground, 4px corners and 12px padding, its heading in the strong
+ * body style inside at the top; a group inside a group turns back to the surface ground, so it still
+ * stands apart. The legend turns the error colour when the group is invalid.
  */
 .root {
     display: block;
@@ -14,7 +16,15 @@
 }
 
 .root[data-variant="group"] {
-    margin-top: var(--herp-space-2);
+    box-sizing: border-box;
+    margin-top: var(--herp-space-1-5);
+    padding: var(--herp-space-1-5);
+    border-radius: var(--herp-radius-sm);
+    background-color: var(--herp-color-surface-paper);
+}
+
+.root[data-variant="group"] .root[data-variant="group"] {
+    background-color: var(--herp-color-surface);
 }
 
 .legend {

@@ -1,13 +1,5 @@
 import type { IMenu, IView, IViewTableBlockSettings, IValues, ISavedViewFilter, ViewTypeKey } from 'herp-types';
-import { Button, Text } from "herp-ui";
-import {
-    Box,
-    Chip,
-    FormControlLabel,
-    Stack,
-    Switch,
-    TextField,
-} from '@mui/material';
+import { Button, Chip, Switch, Text, TextField } from "herp-ui";
 import { useCallback, useMemo } from 'react';
 import T from '../../../../components/translation/Translation';
 import { getHid } from '../../../../utils/helper';
@@ -25,6 +17,7 @@ import { ActionsList } from './viewSidebar/ActionsList';
 import { VIEW_TYPE_DESIGNERS, designerViewTypeKeyOf, type ViewSharedSwitchKey } from './viewTypeDesigner';
 import { VIEW_TYPE_EDITORS } from './viewTypeEditors';
 import u from "../../../../ui/layout/utils.module.css";
+import styles from './ViewSidebar.module.css';
 
 /**
  * @file Right sidebar of the view designer: view type, the type's own editors, block settings,
@@ -32,7 +25,8 @@ import u from "../../../../ui/layout/utils.module.css";
  * comes from the view type registry (viewTypeDesigner.ts and viewTypeEditors.ts).
  * A view type can hide shared switches it has no use for (hiddenSharedSwitches), then the
  * default sort or the limit below them is hidden too.
- * The filter editors get the entity's content type with the bundle name.
+ * The filter editors get the entity's content type with the bundle name. Built on herp-ui
+ *.
  */
 
 const ALL_SWITCHES_CAPTION = 'Toggle the filter bar, sorting, pagination and bulk operations.';
@@ -110,10 +104,7 @@ function RootPanel({
     // Typed as the table settings, they have all flags a switch of a view type can write.
     const settings: IViewTableBlockSettings = ((kind ? view.viewType?.[kind]?.settings : undefined) ?? {}) as IViewTableBlockSettings;
 
-    const handleSwitch = useCallback((key: keyof IViewTableBlockSettings) => (
-        _e: unknown,
-        checked: boolean,
-    ) => {
+    const handleSwitch = useCallback((key: keyof IViewTableBlockSettings) => (checked: boolean) => {
         // Switch is positive ("Show X"); persisted flag is "disable X" — invert.
         onSettingsChange({ ...settings, [key]: !checked });
     }, [settings, onSettingsChange]);
@@ -125,14 +116,14 @@ function RootPanel({
     const { allMenus, viewMenu, viewMenuHid } = useViewMenu(view);
 
     return (
-        <Stack spacing={2} sx={{ p: 0 }}>
+        <div className={styles.root}>
             {/* View-type chip sits at the very top, outside any fieldset
                 — it's a context indicator, not a settings group. */}
-            <Box>
+            <div>
                 <Text variant="caption" color="muted">
                     <T>View type</T>
                 </Text>
-                <Box sx={{ mt: 0.5, display: 'flex', alignItems: 'center', gap: 1 }}>
+                <div className={styles.viewType}>
                     <Chip
                         size="small"
                         label={designer ? <T>{designer.label}</T> : <T>None</T>}
@@ -140,10 +131,10 @@ function RootPanel({
                         variant={kind ? 'filled' : 'outlined'}
                     />
                     <Button size="small" onClick={onChangeViewType}>
-                        <T>Change…</T>
+                        <T>Change</T>
                     </Button>
-                </Box>
-            </Box>
+                </div>
+            </div>
 
             {/* Section order is Columns → Menu → Display options →
                 Metadata. Each `LayoutFieldsetRaw` brings its own
@@ -157,7 +148,7 @@ function RootPanel({
             ))}
 
             <LayoutFieldsetRaw _hid="" label="Menu" labelComponent="subtitle1">
-                <Stack spacing={2}>
+                <div className={styles.menu}>
                     <ViewMenuBlock view={view} viewMenu={viewMenu} />
                     {/* Action editors always render. With a nav menu, new
                         actions auto-attach as its children; without one (e.g.
@@ -184,23 +175,25 @@ function RootPanel({
                             allMenus={allMenus}
                         />
                     ))}
-                </Stack>
+                </div>
             </LayoutFieldsetRaw>
 
             <LayoutFieldsetRaw _hid="" label="Display options" labelComponent="subtitle1">
                 <Text variant="caption" color="muted">
                     <T>{displayOptionsCaption(hidden)}</T>
                 </Text>
-                <Stack sx={{ mt: 1 }}>
+                <div className={styles.switches}>
                     {shows('disableFilter') && (
-                        <FormControlLabel
-                            control={<Switch checked={!settings.disableFilter} onChange={handleSwitch('disableFilter')} />}
+                        <Switch
+                            checked={!settings.disableFilter}
+                            onCheckedChange={handleSwitch('disableFilter')}
                             label={<T>Filter bar</T>}
                         />
                     )}
                     {shows('disableSorting') && (
-                        <FormControlLabel
-                            control={<Switch checked={!settings.disableSorting} onChange={handleSwitch('disableSorting')} />}
+                        <Switch
+                            checked={!settings.disableSorting}
+                            onCheckedChange={handleSwitch('disableSorting')}
                             label={<T>Sorting</T>}
                         />
                     )}
@@ -214,8 +207,9 @@ function RootPanel({
                         />
                     )}
                     {shows('disablePagination') && (
-                        <FormControlLabel
-                            control={<Switch checked={!settings.disablePagination} onChange={handleSwitch('disablePagination')} />}
+                        <Switch
+                            checked={!settings.disablePagination}
+                            onCheckedChange={handleSwitch('disablePagination')}
                             label={<T>Pagination</T>}
                         />
                     )}
@@ -225,35 +219,36 @@ function RootPanel({
                         <TextField
                             type="number"
                             size="small"
-                            sx={{ mt: 1, maxWidth: 220 }}
+                            className={styles.limit}
                             label={<T>Limit (records to load)</T>}
-                            value={view.defaultLimit ?? ''}
-                            onChange={(e) => {
-                                const raw = e.target.value;
+                            value={view.defaultLimit != null ? String(view.defaultLimit) : ''}
+                            onValueChange={(raw) => {
                                 if (raw === '') { onDefaultLimitChange(undefined); return; }
                                 const n = parseInt(raw, 10);
                                 onDefaultLimitChange(Number.isFinite(n) && n > 0 ? n : undefined);
                             }}
-                            inputProps={{ min: 1 }}
+                            min={1}
                         />
                     )}
                     {/* Multi selection + bulk dropdown ("Select multiple" in the
                         filter bar). Pickers inject their own selection regardless. */}
                     {shows('disableBulkOperations') && (
-                        <FormControlLabel
-                            control={<Switch checked={!settings.disableBulkOperations} onChange={handleSwitch('disableBulkOperations')} />}
+                        <Switch
+                            checked={!settings.disableBulkOperations}
+                            onCheckedChange={handleSwitch('disableBulkOperations')}
                             label={<T>Bulk operations</T>}
                         />
                     )}
                     {/* The switches only this view type has, e.g. the header row of a table. */}
                     {designer?.settingSwitches?.map((item) => (
-                        <FormControlLabel
+                        <Switch
                             key={item.key}
-                            control={<Switch checked={!settings[item.key]} onChange={handleSwitch(item.key)} />}
+                            checked={!settings[item.key]}
+                            onCheckedChange={handleSwitch(item.key)}
                             label={<T>{item.label}</T>}
                         />
                     ))}
-                </Stack>
+                </div>
             </LayoutFieldsetRaw>
 
             <LayoutFieldsetRaw _hid="" label="Default filter" labelComponent="subtitle1">
@@ -278,7 +273,7 @@ function RootPanel({
             <LayoutFieldsetRaw _hid="" label="Metadata" labelComponent="subtitle1">
                 <ViewSettingsSidebar metadata={metadata} onMetadataChange={onMetadataChange} />
             </LayoutFieldsetRaw>
-        </Stack>
+        </div>
     );
 }
 

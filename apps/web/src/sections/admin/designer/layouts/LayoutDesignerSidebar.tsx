@@ -1,20 +1,8 @@
 import type { HerpId, ISchema, IValues, PageAreaKind } from 'herp-types';
-import { IconButton, Text } from "herp-ui";
+import { Divider, Icon, IconButton, Text, Tooltip } from "herp-ui";
 import { useCallback, useMemo, useRef } from 'react';
-import { Box, Divider, Tooltip } from '@mui/material';
 import { useDraggable } from '@dnd-kit/core';
-import TuneIcon from '@mui/icons-material/Tune';
 import { DesignerHistoryButtons } from '../_shared/history/DesignerHistoryButtons';
-import ViewColumnIcon from '@mui/icons-material/ViewColumn';
-import TableRowsIcon from '@mui/icons-material/TableRows';
-import TabIcon from '@mui/icons-material/Tab';
-import CropFreeIcon from '@mui/icons-material/CropFree';
-import WebAssetIcon from '@mui/icons-material/WebAsset';
-import VerticalAlignTopIcon from '@mui/icons-material/VerticalAlignTop';
-import TitleIcon from '@mui/icons-material/Title';
-import CheckBoxOutlineBlankIcon from '@mui/icons-material/CheckBoxOutlineBlank';
-import WallpaperIcon from '@mui/icons-material/Wallpaper';
-import SubtitlesIcon from '@mui/icons-material/Subtitles';
 import T from '../../../../components/translation/Translation';
 import type { FormActionRef } from '../../../../components/forms/FormAction';
 import Form from '../../../../components/forms/Form';
@@ -29,6 +17,7 @@ import SidebarRailSettings from './SidebarRailSettings';
 import LayoutDesignerElementSettings from './LayoutDesignerElementSettings';
 import { PageAreaPreviewToggle } from '../_shared/layout/PageAreaPreviewToggle';
 import styles from './LayoutDesignerSidebar.module.css';
+import { PaletteCard } from '../_shared/field/PaletteCard';
 import u from "../../../../ui/layout/utils.module.css";
 
 /**
@@ -51,16 +40,16 @@ interface IPaletteItem {
 }
 
 export const PALETTE_ITEMS: IPaletteItem[] = [
-    { type: 'region', icon: <TableRowsIcon />, label: 'Region (Stack)', description: 'A vertical stack region', regionLayout: 'stack' },
-    { type: 'region', icon: <ViewColumnIcon />, label: 'Region (Grid)', description: 'A grid region with columns', regionLayout: 'grid' },
-    { type: 'slot', icon: <CheckBoxOutlineBlankIcon />, label: 'Slot', description: 'A placeholder for external components' },
-    { type: 'heading', icon: <TitleIcon />, label: 'Heading', description: 'A heading text element' },
-    { type: 'tabs', icon: <TabIcon />, label: 'Tabs', description: 'Multiple regions clickable by tabs' },
-    { type: 'fieldset', icon: <CropFreeIcon />, label: 'Fieldset', description: 'Wraps a region with a label; collapsible + bordered/card variants' },
-    { type: 'wrapper', icon: <WebAssetIcon />, label: 'Wrapper', description: 'Visually groups a region (card / paper / outlined)' },
-    { type: 'fixToTop', icon: <VerticalAlignTopIcon />, label: 'Fix to Top', description: 'Pins a region to the top on scroll' },
-    { type: 'pageArea', pageArea: 'headerMedia', icon: <WallpaperIcon />, label: 'Header media', description: 'Page area beside the page title (root only); stays inline in modals and embedded pages' },
-    { type: 'pageArea', pageArea: 'headerMeta', icon: <SubtitlesIcon />, label: 'Header meta line', description: 'Page area under the page title (root only); stays inline in modals and embedded pages' },
+    { type: 'region', icon: <Icon name="table_rows" size="md" />, label: 'Region (Stack)', description: 'A vertical stack region', regionLayout: 'stack' },
+    { type: 'region', icon: <Icon name="view_column" size="md" />, label: 'Region (Grid)', description: 'A grid region with columns', regionLayout: 'grid' },
+    { type: 'slot', icon: <Icon name="check_box_outline_blank" size="md" />, label: 'Slot', description: 'A placeholder for external components' },
+    { type: 'heading', icon: <Icon name="title" size="md" />, label: 'Heading', description: 'A heading text element' },
+    { type: 'tabs', icon: <Icon name="tab" size="md" />, label: 'Tabs', description: 'Multiple regions clickable by tabs' },
+    { type: 'fieldset', icon: <Icon name="crop_free" size="md" />, label: 'Fieldset', description: 'Wraps a region with a label; collapsible + bordered/card variants' },
+    { type: 'wrapper', icon: <Icon name="web_asset" size="md" />, label: 'Wrapper', description: 'Visually groups a region (card / paper / outlined)' },
+    { type: 'fixToTop', icon: <Icon name="vertical_align_top" size="md" />, label: 'Fix to Top', description: 'Pins a region to the top on scroll' },
+    { type: 'pageArea', pageArea: 'headerMedia', icon: <Icon name="wallpaper" size="md" />, label: 'Header media', description: 'Page area beside the page title (root only); stays inline in modals and embedded pages' },
+    { type: 'pageArea', pageArea: 'headerMeta', icon: <Icon name="subtitles" size="md" />, label: 'Header meta line', description: 'Page area under the page title (root only); stays inline in modals and embedded pages' },
 ];
 
 export { type IPaletteItem };
@@ -83,36 +72,15 @@ export function PaletteItem({ item }: { item: IPaletteItem }) {
     });
 
     const card = (
-        <Box
-            ref={setNodeRef}
-            {...listeners}
-            {...attributes}
-            sx={{
-                display: 'flex',
-                alignItems: 'flex-start',
-                gap: 1.5,
-                p: 1.5,
-                border: '1px solid',
-                borderColor: 'divider',
-                borderRadius: 1,
-                cursor: 'grab',
-                opacity: isDragging ? 0.4 : 1,
-                bgcolor: 'background.paper',
-                '&:hover': {
-                    borderColor: 'primary.light',
-                    bgcolor: 'action.hover',
-                },
-                transition: 'all 0.15s ease',
-            }}
-        >
-            <Box sx={{ color: 'text.secondary', mt: 0.25 }}>{item.icon}</Box>
-            <Box>
-                <Text variant="subtitle2">{item.label}</Text>
-                <Text variant="caption" color="muted">
-                    {item.description}
-                </Text>
-            </Box>
-        </Box>
+        <PaletteCard
+            dragRef={setNodeRef}
+            listeners={listeners}
+            attributes={attributes}
+            icon={item.icon}
+            label={item.label}
+            description={item.description}
+            dragging={isDragging}
+        />
     );
 
     if (!placed) return card;
@@ -130,35 +98,36 @@ export function LayoutDesignerPaletteSidebar() {
     const dispatch = useLayoutDesignerDispatch();
 
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, p: 1.5, height: '100%', overflow: 'auto' }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div className={styles.paletteSidebar}>
+            <div className={styles.paletteHeader}>
                 <Text variant="subtitle2"><T>Layout Elements</T></Text>
-                <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                <div className={styles.paletteTools}>
                     <PageAreaPreviewToggle />
                     <Tooltip title="Advanced mode">
                         <IconButton
                             size="small"
                             onClick={() => dispatch({ type: 'TOGGLE_ADVANCED' })}
                             color={advancedMode ? 'primary' : 'default'}
+                            aria-pressed={advancedMode}
                         >
-                            <TuneIcon fontSize="small" />
+                            <Icon name="tune" size="md" />
                         </IconButton>
                     </Tooltip>
                     <DesignerHistoryButtons />
-                </Box>
-            </Box>
+                </div>
+            </div>
 
             <Divider />
 
             <Text variant="label" color="muted">
                 <T>Drag to add</T>
             </Text>
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+            <div className={styles.paletteCards}>
                 {PALETTE_ITEMS.map((item) => (
                     <PaletteItem key={paletteItemKey(item)} item={item} />
                 ))}
-            </Box>
-        </Box>
+            </div>
+        </div>
     );
 }
 
@@ -199,7 +168,7 @@ function LayoutDesignerGeneralSettings({ sidebarRail }: { sidebarRail: boolean }
     if (!schemaForForm) return null;
 
     return (
-        <Box>
+        <div>
             <Text className={`${u.mb1} ${u.block}`} variant="label" color="muted">
                 <T>Layout Settings</T>
             </Text>
@@ -212,10 +181,10 @@ function LayoutDesignerGeneralSettings({ sidebarRail }: { sidebarRail: boolean }
                 actionRef={actionRef}
             />
             {sidebarRail && <>
-                <Divider sx={{ my: 2 }} />
+                <Divider className={styles.sectionDivider} />
                 <SidebarRailSettings />
             </>}
-        </Box>
+        </div>
     );
 }
 
@@ -238,11 +207,11 @@ export default function LayoutDesignerSidebar({ sidebarRail = true }: { sidebarR
     }
 
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+        <div className={styles.paletteList}>
             <Text variant="label" color="muted">
                 <T>Element Settings</T>
             </Text>
             <LayoutDesignerElementSettings />
-        </Box>
+        </div>
     );
 }

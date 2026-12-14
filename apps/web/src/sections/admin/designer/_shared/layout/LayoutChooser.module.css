@@ -1,0 +1,65 @@
+/**
+ * @file Styles of the layout chooser dialog (herp-ui): a grid of tiles at least 180px
+ * wide; a tile is a bordered button (hover: primary border and a shadow; the active one: a 2px
+ * primary border) with a miniature of the layout above its name; the custom tile's miniature is a
+ * centred note.
+ */
+
+.body {
+    padding: var(--herp-space-2);
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: var(--herp-space-2);
+    padding-top: var(--herp-space-1);
+}
+
+.tile {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    margin: 0;
+    padding: var(--herp-space-2);
+    border: 1px solid var(--herp-color-divider);
+    border-radius: var(--herp-radius-sm);
+    background-color: var(--herp-color-surface);
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.tile:hover {
+    border-color: var(--herp-color-primary);
+    box-shadow: var(--herp-elevation-2);
+}
+
+.tile[data-active] {
+    border-color: var(--herp-color-primary);
+    outline: 1px solid var(--herp-color-primary);
+    outline-offset: -2px;
+}
+
+.tile:focus-visible {
+    outline: 2px solid var(--herp-color-focus-ring);
+    outline-offset: 2px;
+}
+
+.preview {
+    display: block;
+    margin-bottom: var(--herp-space-1-5);
+    padding: var(--herp-space-1);
+    border: 1px solid var(--herp-color-divider);
+    border-radius: var(--herp-radius-sm);
+    background-color: var(--herp-color-surface-paper);
+}
+
+.previewCustom {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+}

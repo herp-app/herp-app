@@ -70,9 +70,7 @@ function PlacerProbe({ onState }: { onState: (p: PlacedField | undefined) => voi
 
 /** Clicks the chooser's "Reset to default widget" icon button (shown while overridden). */
 function clickReset(): void {
-    const button = screen.getByTestId('RestartAltIcon').closest('button');
-    if (!button) throw new Error('reset button missing');
-    fireEvent.click(button);
+    fireEvent.click(screen.getByRole('button', { name: 'Reset to default widget' }));
 }
 
 /** Renders one chooser for the placement inside the placer; returns the latest placement. */

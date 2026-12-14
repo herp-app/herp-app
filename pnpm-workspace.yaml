@@ -7,6 +7,9 @@ packages:
   # Private, separate repo mounted locally — never a member of this workspace.
   - "!apps/services-internal"
   - "!apps/services-internal/**"
+  # his apps island: its own repo, not a member of this workspace, so the lockfile does not depend on it.
+  - "!apps/his-apps"
+  - "!apps/his-apps/**"
   # Expo app island with its own lockfile (React 19 / RN) until the web moves to React 19.
   - "!apps/mobile"
   - "!apps/mobile/**"

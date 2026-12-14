@@ -1,9 +1,6 @@
 import type { FormActionRef } from '../../../../components/forms/FormAction';
-import { Button, IconButton } from "herp-ui";
+import { Button, Icon, IconButton, Select, Tooltip } from "herp-ui";
 import type { ISchema, IValues } from 'herp-types';
-import { Box, MenuItem, TextField, Tooltip } from '@mui/material';
-import AddIcon from '@mui/icons-material/Add';
-import EditIcon from '@mui/icons-material/Edit';
 import { useMemo, useRef, useState } from 'react';
 import Axios from 'axios';
 import Config from '../../../../Config';
@@ -17,7 +14,12 @@ import LoadingConfiguration from '../../../../ui/loadingIndicators/LoadingConfig
 import Form from '../../../../components/forms/Form';
 import { buildCreateSchema } from '../_shared/buildCreateSchema';
 import DisplayDesigner from './DisplayDesigner';
-import outer from "../../../../ui/spacing/outerSpacing.module.css";
+import styles from './DisplayChooser.module.css';
+
+/**
+ * @file The display chooser of the designers' settings: a kit Select of the displays with edit and
+ * create buttons, the full display designer in a dialog and a small create dialog (herp-ui).
+ */
 
 interface PickableDisplay { _hid: IValues['_hid']; label?: string; name?: string }
 
@@ -74,41 +76,40 @@ export default function DisplayChooser({
     };
 
     return <>
-        <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 0.5 }}>
-            <TextField
-                select
+        <div className={styles.row}>
+            <Select
                 size="small"
-                fullWidth
-                label={(label ?? <T>Display</T>) as unknown as string}
-                value={currentHid}
-                onChange={(e) => onChange(e.target.value)}
-                SelectProps={{ displayEmpty: true }}
+                className={styles.select}
+                label={label ?? <T>Display</T>}
+                placeholder={<T>None</T>}
+                emptyOption={required ? undefined : <T>None</T>}
+                options={displays.map((d) => ({
+                    value: String(d._hid),
+                    label: d.label || d.name || String(d._hid),
+                }))}
+                value={currentHid || null}
+                onValueChange={(next) => onChange(next ?? '')}
                 helperText={helperText}
-            >
-                {!required && <MenuItem value=""><em><T>None</T></em></MenuItem>}
-                {displays.map((d) => (
-                    <MenuItem key={String(d._hid)} value={String(d._hid)}>
-                        {d.label || d.name || String(d._hid)}
-                    </MenuItem>
-                ))}
-            </TextField>
+            />
+            <span className={styles.buttons}>
             <Tooltip title={t('Edit selected display')}>
                 <span>
                     <IconButton
                         size="small"
                         disabled={!currentHid}
-                        onClick={() => setEditHid(currentHid)} className={outer.mt05}
+                        onClick={() => setEditHid(currentHid)}
                     >
-                        <EditIcon fontSize="small" />
+                        <Icon name="edit" size="md" />
                     </IconButton>
                 </span>
             </Tooltip>
             <Tooltip title={t('Create a new display')}>
-                <IconButton size="small" onClick={() => setCreateOpen(true)} className={outer.mt05}>
-                    <AddIcon fontSize="small" />
+                <IconButton size="small" onClick={() => setCreateOpen(true)}>
+                    <Icon name="add" size="md" />
                 </IconButton>
             </Tooltip>
-        </Box>
+            </span>
+        </div>
 
         {createOpen && <DisplayCreateModal
             entityHid={entityHid}
@@ -129,11 +130,11 @@ export default function DisplayChooser({
             showApply={false}
             onClose={closeEdit}
         >
-            <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+            <div className={styles.designer}>
                 <ScopedSectionActions>
                     <DisplayDesigner hid={editHid} />
                 </ScopedSectionActions>
-            </Box>
+            </div>
         </Modal>}
     </>;
 }
@@ -163,7 +164,7 @@ function DisplayCreateModal({
     );
 
     return <Modal open label={t('Create a new display')} size="sm" showApply={false} onClose={onClose}>
-        <Box sx={{ p: 2 }}>
+        <div className={styles.createBody}>
             {!createSchema ? <LoadingConfiguration /> : <>
                 <Form
                     hid="displayChooserCreate"
@@ -190,7 +191,7 @@ function DisplayCreateModal({
                     }}
                     actionRef={formRef}
                 />
-                <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end' }}>
+                <div className={styles.createActions}>
                     <Button
                         variant="contained"
                         disabled={saving}
@@ -198,8 +199,8 @@ function DisplayCreateModal({
                     >
                         {saving ? <T>Creating…</T> : <T>Create</T>}
                     </Button>
-                </Box>
+                </div>
             </>}
-        </Box>
+        </div>
     </Modal>;
 }

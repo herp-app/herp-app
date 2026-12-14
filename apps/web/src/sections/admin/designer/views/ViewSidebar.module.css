@@ -1,0 +1,41 @@
+/**
+ * @file Styles of the view designer's right sidebar (herp-ui): the column of its
+ * sections, the view type line (chip and "Change"), the menu block's column, the display option
+ * switches and the narrow limit field.
+ */
+
+.root {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-2);
+}
+
+.viewType {
+    display: flex;
+    align-items: center;
+    gap: var(--herp-space-1);
+    margin-top: var(--herp-space-0-5);
+}
+
+.viewType > :first-child {
+    flex-shrink: 0;
+}
+
+.menu {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-2);
+}
+
+.switches {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--herp-space-0-5);
+    margin-top: var(--herp-space-1);
+}
+
+.limit {
+    max-width: 220px;
+    margin-top: var(--herp-space-1);
+}

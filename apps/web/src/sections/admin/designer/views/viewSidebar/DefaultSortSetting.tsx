@@ -1,9 +1,17 @@
 import type { IView } from 'herp-types';
-import { MenuItem, Stack, TextField } from '@mui/material';
+import { Select } from "herp-ui";
 import { useMemo } from 'react';
 import T from '../../../../../components/translation/Translation';
+import styles from './DefaultSortSetting.module.css';
+
+/** @file The view's default sort: a field and a direction, as kit Selects (herp-ui). */
 
 type SortDirection = 1 | -1;
+
+const DIRECTION_OPTIONS = [
+    { value: '1', label: <T>Ascending</T>, textLabel: 'Ascending' },
+    { value: '-1', label: <T>Descending</T>, textLabel: 'Descending' },
+];
 
 /**
  * Picks the view's default sort — a single entity field + direction — and
@@ -45,32 +53,25 @@ export function DefaultSortSetting({
     };
 
     return (
-        <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
-            <TextField
-                select
+        <div className={styles.row}>
+            <Select
                 size="small"
-                fullWidth
+                className={styles.field}
                 label={<T>Sort field</T>}
-                value={field}
-                onChange={(e) => emit(e.target.value, direction)}
-            >
-                <MenuItem value=""><em><T>None</T></em></MenuItem>
-                {fields.map((f) => (
-                    <MenuItem key={f.name} value={f.name}><T>{f.label}</T></MenuItem>
-                ))}
-            </TextField>
-            <TextField
-                select
+                emptyOption={<T>None</T>}
+                options={fields.map((f) => ({ value: f.name, label: <T>{f.label}</T>, textLabel: f.label }))}
+                value={field || null}
+                onValueChange={(next) => emit(next ?? '', direction)}
+            />
+            <Select
                 size="small"
-                sx={{ minWidth: 130 }}
+                className={styles.direction}
                 label={<T>Direction</T>}
+                options={DIRECTION_OPTIONS}
                 value={String(direction)}
                 disabled={!field}
-                onChange={(e) => emit(field, e.target.value === '1' ? 1 : -1)}
-            >
-                <MenuItem value="1"><T>Ascending</T></MenuItem>
-                <MenuItem value="-1"><T>Descending</T></MenuItem>
-            </TextField>
-        </Stack>
+                onValueChange={(next) => emit(field, next === '1' ? 1 : -1)}
+            />
+        </div>
     );
 }

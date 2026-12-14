@@ -200,7 +200,7 @@ function FieldMeasureDefault(props: IFieldsInputWidgetProps<IMeasureValue, Measu
             hideLabel={externalLabel}
             size={compact ? "small" : undefined}
             value={amountText}
-            disabled={disabled}
+            locked={disabled}
             required={!field.optional}
             error={invalid}
             helperText={helperText || undefined}

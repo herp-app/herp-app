@@ -73,6 +73,7 @@ import { WorkflowTraceProvider } from './trace/WorkflowTraceContext';
 import { WorkflowHidProvider } from './WorkflowHidContext';
 import { WorkflowDropFeedbackProvider, sameDropFeedback } from './WorkflowDropFeedbackContext';
 import outer from "../../../../ui/spacing/outerSpacing.module.css";
+import { initialViewport } from './utils/initialViewport';
 
 /**
  * @file The workflow designer page: loads the workflow and the node-type descriptors, then
@@ -336,6 +337,19 @@ function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
     const [rfInstance, setRfInstance] = useState<ReactFlowInstance | null>(null);
     const theme = useTheme();
 
+    // Starting view, once the nodes are measured: fitted between 60 % and 100 %, a long workflow
+    // starts at its trigger (utils/initialViewport) instead of ReactFlow's `fitView`.
+    const canvasRef = useRef<HTMLDivElement>(null);
+    const startViewSet = useRef(false);
+    useEffect(() => {
+        if (startViewSet.current || !rfInstance || !canvasRef.current) return;
+        const measured = rfInstance.getNodes();
+        if (measured.length === 0 || measured.some((node) => !node.width || !node.height)) return;
+        const { clientWidth, clientHeight } = canvasRef.current;
+        rfInstance.setViewport(initialViewport(getRectOfNodes(measured), clientWidth, clientHeight));
+        startViewSet.current = true;
+    });
+
     // PNG export of the CANVAS CONTENT (nodes + edges, not controls/minimap):
     // capture the viewport layer re-transformed to fit the node bounds — the
     // on-screen pan/zoom stays untouched. Resolution scales up to a hard cap
@@ -556,7 +570,7 @@ function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
             open={true}
             sidebar={<WorkflowDesignerSidebar />}
         >
-            <DesignerBox onDragOver={onDragOver} onDrop={onDrop}>
+            <DesignerBox ref={canvasRef} onDragOver={onDragOver} onDrop={onDrop}>
                 <WorkflowDropFeedbackProvider value={dropFeedback}>
                     <ReactFlow
                         onInit={setRfInstance}
@@ -580,7 +594,6 @@ function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
                         edgesUpdatable={!traceMode}
                         deleteKeyCode={traceMode ? null : 'Backspace'}
                         minZoom={MIN_ZOOM}
-                        fitView
                     >
                         <Background />
                         <Controls>

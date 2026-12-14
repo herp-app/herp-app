@@ -1,0 +1,29 @@
+/**
+ * @file Styles of the display designer's preview controls (herp-ui): the content
+ * chip with its clear button beside it, the chip's width limit, and the content picker dialog's body,
+ * gaps and scrolling list.
+ */
+
+.content {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--herp-space-0-5);
+    margin-left: var(--herp-space-0-5);
+}
+
+.contentChip {
+    max-width: 220px;
+}
+
+.picker {
+    padding: var(--herp-space-2);
+}
+
+.pickerGap {
+    margin-bottom: var(--herp-space-1);
+}
+
+.pickerList {
+    max-height: 400px;
+    overflow: auto;
+}

@@ -1,33 +1,16 @@
 import type { IFormFieldState } from "herp-types";
-import UserAvatar from "../../user/UserAvatar";
-import { AvatarGroup } from "@mui/material";
-import { useFormPresence, useFormUser } from "../formContext/FormContext";
-import { useAtomValue } from "jotai";
-import { showOnlyHumanUsersAtom } from "../../../app/AppContext";
-import { isHumanUser } from "../../../utils/userTypes";
+
+/**
+ * @file Former presence avatars inside an input's end adornment. Presence moved to the field's label
+ * line (`FieldPresence`, placed by `Field`, idea A agreed 2026-11-26), so this renders nothing; the
+ * input widgets still mount it and drop it in a later sweep.
+ */
 
 type Props = {
     focusing?: IFormFieldState["focus"];
 }
 
-export default function FieldFocusingUsers (props: Props) {
-    const {focusing} = props;
-    const presence = useFormPresence();
-    const user = useFormUser();
-    const showOnlyHumanUsers = useAtomValue(showOnlyHumanUsersAtom);
-
-    if (!focusing || focusing.length <= 0) {
-        return null;
-    }
-
-    return <AvatarGroup max={4}>
-    {focusing.filter((focusedUser) => focusedUser.userId !== user._hid).map(({userId}) => {
-        const resolvedUser = presence.find((presentUser) => presentUser.user._hid === userId);
-        if (resolvedUser) {
-            if (showOnlyHumanUsers && !isHumanUser(resolvedUser.user)) return null;
-            return <UserAvatar key={userId.toString()} user={resolvedUser.user} />
-        }
-        return null;
-    })}
-</AvatarGroup>;
+/** @deprecated Presence is drawn by `Field` (FieldPresence); remove from the widgets in the sweep. */
+export default function FieldFocusingUsers (_props: Props) {
+    return null;
 }

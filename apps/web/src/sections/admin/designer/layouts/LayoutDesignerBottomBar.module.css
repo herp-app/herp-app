@@ -1,0 +1,14 @@
+/**
+ * @file Styles of the layout designer's bottom bar: a raised strip with a line on top that holds the
+ * delete drop zone (herp-ui).
+ */
+
+.bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--herp-space-1) var(--herp-space-2);
+    border-top: 1px solid var(--herp-color-divider);
+    background-color: var(--herp-color-surface);
+    box-shadow: var(--herp-elevation-2);
+}

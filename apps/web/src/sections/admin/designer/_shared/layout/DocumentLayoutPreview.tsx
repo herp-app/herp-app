@@ -370,6 +370,8 @@ function DocumentLayoutPreviewInner({
             <ElementPlacer<PlacedField>
                 initialElements={initialElements}
                 initialSlotAssignments={initialSlotAssignments}
+                // The slots of a widget carry no stable id, so nothing could name a card as parent.
+                containers={false}
                 renderElement={(el) => {
                     const fHid = placedFieldHid(el);
                     return (

@@ -1,12 +1,7 @@
 import type { IEntity, ILayoutRegion, IVisibilityGroup } from 'herp-types';
-import { Button, IconButton, Text } from "herp-ui";
+import { Checkbox, Collapse, Icon, IconButton, Text, TextField, Tooltip } from "herp-ui";
 import { layoutChildRegions } from 'herp-types/utils';
 import { useMemo, useState } from 'react';
-import { Box, Checkbox, Collapse, FormControlLabel, TextField, Tooltip } from '@mui/material';
-import AddIcon from '@mui/icons-material/Add';
-import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import T from '../../../../components/translation/Translation';
 import useConfiguration from '../../../../utils/useConfiguration';
 import { isHidOrTempId } from '../../../../utils/helper';
@@ -17,11 +12,12 @@ import { useLayoutEntity } from '../_shared/layout/LayoutEntityContext';
 import { DefaultFilterSetting } from '../_shared/DefaultFilterSetting';
 import { useLayoutDesignerState, getElementKey, getElementData, ELEMENT_TYPE_LABELS } from './LayoutDesignerContext';
 import u from "../../../../ui/layout/utils.module.css";
+import styles from './VisibilityGroupsPanel.module.css';
 
 /**
  * @file Designer panel for visibility groups: named groups of layout nodes that share one
  * visibility filter, stored on the layout config's `visibilityGroups`. The filter uses the host
- * entity's content type with the bundle name.
+ * entity's content type with the bundle name. Built on herp-ui.
  */
 
 /** Per-node auto-groups (`node:<id>`) are managed by the node Visibility section;
@@ -100,15 +96,15 @@ export function VisibilityGroupsPanel() {
     };
 
     return (
-        <Box sx={{ mt: 2 }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', mb: 0.5 }}>
+        <div className={styles.panel}>
+            <div className={styles.header}>
                 <Text className={u.grow} variant="label" color="muted">
                     <T>Visibility groups</T>
                 </Text>
                 <Tooltip title={<T>Add group</T>}>
-                    <IconButton size="small" onClick={addGroup}><AddIcon fontSize="small" /></IconButton>
+                    <IconButton size="small" onClick={addGroup}><Icon name="add" size="md" /></IconButton>
                 </Tooltip>
-            </Box>
+            </div>
 
             {namedGroups.length === 0 && (
                 <Text className={`${u.block} ${u.px05}`} variant="caption" color="muted">
@@ -120,26 +116,31 @@ export function VisibilityGroupsPanel() {
                 const open = expanded === group.name;
                 const memberCount = group.members?.length ?? 0;
                 return (
-                    <Box key={group.name} sx={{ border: 1, borderColor: 'divider', borderRadius: 1, mb: 0.5 }}>
-                        <Box sx={{ display: 'flex', alignItems: 'center', p: 0.5 }}>
-                            <IconButton size="small" onClick={() => setExpanded(open ? null : group.name)}>
-                                {open ? <ExpandMoreIcon fontSize="small" /> : <ChevronRightIcon fontSize="small" />}
+                    <div key={group.name} className={styles.group}>
+                        <div className={styles.groupHeader}>
+                            <IconButton
+                                size="small"
+                                aria-expanded={open}
+                                aria-label={group.name}
+                                onClick={() => setExpanded(open ? null : group.name)}
+                            >
+                                <Icon name={open ? 'expand_more' : 'chevron_right'} size="md" />
                             </IconButton>
                             <Text className={u.grow} variant="body2">{group.name}</Text>
                             <Text className={u.mr05} variant="caption" color="muted">{memberCount}</Text>
                             <Tooltip title={<T>Delete</T>}>
                                 <IconButton size="small" color="error" onClick={() => deleteGroup(group.name)}>
-                                    <DeleteOutlineIcon fontSize="small" />
+                                    <Icon name="delete_outline" size="md" />
                                 </IconButton>
                             </Tooltip>
-                        </Box>
+                        </div>
                         <Collapse in={open} unmountOnExit>
-                            <Box sx={{ p: 1, pt: 0, display: 'flex', flexDirection: 'column', gap: 1 }}>
+                            <div className={styles.groupBody}>
                                 <TextField
                                     size="small"
                                     label={<T>Name</T>}
                                     defaultValue={group.name}
-                                    onBlur={(e) => renameGroup(group.name, e.target.value)}
+                                    onBlur={(e) => renameGroup(group.name, e.currentTarget.value)}
                                 />
                                 {contentType && (
                                     <DefaultFilterSetting
@@ -149,32 +150,27 @@ export function VisibilityGroupsPanel() {
                                         contextFields
                                     />
                                 )}
-                                <Box>
+                                <div>
                                     <Text variant="caption" color="muted"><T>Applies to</T></Text>
-                                    <Box sx={{ display: 'flex', flexDirection: 'column', maxHeight: 200, overflow: 'auto' }}>
+                                    <div className={styles.members}>
                                         {nodes.map((node) => (
-                                            <FormControlLabel
+                                            <Checkbox
                                                 key={node.id}
-                                                control={
-                                                    <Checkbox
-                                                        size="small"
-                                                        checked={group.members?.includes(node.id) ?? false}
-                                                        onChange={() => toggleMember(group, node.id)}
-                                                    />
-                                                }
+                                                checked={group.members?.includes(node.id) ?? false}
+                                                onCheckedChange={() => toggleMember(group, node.id)}
                                                 label={<Text variant="caption">{node.label}</Text>}
                                             />
                                         ))}
                                         {nodes.length === 0 && (
                                             <Text variant="caption" color="muted"><T>No nodes yet.</T></Text>
                                         )}
-                                    </Box>
-                                </Box>
-                            </Box>
+                                    </div>
+                                </div>
+                            </div>
                         </Collapse>
-                    </Box>
+                    </div>
                 );
             })}
-        </Box>
+        </div>
     );
 }

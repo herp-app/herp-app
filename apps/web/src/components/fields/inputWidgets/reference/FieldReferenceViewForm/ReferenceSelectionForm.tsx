@@ -18,9 +18,10 @@ import { randomId } from "../../../../systemLogMessages/utils";
 import { useRevealOnce } from "../../../../forms/SensitiveValueRevealDialog";
 
 /**
- * @file Create and edit tab of the reference modal: the configured form, saved under the
- * bundle name of its entity (`contentPathOf`). The form shows once that name is known, so a save
- * never goes out under the bundle hid.
+ * @file Create and edit tab of the reference modal, and the small form below a reference field
+ * (`inline`, without the window's padding and dividers): the configured form, saved under the bundle
+ * name of its entity (`contentPathOf`). The form shows once that name is known, so a save never goes
+ * out under the bundle hid.
  */
 
 /** The answer of the api to a value the schema refuses. */
@@ -33,11 +34,25 @@ type Props = {
     /** Submit trigger for the modal's top-right Apply button — the form's own
      *  save button is hidden here so the action isn't offered twice. */
     actionRef?: React.RefObject<FormActionRef>;
+    /** Below the field, not in a window: no window padding and dividers, a shorter placeholder. */
+    inline?: boolean;
 }
 
 
+/** The form's frame in a window: its padding, with dividers around the form (`plain`: none). */
+function WindowFrame({ children, plain = false }: { children: React.ReactNode; plain?: boolean }) {
+    return <DialogContent dividers={!plain}>{children}</DialogContent>;
+}
+
+/** The form's frame below a field: none, the panel around it has its own spacing. */
+function InlineFrame({ children }: { children: React.ReactNode; plain?: boolean }) {
+    return <>{children}</>;
+}
+
 const ReferenceSelectionForm = forwardRef((props: Props, ref: React.Ref<FormCloseRef>) => {
-    const { formId, onChange, contentId} = props;
+    const { formId, onChange, contentId, inline = false } = props;
+    // In a window the form has the window's padding and dividers; below a field the panel has its own.
+    const Frame = inline ? InlineFrame : WindowFrame;
     const { addMessage } = useSystemLogMessage();
     const t = useT();
     const localActionRef = useRef<FormActionRef>(null);
@@ -62,13 +77,13 @@ const ReferenceSelectionForm = forwardRef((props: Props, ref: React.Ref<FormClos
     return <>
 
         {/* RECORD MISSING / NOT LOADABLE */}
-        {loadError && <DialogContent><Alert severity="warning" variant="outlined">
+        {loadError && <Frame plain><Alert severity="warning" variant="outlined">
             {t(isNotFoundError(loadError) ? "The record no longer exists." : "The record could not be loaded.")}
-        </Alert></DialogContent>}
+        </Alert></Frame>}
 
         {/* LOADING FORM SCREEN */}
         {!loadError && (!configuration || !entity || !contentPath || !((contentId && loadedValues) || contentId === undefined)) && <Grid container spacing={3}>
-            {Array.from(Array(10).keys()).map(item => <Grid key={item} item xs={6}>
+            {Array.from(Array(inline ? 4 : 10).keys()).map(item => <Grid key={item} item xs={6}>
                 <Skeleton variant="rectangular" width="100%" height={50} />
             </Grid>
             )}
@@ -78,7 +93,7 @@ const ReferenceSelectionForm = forwardRef((props: Props, ref: React.Ref<FormClos
         {/* DISPLAY FORM */}
         {configuration && entity && contentPath && ((contentId && loadedValues) || contentId === undefined) && <>
         
-            <DialogContent dividers={true}>
+            <Frame>
                     <Form
                         hid={configuration._hid}
                         name={configuration.name}
@@ -161,7 +176,7 @@ const ReferenceSelectionForm = forwardRef((props: Props, ref: React.Ref<FormClos
                         configuration={{mode: contentId && loadedValues ? FormValidationModes.edit : FormValidationModes.create}}
                         showSaveButton={false}
                     />
-            </DialogContent>
+            </Frame>
             </>}
 
         {revealDialog}

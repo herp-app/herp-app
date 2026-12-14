@@ -1,6 +1,6 @@
 import React from 'react';
 import { Text } from "herp-ui";
-import { Box } from '@mui/material';
+import u from "../../../../../ui/layout/utils.module.css";
 
 interface State {
     error: Error | null;
@@ -16,6 +16,8 @@ interface State {
  * catchable here — but we still log them via the global `error` handler
  * `componentDidCatch` provides during the same frame, so the component
  * stack lands in the console even if the boundary itself can't recover.
+ *
+ * @file Diagnostic error boundary of the designer canvas (herp-ui Text).
  */
 export class DiagnosticBoundary extends React.Component<
     { label: string; children: React.ReactNode },
@@ -34,11 +36,9 @@ export class DiagnosticBoundary extends React.Component<
     render() {
         if (this.state.error) {
             return (
-                <Box sx={{ p: 1, color: 'error.main', fontSize: 12 }}>
-                    <Text variant="caption">
-                        [{this.props.label}] {this.state.error.message}
-                    </Text>
-                </Box>
+                <Text className={u.p1} variant="caption" color="error">
+                    [{this.props.label}] {this.state.error.message}
+                </Text>
             );
         }
         return this.props.children;

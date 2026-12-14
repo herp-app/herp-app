@@ -1,14 +1,12 @@
 import type { IFieldReferenceViewFormConfiguration } from '../FieldReferenceViewForm/FieldReferenceViewForm';
-import { Button } from "herp-ui";
+import { Button, Icon } from "herp-ui";
 import type { FieldPath, IEntity, IField, IFieldMultiple, IFieldReference, IFieldsInputWidgetProps, IFieldWidget } from 'herp-types';
 import { parseContentType } from 'herp-types';
 import { InputAdornment, FormGroup, FormHelperText, Box } from '@mui/material';
 import OutlinedFieldset from "../../../../forms/fieldsLayer/OutlinedFieldset";
 
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { useFormActions } from '../../../../forms/formContext/FormContext';
-import NoteAddIcon from "@mui/icons-material/NoteAdd";
-import PlaylistAddCheckIcon from "@mui/icons-material/PlaylistAddCheck";
 import T,  { useT } from '../../../../translation/Translation';
 import useConfiguration from '../../../../../utils/useConfiguration';
 import { QUIET_FORBIDDEN } from '../../../../../utils/quietStatuses';
@@ -19,13 +17,24 @@ import HtmlComment from '../../../../../utils/HtmlComment';
 import FieldEditedUsers from '../../../../forms/fieldsLayer/FieldEditedUsers';
 import FieldMultipleReferenceViewFormItem from './FieldMultipleReferenceViewFormItem';
 import ReferenceSelectionModal from '../FieldReferenceViewForm/ReferenceSelectionModal';
+import ReferenceListCreate from '../FieldReferenceViewForm/ReferenceListCreate';
+import InlineRecordForm from '../FieldReferenceViewForm/InlineRecordForm';
+import { useRecordFormPlacement } from '../FieldReferenceViewForm/useRecordFormPlacement';
+import { useRecordDock } from '../../../../../app/modal/RecordWindow';
+import { useInCentredModal } from '../../../../../app/modal/centredModalContext';
+import styles from './FieldMultipleReferencesViewForm.module.css';
 import { getHid } from '../../../../../utils/helper';
 import useFieldAffixes from '../../../useFieldAffixes';
 
 /**
  * @file Input widget of a multiple field of references: selects the referenced records through a view
- * and creates or edits them through forms, each in a modal.
- * The prefix and suffix may hold context pills: useFieldAffixes resolves them.
+ * and creates or edits them through forms. Choosing from the full list (several at once) opens the
+ * record window (docked as a column beside the page in a tab), titled by what it does. Creating and
+ * editing with a small form (`isCompactForm`) open the form right where the person works: a new record
+ * below the list (`ReferenceListCreate`, "Create new …" beside "Select … from the list"), an edited
+ * one right below its entry; bigger forms open the record window. While the window is docked the
+ * list says so below itself. The prefix and suffix may hold context pills: useFieldAffixes resolves
+ * them.
  */
 
 
@@ -41,8 +50,18 @@ export default function FieldMultipleReferencesViewForm (props: IFieldsInputWidg
     const overrideProps = getOverrides("TextField", overrides, path);
     // Which configured action the modal opens on; undefined keeps it closed.
     // Set directly by the per-action buttons so the modal's chooser step is skipped.
-    const [openAction, setOpenAction] = useState<"selectView" | "createForm" | "editForm" | undefined>(undefined);
+    const [openAction, setOpenAction] = useState<"selectView" | "editForm" | undefined>(undefined);
+    // A new record's form is open below the list (its select button then stands below the form).
+    const [creating, setCreating] = useState(false);
     const [editHid, setEditHid] = useState<string | undefined>(undefined);
+    // Editing: a small edit form opens below its entry, a bigger one (and choosing) in the window.
+    const editForm = widget.configuration.editForm;
+    const placement = useRecordFormPlacement(openAction === "editForm" ? editForm : undefined, true);
+    const editingBelow = openAction === "editForm" && placement.inline;
+    const windowOpen = openAction === "selectView" || (openAction === "editForm" && placement.window);
+    const recordDock = useRecordDock();
+    const inCentredModal = useInCentredModal();
+    const docked = recordDock !== null && !inCentredModal;
 
     // The action buttons name the referenced entity, not this field's label —
     // resolve it from the item field's `reference.type`, falling back to the
@@ -54,6 +73,7 @@ export default function FieldMultipleReferencesViewForm (props: IFieldsInputWidg
         : undefined;
     const { data: referencedEntity } = useConfiguration<IEntity>(entityUrl, QUIET_FORBIDDEN);
     const entityLabel = referencedEntity?.label ?? items.label;
+    const recordLabel = t(entityLabel);
 
     const { prefix, suffix } = useFieldAffixes(field);
     let adornments: { startAdornment?: any, endAdornment?: any} = {};
@@ -134,8 +154,8 @@ export default function FieldMultipleReferencesViewForm (props: IFieldsInputWidg
             <FormGroup aria-label="position" row>
                     <Box sx={{width: "100%"}}>
                         {value?.map((item, index) => (
+                            <Fragment key={index}>
                             <FieldMultipleReferenceViewFormItem
-                                key={index}
                                 hid={item}
                                 widget={widget}
                                 field={field.items as IFieldReference}
@@ -150,29 +170,46 @@ export default function FieldMultipleReferencesViewForm (props: IFieldsInputWidg
                                     removeElement([...path, index.toString()]);
                                 }}
                             />
+                            {editingBelow && editForm && editHid === item && <InlineRecordForm
+                                formId={editForm}
+                                contentId={item}
+                                recordLabel={recordLabel}
+                                onSaved={(hid) => {
+                                    editElement(hid);
+                                    setOpenAction(undefined);
+                                }}
+                                onCancel={() => {
+                                    setOpenAction(undefined);
+                                    setEditHid(undefined);
+                                }}
+                            />}
+                            </Fragment>
                         ))}
                     </Box>
 
-                {!disabled && isAddable() && <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
+                {!disabled && isAddable() && <div className={styles.actions} data-creating={creating ? '' : undefined}>
                     {widget.configuration.selectView && <Button
                         variant="outlined"
                         size="small"
-                        startIcon={<PlaylistAddCheckIcon />}
+                        className={styles.select}
+                        startIcon={<Icon name="playlist_add_check" size="md" />}
                         onClick={() => setOpenAction("selectView")}
                     >
                         {numberOfElements > 0
-                            ? <T replace={{"%title%": t(entityLabel)}}>Select another %title% from the list</T>
-                            : <T replace={{"%title%": t(entityLabel)}}>Select %title% from the list</T>}
+                            ? t("Select another %title% from the list", {"%title%": recordLabel})
+                            : t("Select %title% from the list", {"%title%": recordLabel})}
                     </Button>}
-                    {widget.configuration.createForm && <Button
-                        variant="outlined"
-                        size="small"
-                        startIcon={<NoteAddIcon />}
-                        onClick={() => setOpenAction("createForm")}
-                    >
-                        <T replace={{"%title%": t(entityLabel)}}>Create new %title%</T>
-                    </Button>}
-                </Box>}
+                    {widget.configuration.createForm && <ReferenceListCreate
+                        configuration={widget.configuration}
+                        recordLabel={recordLabel}
+                        onCreated={addElement}
+                        onOpenChange={setCreating}
+                    />}
+                </div>}
+                {docked && windowOpen && <div className={styles.docked}>
+                    <Icon name="vertical_split" size="sm" />
+                    {openAction === "editForm" ? t("Being edited in the column on the right.") : t("Choose in the column on the right.")}
+                </div>}
                 
                 {field.description && <FormHelperText><T>{field.description}</T></FormHelperText>}
                 { errorShow && <FormHelperText>{error ? t(error, {"$min": field?.options?.min ? field.options.min : field.optional ? 0 : 1, "$max": field?.options?.max ? field.options.max : 9999999999}) : ""}</FormHelperText>}
@@ -184,9 +221,10 @@ export default function FieldMultipleReferencesViewForm (props: IFieldsInputWidg
         </OutlinedFieldset>
         <FieldEditedUsers editors={editedUsers} />
         <ReferenceSelectionModal
-            open={openAction !== undefined}
+            open={windowOpen}
             initialAction={openAction}
             title={t(`Select a {{t(${field.label})}}`)}
+            recordLabel={recordLabel}
             handleClose={() => {
                 setOpenAction(undefined);
                 setEditHid(undefined);

@@ -72,7 +72,7 @@ function FieldEnumerationDefault(props: IFieldsInputWidgetProps<string, IFieldEn
         helperText,
         error: invalid,
         required: !field.optional,
-        disabled,
+        locked: disabled,
         size: compact ? "small" as const : undefined,
         startAdornment: prefix,
     };

@@ -23,6 +23,11 @@ const FORM = 'Form.6b0fee95069d2530b5522ad1';
 const PARENT_MENU = 'Menu.6b0fee96910e20f11939ba9c';
 const WIDGET = 'FieldWidget.6b0fee95887303d8b36c1e32';
 const WORKFLOW = 'Workflow.6b0fee969d6e0577c986cb69';
+const DISPLAY = 'Display.6b1fe858ee5eb39999333f52';
+const LAYOUT = 'Layout.6b06ea67dea5c4f5e2d85116';
+const CARD = 'Item.6b1fe85717b4dc1d17c63eea';
+const CHILD = 'Item.6b1fe85821eeff8ea7298917';
+const OTHER_ITEM = 'Item.6b1fe858a7f5e27208db8fe1';
 
 describe('hidReferencesOf', () => {
     it('finds the hids of a field map, a menu parent and a placement, and never a value under a _hid key', () => {
@@ -79,6 +84,27 @@ describe('hidReferencesOf', () => {
         expect([...hidReferencesOf(feature, PLACING_KEYS)]).toEqual([OTHER_BUNDLE, FEATURE]);
         expect([...hidReferencesOf(field)]).toEqual([BUNDLE, FEATURE]);
         expect([...hidReferencesOf(field, PLACING_KEYS)]).toEqual([]);
+    });
+
+    it('takes a hid the document holds itself (a placed card named as parent, a visibility group member) for no reference', () => {
+        const display = {
+            _hid: DISPLAY,
+            type: 'display',
+            bundle: BUNDLE,
+            name: 'customerDisplay',
+            layouts: [{
+                layout: LAYOUT,
+                visibilityGroups: [{ name: 'editOnly', filter: '{}', members: [CARD] }],
+                slots: [
+                    { _hid: CARD, slotId: 'main', element: { fieldset: { label: 'Address', variant: 'card' } } },
+                    { _hid: CHILD, slotId: 'main', element: { field: { fieldReference: FIELD } }, parent: { placement: CARD, slot: 'content' } },
+                ],
+            }],
+        };
+        expect([...hidReferencesOf(display)]).toEqual([BUNDLE, LAYOUT, FIELD]);
+        // A placement of another document is still a reference.
+        const foreign = { ...display, layouts: [{ layout: LAYOUT, slots: [{ _hid: CHILD, slotId: 'main', parent: { placement: OTHER_ITEM, slot: 'content' } }] }] };
+        expect([...hidReferencesOf(foreign)]).toEqual([BUNDLE, LAYOUT, OTHER_ITEM]);
     });
 
     it('takes a text that only looks like a hid in part for no hid', () => {

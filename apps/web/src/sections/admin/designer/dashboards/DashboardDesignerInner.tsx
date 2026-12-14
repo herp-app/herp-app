@@ -14,7 +14,8 @@ import { FieldChip } from '../_shared/field/FieldChip';
 import {
     placedFieldHid,
     placementOverridesFromSlot,
-    type PlacedField,
+    placementSeedSlotKeys,
+        type PlacedField,
 } from '../_shared/layout/placedField';
 import { getSlotElementKind, normalizeSlotElementRefs } from '../../../../components/layout/elementUtils';
 import { forkSidebarRail } from '../_shared/layout/forkSidebarRail';
@@ -211,7 +212,9 @@ export function DashboardDesignerInner({
         if (!mainConfig?.slots) return { initialElements: elements, initialSlotAssignments: assignments, initialVisibilityGroups: visibilityGroups };
 
         let counter = 0;
-        for (const slot of mainConfig.slots) {
+        // A placement inside a placed card goes under the card's inner slot.
+        const seedKeys = placementSeedSlotKeys(mainConfig.slots);
+        for (const [index, slot] of mainConfig.slots.entries()) {
             const normalized = normalizeSlotElementRefs(slot.element);
             const kind = getSlotElementKind(normalized);
             if (!kind) continue;
@@ -223,7 +226,7 @@ export function DashboardDesignerInner({
                 element: normalized,
                 ...placementOverridesFromSlot(slot),
             });
-            (assignments[slot.slotId] ??= []).push(id);
+            (assignments[seedKeys[index]] ??= []).push(id);
         }
         return { initialElements: elements, initialSlotAssignments: assignments, initialVisibilityGroups: visibilityGroups };
     }, [mainConfig]);

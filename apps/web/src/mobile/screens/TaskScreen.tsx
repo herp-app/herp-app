@@ -8,6 +8,8 @@ import { useQuery } from "@tanstack/react-query";
 import Axios from "axios";
 import { Box } from "@mui/material";
 import Form from "../../components/forms/Form";
+import RecordDockColumn from "../../app/modal/RecordDockColumn";
+import { RecordDockProvider } from "../../app/modal/RecordWindow";
 import T from "../../components/translation/Translation";
 import { workflowTaskFormConfig } from "../../components/workflowTasks/workflowTaskForm";
 import useWorkflowTaskSubmit from "../../components/workflowTasks/useWorkflowTaskSubmit";
@@ -249,15 +251,18 @@ type ScreenFrameStyle = React.CSSProperties & { "--task-bar-inset": string };
 /**
  * Full-height column inside the safe area; the bottom padding clears the shell's task bar. The inset
  * goes in as an inline CSS variable, so a changing inset (the keyboard moving) does not create a new
- * style class every time.
+ * style class every time. A record window opened from the task's form (choose or create a referenced
+ * record) covers the screen as a page of its own with a back arrow, not a centred window.
  */
 function ScreenFrame({ children, containerRef, bottomInset = 0 }: ScreenFrameProps) {
     const style: ScreenFrameStyle = { "--task-bar-inset": `${bottomInset}px` };
     return (
+        <RecordDockProvider>
         <Box
             ref={containerRef}
             style={style}
             sx={{
+                position: "relative",
                 minHeight: "100dvh",
                 display: "flex",
                 flexDirection: "column",
@@ -269,6 +274,8 @@ function ScreenFrame({ children, containerRef, bottomInset = 0 }: ScreenFramePro
             }}
         >
             {children}
+            <RecordDockColumn overlay="screen" />
         </Box>
+        </RecordDockProvider>
     );
 }

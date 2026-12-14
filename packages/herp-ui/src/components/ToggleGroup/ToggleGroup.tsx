@@ -12,7 +12,8 @@ import styles from "./ToggleGroup.module.css";
  * standing free in a toolbar (e.g. the calendar's "Month | Week | Day" switch). It is the counterpart
  * of MUI's exclusive ToggleButtonGroup, built on Base UI ToggleGroup and Toggle: each segment is a
  * toggle button (`aria-pressed`), arrow keys move between the segments. One option is always chosen:
- * a press on the chosen segment keeps it. The look is shared with MenuSegmentedItem
+ * a press on the chosen segment keeps it. An option may bring a tooltip (e.g. the description of a
+ * block variant); its label stays the segment's name. The look is shared with MenuSegmentedItem
  * (Segmented.module.css).
  */
 
@@ -24,6 +25,11 @@ export interface ToggleGroupOption<V extends string> {
     label: string;
     /** Material Icons ligature in snake_case, shown before the label, e.g. `calendar_view_month`. */
     icon?: string;
+    /**
+     * A longer explanation shown as the segment's tooltip, already translated. The label stays the
+     * segment's name. With `iconOnly` it replaces the label as the tooltip text.
+     */
+    tooltip?: string;
 }
 
 export interface ToggleGroupProps<V extends string>
@@ -82,14 +88,16 @@ function ToggleGroupInner<V extends string>(props: ToggleGroupProps<V>, ref: Rea
                         key={option.value}
                         value={option.value}
                         className={cx(segmentedStyles.segment, styles.segment)}
-                        aria-label={iconOnly ? option.label : undefined}
+                        // Named by the label when it is hidden, or when a tooltip would name it otherwise.
+                        aria-label={iconOnly || option.tooltip ? option.label : undefined}
                     >
                         {option.icon && <Icon name={option.icon} size="md" />}
                         {!iconOnly && <span className={styles.label}>{option.label}</span>}
                     </BaseToggle>
                 );
-                return iconOnly
-                    ? <Tooltip key={option.value} title={option.label}>{segment}</Tooltip>
+                const tooltip = option.tooltip ?? (iconOnly ? option.label : undefined);
+                return tooltip
+                    ? <Tooltip key={option.value} title={tooltip}>{segment}</Tooltip>
                     : segment;
             })}
         </BaseToggleGroup>

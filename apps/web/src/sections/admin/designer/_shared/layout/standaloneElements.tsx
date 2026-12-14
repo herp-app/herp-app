@@ -1,16 +1,5 @@
 import type { ILayoutSlotElement, ITimeline } from 'herp-types';
-import { Text } from "herp-ui";
-import type { SvgIconComponent } from '@mui/icons-material';
-import { Box, Stack } from '@mui/material';
-import TextFieldsIcon from '@mui/icons-material/TextFields';
-import VisibilityIcon from '@mui/icons-material/Visibility';
-import TableChartIcon from '@mui/icons-material/TableChart';
-import TimelineIcon from '@mui/icons-material/Timeline';
-import LabelIcon from '@mui/icons-material/Label';
-import AnnouncementIcon from '@mui/icons-material/Announcement';
-import HistoryIcon from '@mui/icons-material/History';
-import AccountTreeIcon from '@mui/icons-material/AccountTree';
-import BoltIcon from '@mui/icons-material/Bolt';
+import { Icon, Text } from "herp-ui";
 import { LayoutElementDraggable } from '../field/FieldDraggables';
 import { TextElementSettings } from './TextElementSettings';
 import { DisplayElementSettings } from './DisplayElementSettings';
@@ -19,6 +8,9 @@ import { TimelineElementSettings } from './TimelineElementSettings';
 import { BadgeElementSettings } from './BadgeElementSettings';
 import { MessageElementSettings } from './MessageElementSettings';
 import { TitleElementSettings } from './TitleElementSettings';
+import { WorkflowActionsElementSettings } from './WorkflowActionsElementSettings';
+import { FieldsetElementSettings } from './FieldsetElementSettings';
+import { TabsElementSettings } from './TabsElementSettings';
 import LayoutText from '../../../../../components/layout/LayoutText';
 import LayoutView from '../../../../../components/layout/LayoutView';
 import LayoutDisplay from '../../../../../components/layout/LayoutDisplay';
@@ -27,10 +19,13 @@ import LayoutMessage from '../../../../../components/layout/LayoutMessage';
 import useConfiguration from '../../../../../utils/useConfiguration';
 import { getHid, isHidOrTempId } from '../../../../../utils/helper';
 import u from "../../../../../ui/layout/utils.module.css";
+import styles from "./standaloneElements.module.css";
 
 /**
- * @file The standalone slot elements of the designers (text, display, view, timeline and more). It
- * holds their palette, their canvas previews, their empty blocks and their settings panels.
+ * @file The standalone slot elements of the designers (text, display, view, timeline, a card and
+ * more). It holds their palette, their canvas previews, their empty blocks and their settings panels.
+ * A card (`fieldset`) and tabs (`tabs`) are containers: the placer shows their inner slots (the card's
+ * content, one per tab) as drop zones below them.
  */
 
 /**
@@ -41,13 +36,14 @@ import u from "../../../../../ui/layout/utils.module.css";
  * reads this registry, so adding an element is one entry here plus its herp-types
  * variant arm and its runtime renderer (Layout.tsx). No more 3× wiring.
  */
-export type StandaloneKind = 'text' | 'display' | 'view' | 'timeline' | 'badge' | 'message' | 'versions' | 'usages' | 'workflowActions';
+export type StandaloneKind = 'text' | 'display' | 'view' | 'timeline' | 'badge' | 'message' | 'versions' | 'usages' | 'workflowActions' | 'fieldset' | 'tabs';
 
 interface StandaloneElementDef {
     kind: StandaloneKind;
     label: string;
     description: string;
-    Icon: SvgIconComponent;
+    /** Material Icons ligature of the element (palette card, canvas card). */
+    icon: string;
     /** The empty element block dropped before first configuration. */
     empty(): ILayoutSlotElement;
     /** The right-sidebar settings panel for this variant. Returns null when the
@@ -69,7 +65,7 @@ export const STANDALONE_ELEMENTS: StandaloneElementDef[] = [
         kind: 'text',
         label: 'Text',
         description: 'Inline markdown block',
-        Icon: TextFieldsIcon,
+        icon: 'text_fields',
         empty: () => ({ text: { body: '' } }),
         renderSettings: (el, update) =>
             el.text ? <TextElementSettings value={el.text} onChange={(next) => update({ text: next })} /> : null,
@@ -81,7 +77,7 @@ export const STANDALONE_ELEMENTS: StandaloneElementDef[] = [
         kind: 'display',
         label: 'Display',
         description: 'Embedded display of a content record',
-        Icon: VisibilityIcon,
+        icon: 'visibility',
         empty: () => ({ display: { displayReference: '', contentId: '' } }),
         renderSettings: (el, update) =>
             el.display ? <DisplayElementSettings value={el.display} onChange={(next) => update({ display: next })} /> : null,
@@ -93,7 +89,7 @@ export const STANDALONE_ELEMENTS: StandaloneElementDef[] = [
         kind: 'view',
         label: 'View',
         description: 'Embedded list / table / kanban',
-        Icon: TableChartIcon,
+        icon: 'table_chart',
         empty: () => ({ view: { viewReference: '' } }),
         renderSettings: (el, update) =>
             el.view ? <ViewElementSettings value={el.view} onChange={(next) => update({ view: next })} /> : null,
@@ -105,7 +101,7 @@ export const STANDALONE_ELEMENTS: StandaloneElementDef[] = [
         kind: 'timeline',
         label: 'Timeline',
         description: 'Activity feed (versions, comments, plug-ins)',
-        Icon: TimelineIcon,
+        icon: 'timeline',
         empty: () => ({ timeline: { timelineReference: '' } }),
         renderSettings: (el, update) =>
             el.timeline ? <TimelineElementSettings value={el.timeline} onChange={(next) => update({ timeline: next })} /> : null,
@@ -119,7 +115,7 @@ export const STANDALONE_ELEMENTS: StandaloneElementDef[] = [
         kind: 'badge',
         label: 'Badge',
         description: 'Compact status pill (text + color + icon)',
-        Icon: LabelIcon,
+        icon: 'label',
         empty: () => ({ badge: { text: '' } }),
         renderSettings: (el, update) =>
             el.badge ? <BadgeElementSettings value={el.badge} onChange={(next) => update({ badge: next })} /> : null,
@@ -131,7 +127,7 @@ export const STANDALONE_ELEMENTS: StandaloneElementDef[] = [
         kind: 'message',
         label: 'Message',
         description: 'Alert block with a severity (error / warning / success / info)',
-        Icon: AnnouncementIcon,
+        icon: 'announcement',
         empty: () => ({ message: { severity: 'info', body: '' } }),
         renderSettings: (el, update) =>
             el.message ? <MessageElementSettings value={el.message} onChange={(next) => update({ message: next })} /> : null,
@@ -143,7 +139,7 @@ export const STANDALONE_ELEMENTS: StandaloneElementDef[] = [
         kind: 'versions',
         label: 'Versions',
         description: "The record's version history (with previous-file download)",
-        Icon: HistoryIcon,
+        icon: 'history',
         empty: () => ({ versions: { title: '' } }),
         renderSettings: (el, update) =>
             el.versions ? <TitleElementSettings heading="Versions Element" value={el.versions} onChange={(next) => update({ versions: next })} /> : null,
@@ -152,46 +148,72 @@ export const STANDALONE_ELEMENTS: StandaloneElementDef[] = [
         isConfigured: (el) => !!el.versions,
         // The designer has no content record, so a live list can't render —
         // show a labelled card instead.
-        renderCanvas: (el) => <ElementCanvasCard Icon={HistoryIcon} label={el.versions?.title || 'Versions'} kind="versions" />,
+        renderCanvas: (el) => <ElementCanvasCard icon="history" label={el.versions?.title || 'Versions'} kind="versions" />,
     },
     {
         kind: 'usages',
         label: 'Used in',
         description: 'Every record that references this record',
-        Icon: AccountTreeIcon,
+        icon: 'account_tree',
         empty: () => ({ usages: { title: '' } }),
         renderSettings: (el, update) =>
             el.usages ? <TitleElementSettings heading="Used-in Element" value={el.usages} onChange={(next) => update({ usages: next })} /> : null,
         placeholder: 'Used in — references to this record',
         isConfigured: (el) => !!el.usages,
-        renderCanvas: (el) => <ElementCanvasCard Icon={AccountTreeIcon} label={el.usages?.title || 'Used in'} kind="usages" />,
+        renderCanvas: (el) => <ElementCanvasCard icon="account_tree" label={el.usages?.title || 'Used in'} kind="usages" />,
     },
     {
         kind: 'workflowActions',
         label: 'Workflow actions',
         description: "The workflows a person can start for this record (the menu triggers of its entity)",
-        Icon: BoltIcon,
-        // No setting is needed: the list comes from the workflows themselves.
+        icon: 'bolt',
+        // Without settings it lists every workflow as buttons; the settings narrow and restyle it.
         empty: () => ({ workflowActions: {} }),
         renderSettings: (el, update) =>
-            el.workflowActions ? <TitleElementSettings heading="Workflow actions Element" value={el.workflowActions} onChange={(next) => update({ workflowActions: next })} /> : null,
+            el.workflowActions ? <WorkflowActionsElementSettings value={el.workflowActions} onChange={(next) => update({ workflowActions: next })} /> : null,
         placeholder: 'Workflow actions — workflows of this record',
         isConfigured: (el) => !!el.workflowActions,
         // The designer has no content record, so the live list can't render.
-        renderCanvas: (el) => <ElementCanvasCard Icon={BoltIcon} label={el.workflowActions?.title || 'Workflow actions'} kind="workflowActions" />,
+        renderCanvas: (el) => <ElementCanvasCard icon="bolt" label={el.workflowActions?.title || 'Workflow actions'} kind="workflowActions" />,
+    },
+    {
+        kind: 'fieldset',
+        label: 'Card',
+        description: 'A card that holds fields and elements',
+        icon: 'view_agenda',
+        empty: () => ({ fieldset: { label: 'Card', variant: 'card' } }),
+        renderSettings: (el, update) =>
+            el.fieldset ? <FieldsetElementSettings value={el.fieldset} onChange={(next) => update({ fieldset: next })} /> : null,
+        placeholder: 'Card — drop elements into it',
+        isConfigured: (el) => !!el.fieldset,
+        // The card's chip; its content shows as the drop zone below it.
+        renderCanvas: (el) => <ElementCanvasCard icon="view_agenda" label={el.fieldset?.label || 'Card'} kind="card" />,
+    },
+    {
+        kind: 'tabs',
+        label: 'Tabs',
+        description: 'Tabs that hold fields and elements, one place per tab',
+        icon: 'tab',
+        empty: () => ({ tabs: { tabs: [{ id: 'tab-1', label: 'Tab 1' }, { id: 'tab-2', label: 'Tab 2' }] } }),
+        renderSettings: (el, update) =>
+            el.tabs ? <TabsElementSettings value={el.tabs} onChange={(next) => update({ tabs: next })} /> : null,
+        placeholder: 'Tabs — drop elements into a tab',
+        isConfigured: (el) => !!el.tabs,
+        // The tabs' chip; each tab shows as a named drop zone below it.
+        renderCanvas: (el) => <ElementCanvasCard icon="tab" label={el.tabs?.label || 'Tabs'} kind="tabs" />,
     },
 ];
 
 /** Labelled placeholder card for element kinds that need a live content record
  *  (versions / usages / workflow actions) — the designer canvas has none, so render a static
  *  identifier instead of the live feed. */
-function ElementCanvasCard({ Icon, label, kind }: { Icon: SvgIconComponent; label: string; kind: string }) {
+function ElementCanvasCard({ icon, label, kind }: { icon: string; label: string; kind: string }) {
     return (
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, p: 0.5 }}>
-            <Icon sx={{ fontSize: 18, color: 'info.main' }} />
+        <div className={styles.canvasCard}>
+            <Icon name={icon} size="md" className={styles.canvasIcon} />
             <Text className={u.grow} variant="body2" color="primary">{label}</Text>
             <Text variant="caption" color="disabled">{kind}</Text>
-        </Box>
+        </div>
     );
 }
 
@@ -201,13 +223,13 @@ function TimelineCanvasPreview({ reference }: { reference: ITimeline['_hid'] }) 
     const hid = getHid(reference);
     const { data: timeline } = useConfiguration<ITimeline>(isHidOrTempId(hid) ? `/timelines/${hid}` : undefined);
     return (
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, p: 0.5 }}>
-            <TimelineIcon sx={{ fontSize: 18, color: 'info.main' }} />
+        <div className={styles.canvasCard}>
+            <Icon name="timeline" size="md" className={styles.canvasIcon} />
             <Text className={u.grow} variant="body2" color="primary">
                 {timeline?.label || timeline?.name || 'Timeline'}
             </Text>
             <Text variant="caption" color="disabled">timeline</Text>
-        </Box>
+        </div>
     );
 }
 
@@ -240,13 +262,13 @@ export function renderStandaloneSettings(
  *  by the form / display / dashboard element palettes. */
 export function StandaloneElementPalette() {
     return (
-        <Stack spacing={0}>
+        <div>
             <Text className={`${u.px05} ${u.pt15} ${u.block}`} variant="overline">
                 Layout Elements
             </Text>
             {STANDALONE_ELEMENTS.map((e) => (
-                <LayoutElementDraggable key={e.kind} kind={e.kind} label={e.label} description={e.description} Icon={e.Icon} />
+                <LayoutElementDraggable key={e.kind} kind={e.kind} label={e.label} description={e.description} icon={e.icon} />
             ))}
-        </Stack>
+        </div>
     );
 }

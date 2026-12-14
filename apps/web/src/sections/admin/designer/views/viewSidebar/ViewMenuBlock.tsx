@@ -1,11 +1,12 @@
 import type { IMenu, IView } from 'herp-types';
-import { Button, Text } from "herp-ui";
-import { Box } from '@mui/material';
-import AddIcon from '@mui/icons-material/Add';
+import { Button, Icon, Text } from "herp-ui";
 import { useState } from 'react';
 import T from '../../../../../components/translation/Translation';
 import MenuQuickCreate from '../../menus/MenuQuickCreate';
 import outer from "../../../../../ui/spacing/outerSpacing.module.css";
+import panel from '../../_shared/panel/DesignerPanel.module.css';
+
+/** @file The view designer's block of the view's navigation entry (herp-ui). */
 
 /**
  * Inline create-menu-entry block. Lives directly above `ActionsList` so
@@ -17,19 +18,19 @@ export function ViewMenuBlock({ view, viewMenu }: { view: IView; viewMenu: IMenu
     const viewHid = String(view._hid);
 
     return (
-        <Box>
+        <div>
             <Text variant="caption" color="muted">
                 <T>The navigation entry that opens this view. Actions attach as its children.</T>
             </Text>
             {viewMenu ? (
-                <Box sx={{ mt: 1, p: 1, borderRadius: 1, bgcolor: 'action.hover' }}>
+                <div className={panel.valueBox}>
                     <Text variant="body2">{viewMenu.label}</Text>
-                </Box>
+                </div>
             ) : (
                 <Button
                     variant="contained"
                     size="small"
-                    startIcon={<AddIcon />}
+                    startIcon={<Icon name="add" size="md" />}
                     onClick={() => setCreateOpen(true)} className={outer.mt1}
                 >
                     <T>Create menu entry</T>
@@ -46,6 +47,6 @@ export function ViewMenuBlock({ view, viewMenu }: { view: IView; viewMenu: IMenu
                 // actions — they need to surface in the left sidebar.
                 defaultHiddenInLeftSidebar={false}
             />
-        </Box>
+        </div>
     );
 }

@@ -1,8 +1,13 @@
-import { Stack, Tooltip } from '@mui/material';
-import { Button, IconButton } from "herp-ui";
-import UndoIcon from '@mui/icons-material/Undo';
-import RedoIcon from '@mui/icons-material/Redo';
+import { Button, Icon } from "herp-ui";
+import { useT } from '../../../../../components/translation/Translation';
+import { DesignerToolButton } from '../toolbar/DesignerToolbar';
 import { useHistory, useHistoryFlags } from './HistoryProvider';
+import styles from './DesignerHistoryButtons.module.css';
+
+/**
+ * @file Undo / redo of the designers on herp-ui: the shared history hook and its buttons, icon
+ * buttons with a tooltip (the designer toolbar's `DesignerToolButton`) or labelled text buttons.
+ */
 
 /**
  * Unified history actions wired to the central `<HistoryProvider>`. Single
@@ -22,42 +27,31 @@ export function useDesignerHistoryActions() {
 
 interface DesignerHistoryButtonsProps {
     size?: 'small' | 'medium';
-    /** 'icon' = compact IconButtons (default). 'text' = labeled Buttons. */
+    /** 'icon' = compact icon buttons (default). 'text' = labeled Buttons. */
     variant?: 'icon' | 'text';
 }
 
 /**
- * Single Undo + Redo control covering all designer history. Mount once per
- * designer instance — typically in the designer's toolbar. Must be rendered
+ * Single Undo + Redo control covering all designer history, on herp-ui (the designer toolbar's look).
+ * Mount once per designer instance — typically in the designer's toolbar. Must be rendered
  * inside `<HistoryProvider>` (throws otherwise).
  */
 export function DesignerHistoryButtons({ size = 'small', variant = 'icon' }: DesignerHistoryButtonsProps) {
+    const t = useT();
     const { undo, redo, canUndo, canRedo } = useDesignerHistoryActions();
 
     if (variant === 'text') {
         return (
-            <Stack direction="row" spacing={1}>
-                <Button size={size} startIcon={<UndoIcon />} disabled={!canUndo} onClick={undo}>Undo</Button>
-                <Button size={size} startIcon={<RedoIcon />} disabled={!canRedo} onClick={redo}>Redo</Button>
-            </Stack>
+            <span className={styles.pair}>
+                <Button size={size} startIcon={<Icon name="undo" size="md" />} disabled={!canUndo} onClick={undo}>{t('Undo')}</Button>
+                <Button size={size} startIcon={<Icon name="redo" size="md" />} disabled={!canRedo} onClick={redo}>{t('Redo')}</Button>
+            </span>
         );
     }
     return (
-        <Stack direction="row" spacing={0.5}>
-            <Tooltip title="Undo (Ctrl+Z)">
-                <span>
-                    <IconButton size={size} disabled={!canUndo} onClick={undo}>
-                        <UndoIcon fontSize="small" />
-                    </IconButton>
-                </span>
-            </Tooltip>
-            <Tooltip title="Redo (Ctrl+Shift+Z)">
-                <span>
-                    <IconButton size={size} disabled={!canRedo} onClick={redo}>
-                        <RedoIcon fontSize="small" />
-                    </IconButton>
-                </span>
-            </Tooltip>
-        </Stack>
+        <span className={styles.pair}>
+            <DesignerToolButton icon="undo" label={t('Undo (Ctrl+Z)')} disabled={!canUndo} onClick={undo} />
+            <DesignerToolButton icon="redo" label={t('Redo (Ctrl+Shift+Z)')} disabled={!canRedo} onClick={redo} />
+        </span>
     );
 }

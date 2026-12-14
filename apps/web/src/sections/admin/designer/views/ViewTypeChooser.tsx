@@ -1,19 +1,14 @@
-import {
-    Box,
-    Card,
-    CardActionArea,
-    CardContent,
-} from '@mui/material';
 import { Text } from "herp-ui";
 import T, { useT } from '../../../../components/translation/Translation';
 import { Modal } from '../../../../app/modal/Modal';
 import { ViewTypeTilePreview, type ViewTypeKind } from './ViewTypeTilePreview';
 import { VIEW_TYPE_DESIGNERS, VIEW_TYPE_DESIGNER_KEYS } from './viewTypeDesigner';
-import u from "../../../../ui/layout/utils.module.css";
+import styles from './ViewTypeChooser.module.css';
 
 /**
  * @file The view type chooser: one tile per view type, as an inline grid or in a modal.
- * The tiles and their order come from the view type registry (viewTypeDesigner.ts).
+ * The tiles and their order come from the view type registry (viewTypeDesigner.ts). A tile is a
+ * native button styled by a CSS module (herp-ui).
  */
 
 /**
@@ -43,36 +38,34 @@ export function ViewTypeTileGrid({
     onSelect: (kind: ViewTypeKind) => void;
 }) {
     return (
-        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 2, pt: 1 }}>
+        <div className={styles.grid}>
             {VIEW_TYPE_DESIGNER_KEYS.map((kind) => {
                 const tile = VIEW_TYPE_DESIGNERS[kind];
                 const isCurrent = current === kind;
                 return (
-                    <Card
+                    <button
                         key={kind}
-                        variant="outlined"
-                        sx={{
-                            borderColor: isCurrent ? 'primary.main' : 'divider',
-                            borderWidth: isCurrent ? 2 : 1,
-                        }}
+                        type="button"
+                        className={styles.tile}
+                        data-current={isCurrent ? '' : undefined}
+                        aria-pressed={isCurrent}
+                        onClick={() => onSelect(kind)}
                     >
-                        <CardActionArea onClick={() => onSelect(kind)}>
-                            <Box sx={{ p: 2, pb: 0, color: isCurrent ? 'primary.main' : 'text.secondary' }}>
-                                <ViewTypeTilePreview kind={kind} />
-                            </Box>
-                            <CardContent>
-                                <Text variant="subtitle1">
-                                    <T>{tile.label}</T>
-                                </Text>
-                                <Text className={u.mt05} variant="body2" color="muted">
-                                    <T>{tile.description}</T>
-                                </Text>
-                            </CardContent>
-                        </CardActionArea>
-                    </Card>
+                        <span className={styles.picture}>
+                            <ViewTypeTilePreview kind={kind} />
+                        </span>
+                        <span className={styles.text}>
+                            <Text variant="subtitle1">
+                                <T>{tile.label}</T>
+                            </Text>
+                            <Text className={styles.description} variant="body2" color="muted">
+                                <T>{tile.description}</T>
+                            </Text>
+                        </span>
+                    </button>
                 );
             })}
-        </Box>
+        </div>
     );
 }
 
@@ -80,7 +73,7 @@ export default function ViewTypeChooser({ open, onClose, current, onSelect }: Vi
     const t = useT();
     return (
         <Modal open={open} label={t('Choose a view type')} size="md" onApply={onClose} onClose={onClose}>
-            <Box sx={{ p: 2 }}>
+            <div className={styles.dialogBody}>
                 <ViewTypeTileGrid
                     current={current}
                     onSelect={(kind) => {
@@ -88,7 +81,7 @@ export default function ViewTypeChooser({ open, onClose, current, onSelect }: Vi
                         onClose();
                     }}
                 />
-            </Box>
+            </div>
         </Modal>
     );
 }

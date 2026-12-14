@@ -1,17 +1,5 @@
 import type { IEntity, IValues } from 'herp-types';
-import { Button, Text } from "herp-ui";
-import {
-    Box,
-    Chip,
-    List,
-    ListItemButton,
-    ListItemText,
-    TextField,
-    ToggleButton,
-    ToggleButtonGroup,
-} from '@mui/material';
-import VisibilityIcon from '@mui/icons-material/Visibility';
-import ViewModuleIcon from '@mui/icons-material/ViewModule';
+import { Button, Chip, Icon, IconButton, List, ListItem, ListItemButton, ListItemText, Text, TextField } from "herp-ui";
 import { useEffect, useMemo, useState } from 'react';
 import useContent from '../../../../utils/useContent';
 import useContentById from '../../../../utils/useContentById';
@@ -24,11 +12,15 @@ import {
     useDisplayPreviewActions,
     type DisplayPreviewMode,
 } from './DisplayPreviewContext';
+import { PreviewModeToggle } from '../_shared/toolbar/PreviewModeToggle';
 import u from "../../../../ui/layout/utils.module.css";
+import styles from './DisplayPreviewControls.module.css';
 
 /**
  * @file Header controls of the display designer preview: the structure / preview toggle and the
- * content picker. The picker lists the entity's records under the bundle name.
+ * content picker. The picker lists the entity's records under the bundle name. Built on herp-ui
+ *: the kit Chip cannot be clicked and removed at once, so the picked content's
+ * clear button sits beside it.
  */
 
 /**
@@ -74,40 +66,33 @@ export function DisplayPreviewControls({ entity }: { entity: IEntity }) {
 
     return (
         <>
-            <ToggleButtonGroup
-                size="small"
-                exclusive
+            <PreviewModeToggle
                 value={mode}
-                onChange={(_, next: DisplayPreviewMode | null) => {
-                    if (!next) return;
+                onChange={(next: DisplayPreviewMode) => {
                     setMode(next);
                     // Switching to preview without a picked content → open the
                     // picker straight away. Otherwise the user lands on a
                     // canvas that still shows structure (no values to render).
                     if (next === 'preview' && !contentId) setPickerOpen(true);
                 }}
-                sx={{ mr: 0.5 }}
-            >
-                <ToggleButton value="structure" sx={{ textTransform: 'none', py: 0.25 }}>
-                    <ViewModuleIcon sx={{ fontSize: 16, mr: 0.5 }} />
-                    Structure
-                </ToggleButton>
-                <ToggleButton value="preview" sx={{ textTransform: 'none', py: 0.25 }}>
-                    <VisibilityIcon sx={{ fontSize: 16, mr: 0.5 }} />
-                    Preview
-                </ToggleButton>
-            </ToggleButtonGroup>
-            <Chip
-                size="small"
-                variant="outlined"
-                color={contentId ? 'primary' : 'default'}
-                label={pickedValues
-                    ? (getLabel(pickedValues) || contentId)
-                    : 'Pick content…'}
-                onClick={() => setPickerOpen(true)}
-                onDelete={contentId ? handleClearContent : undefined}
-                sx={{ maxWidth: 220 }}
             />
+            <span className={styles.content}>
+                <Chip
+                    size="small"
+                    variant="outlined"
+                    color={contentId ? 'primary' : 'default'}
+                    className={styles.contentChip}
+                    label={pickedValues
+                        ? (getLabel(pickedValues) || contentId)
+                        : 'Pick content…'}
+                    onClick={() => setPickerOpen(true)}
+                />
+                {contentId && (
+                    <IconButton size="small" aria-label="Clear preview content" onClick={handleClearContent}>
+                        <Icon name="close" size="sm" />
+                    </IconButton>
+                )}
+            </span>
             <DisplayContentPickerModal
                 open={pickerOpen}
                 entity={entity}
@@ -154,22 +139,22 @@ function DisplayContentPickerModal({
 
     return (
         <Modal open={open} label="Pick preview content" size="sm" onApply={onClose} onClose={onClose}>
-            <Box sx={{ p: 2 }}>
+            <div className={styles.picker}>
                 <TextField
                     size="small"
-                    fullWidth
+                    className={styles.pickerGap}
                     placeholder="Search…"
+                    aria-label="Search"
                     value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    sx={{ mb: 1 }}
+                    onValueChange={setSearch}
                     autoFocus
                 />
                 {currentContentId && (
-                    <Box sx={{ mb: 1 }}>
+                    <div className={styles.pickerGap}>
                         <Button size="small" onClick={() => onSelect(undefined)}>
                             Clear selection
                         </Button>
-                    </Box>
+                    </div>
                 )}
                 {isFetching && (
                     <Text className={u.p1} variant="body2" color="muted">
@@ -181,23 +166,24 @@ function DisplayContentPickerModal({
                         {search ? 'No matching content.' : `No content for ${bundleName}/${entity.name} yet.`}
                     </Text>
                 )}
-                <List dense sx={{ maxHeight: 400, overflow: 'auto' }}>
+                <List dense className={styles.pickerList}>
                     {visible.map((c) => {
                         const id = String(c._hid);
                         const label = getLabel(c) || id;
                         const isCurrent = id === currentContentId;
                         return (
-                            <ListItemButton
-                                key={id}
-                                selected={isCurrent}
-                                onClick={() => onSelect(id)}
-                            >
-                                <ListItemText primary={label} secondary={id} />
-                            </ListItemButton>
+                            <ListItem key={id}>
+                                <ListItemButton
+                                    selected={isCurrent}
+                                    onClick={() => onSelect(id)}
+                                >
+                                    <ListItemText primary={label} secondary={id} />
+                                </ListItemButton>
+                            </ListItem>
                         );
                     })}
                 </List>
-            </Box>
+            </div>
         </Modal>
     );
 }

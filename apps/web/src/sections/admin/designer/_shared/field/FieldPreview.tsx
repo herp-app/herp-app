@@ -1,7 +1,6 @@
 import type { IField, IFieldMultiple, IFieldWidget, ISchema, IValues } from 'herp-types';
 import { Text } from "herp-ui";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Box } from '@mui/material';
 import { FormValidationModes } from 'herp-types';
 import { capitalizeFirstLetter, getHid, isOfType } from '../../../../../utils/helper';
 import fieldDisplayWidgets, { getDisplayWidgetById } from '../../../../../components/fields/displayWidgets';
@@ -11,6 +10,7 @@ import Form from '../../../../../components/forms/Form';
 import type { FormActionRef } from '../../../../../components/forms/FormAction';
 import { resolveLabelPlacement } from 'herp-types/utils';
 import { FieldPresentationScope, toLabelPlacement, useFieldPresentation } from '../../../../../components/fields/fieldPresentation';
+import styles from './FieldPreview.module.css';
 
 /**
  * @file Reusable single-field preview.
@@ -39,7 +39,8 @@ import { FieldPresentationScope, toLabelPlacement, useFieldPresentation } from '
  *
  * Pair with `<PreviewSlot>` when the consumer expects to switch the chosen
  * widget on the same field — see `PreviewSlot` for the unmount/remount race
- * mitigation.
+ * mitigation. Its own boxes (the empty slot between two mounts, the fallback) are CSS-module
+ * classes (herp-ui).
  */
 
 export type FieldPreviewMode = 'input' | 'display';
@@ -93,7 +94,7 @@ export function PreviewSlot(props: { slotKey: string } & FieldPreviewProps) {
         return () => cancelAnimationFrame(raf);
     }, [slotKey, shownKey]);
 
-    if (!shownKey) return <Box sx={{ minHeight: 50 }} />;
+    if (!shownKey) return <div className={styles.slotPlaceholder} />;
     return <FieldPreview key={shownKey} {...rest} />;
 }
 
@@ -308,11 +309,11 @@ class PreviewErrorBoundary extends React.Component<
     render() {
         if (this.state.error) {
             return (
-                <Box sx={{ p: 2, border: 1, borderColor: 'divider', borderStyle: 'dashed', borderRadius: 1, bgcolor: 'background.default', textAlign: 'center' }}>
+                <div className={styles.fallback}>
                     <Text variant="body2" color="muted">
                         Preview not available — {this.state.error}
                     </Text>
-                </Box>
+                </div>
             );
         }
         return this.props.children;

@@ -5,6 +5,7 @@ import { render, fireEvent } from '@testing-library/react';
 import type { IFieldPercentage, IFieldsInputWidgetProps, IFieldWidget, IFormState, IValues } from 'herp-types';
 
 import FieldPercentageDefault from './FieldPercentageDefault';
+import { FieldPresentationScope } from '../../fieldPresentation';
 
 // The decimal separator comes from the translation; tests switch it per case.
 const i18n = vi.hoisted(() => ({ decimalSeparator: '.' }));
@@ -31,7 +32,7 @@ const FIELD = {
     optional: true,
 } as unknown as IFieldPercentage;
 
-function renderWidget(value: number | null) {
+function renderWidget(value: number | null, options: { externalLabel?: boolean } = {}) {
     const onChange = vi.fn();
     const onBlur = vi.fn();
     const props: Props = {
@@ -55,7 +56,10 @@ function renderWidget(value: number | null) {
         error: null,
         errorShow: false,
     };
-    const view = render(<FieldPercentageDefault {...props} />);
+    const widget = <FieldPercentageDefault {...props} />;
+    const view = render(options.externalLabel
+        ? <FieldPresentationScope labelPlacement="left" externalLabel>{widget}</FieldPresentationScope>
+        : widget);
     const input = view.container.querySelector('input') as HTMLInputElement;
     return { ...view, input, onChange, onBlur, props };
 }
@@ -136,5 +140,23 @@ describe('FieldPercentageDefault', () => {
         const { input, onChange } = renderWidget(0.19);
         fireEvent.change(input, { target: { value: '' } });
         expect(onChange).toHaveBeenCalledWith(null, ['discount']);
+    });
+
+    it('can drop its own label for a left label row', () => {
+        expect(FieldPercentageDefault.labelPlacement).toBe('inherit');
+    });
+
+    it('shows its label above the input on its own', () => {
+        const { container, input } = renderWidget(0.19);
+        expect(container.textContent).toContain('Discount');
+        expect(input.id).toBe('Field.123');
+    });
+
+    it('leaves the label to a left label row and keeps the percent sign', () => {
+        const { container, input } = renderWidget(0.19, { externalLabel: true });
+        // The row's <label htmlFor> names the input by the field hid.
+        expect(input.id).toBe('Field.123');
+        expect(container.textContent).not.toContain('Discount');
+        expect(container.textContent).toContain('%');
     });
 });

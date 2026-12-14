@@ -98,7 +98,7 @@ function FieldNumberDefault(props: IFieldsInputWidgetProps<number, IFieldNumber>
             label={label}
             hideLabel={externalLabel}
             size={compact ? "small" : undefined}
-            disabled={isFieldInputDisabled(field, formConfiguration)}
+            locked={isFieldInputDisabled(field, formConfiguration)}
             required={!field.optional}
             error={invalid}
             helperText={helperText || undefined}

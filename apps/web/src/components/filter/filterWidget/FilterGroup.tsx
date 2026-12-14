@@ -1,12 +1,13 @@
 import { memo, useCallback, useMemo } from "react";
 import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { Box, Button, IconButton, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
+import { Box, Button, IconButton, Typography } from "@mui/material";
+import { ToggleGroup } from "herp-ui";
 import { Add, Close } from "@mui/icons-material";
 import { useFilterWidgetContext } from "./FilterWidgetContext";
 import FilterGroupItem from "./FilterGroupItem";
 import type { FilterGroup as FilterGroupType } from "./types";
-import T from "../../translation/Translation";
+import T, { useT } from "../../translation/Translation";
 
 type Props = {
     group: FilterGroupType;
@@ -14,6 +15,7 @@ type Props = {
 };
 
 const FilterGroup = memo(function FilterGroup({group, isRoot}: Props) {
+    const t = useT();
     const {dispatch} = useFilterWidgetContext();
 
     const {setNodeRef} = useDroppable({
@@ -23,8 +25,8 @@ const FilterGroup = memo(function FilterGroup({group, isRoot}: Props) {
 
     const childIds = useMemo(() => group.children.map(c => c.id), [group.children]);
 
-    const handleOperatorChange = useCallback((_: unknown, newOp: "and" | "or" | null) => {
-        if (newOp) dispatch({type: "SET_GROUP_OPERATOR", groupId: group.id, operator: newOp});
+    const handleOperatorChange = useCallback((newOp: "and" | "or") => {
+        dispatch({type: "SET_GROUP_OPERATOR", groupId: group.id, operator: newOp});
     }, [dispatch, group.id]);
 
     const handleAddCondition = useCallback(() => {
@@ -52,15 +54,13 @@ const FilterGroup = memo(function FilterGroup({group, isRoot}: Props) {
             backgroundColor: isRoot ? "transparent" : "action.hover",
         }}>
             <Box sx={{display: "flex", alignItems: "center", gap: 1, mb: 1}}>
-                <ToggleButtonGroup
+                <ToggleGroup<"and" | "or">
+                    options={[{ value: "and", label: t("AND") }, { value: "or", label: t("OR") }]}
                     value={group.operator}
-                    exclusive
-                    onChange={handleOperatorChange}
+                    onValueChange={handleOperatorChange}
                     size="small"
-                >
-                    <ToggleButton value="and" sx={{px: 1.5, py: 0.25, fontSize: 12}}><T>AND</T></ToggleButton>
-                    <ToggleButton value="or" sx={{px: 1.5, py: 0.25, fontSize: 12}}><T>OR</T></ToggleButton>
-                </ToggleButtonGroup>
+                    aria-label={t("Operator")}
+                />
 
                 {!isRoot && (
                     <IconButton size="small" onClick={handleRemove} sx={{ml: "auto"}}>

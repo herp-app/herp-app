@@ -6,6 +6,9 @@ import {
     modalStackAtom, registerModalAtom, unregisterModalAtom, updateModalAtom,
     type ModalSize,
 } from './modalStore';
+import { CentredModalContext } from './centredModalContext';
+import { DockEntryContext } from './dockEntryContext';
+import { InlineRecordContext } from './inlineRecordContext';
 
 export interface ModalProps {
     /** When true the modal is pushed onto the global stack. Controlled by the
@@ -87,7 +90,16 @@ export function Modal({
     }, [open, id, label, size, applyLabel, showApply, showClose, closeOnBackdrop, actions, update]);
 
     if (!open || !container) return null;
-    return createPortal(children, container);
+    // Content of a centred modal: a record window opened from here stays centred (see RecordWindow),
+    // and a form in it is in no column window and below no field.
+    return createPortal(
+        <CentredModalContext.Provider value>
+            <DockEntryContext.Provider value={null}>
+                <InlineRecordContext.Provider value={null}>{children}</InlineRecordContext.Provider>
+            </DockEntryContext.Provider>
+        </CentredModalContext.Provider>,
+        container,
+    );
 }
 
 /** Imperative escape hatch for callers without a JSX anchor. Returns `open`

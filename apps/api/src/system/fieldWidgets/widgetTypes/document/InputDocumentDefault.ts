@@ -82,7 +82,7 @@ const InputDocumentDefault: IFieldWidgetType = {
                                 optional: true,
                                 reference: { type: "FieldWidget" },
                             },
-                            // Read widget, label placement and visibility condition, as in the
+                            // Read widget, label placement, visibility condition and container, as in the
                             // `layouts` slots of forms and displays.
                             ...buildSlotOverrideFields({
                                 displayWidget: "Field__reference.6afe9f8ff189a9e5e6dc55fc",
@@ -90,6 +90,9 @@ const InputDocumentDefault: IFieldWidgetType = {
                                 condition: "Field__document.6afe9f90397732bd75d6b1c3",
                                 conditionFilter: "Field__string.6afe9f90cce3381a8f3c4103",
                                 conditionSource: "Field__enumeration.6afe9f904c288923c08db53a",
+                                parent: "Field__document.6b14763244b5c20a41a00d5b",
+                                parentPlacement: "Field__string.6b14ef8f44a62326d023c5a8",
+                                parentSlot: "Field__string.6b1485a31c8275f9e59566c7",
                             }),
                         },
                     },

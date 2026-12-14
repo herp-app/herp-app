@@ -1,7 +1,4 @@
 import type { IView, IViewTableBlockSettings, IValues, IEntity, ISavedViewFilter, ViewTypeKey } from 'herp-types';
-import { Button } from "herp-ui";
-import { Box, Typography } from '@mui/material';
-import SaveIcon from '@mui/icons-material/Save';
 import { useCallback, useMemo, useState } from 'react';
 import { queryClient } from '../../../../Initializer';
 import Section from '../../../../ui/section/Section';
@@ -11,6 +8,8 @@ import SidebarRight from '../../../../ui/SidebarRight';
 import T from '../../../../components/translation/Translation';
 import { useChanges, useDesignerSave } from '../_shared/save/DesignerSave';
 import { DesignerHistoryButtons } from '../_shared/history/DesignerHistoryButtons';
+import { DesignerSaveButton, DesignerToolbar } from '../_shared/toolbar/DesignerToolbar';
+import frame from '../_shared/frame/DesignerFrame.module.css';
 import DesignerSaveModal, { type SaveAction } from '../_shared/save/DesignerSaveModal';
 import { DataContextProvider } from '../../../../app/dataContext/DataContext';
 import { ViewSync } from './ViewSync';
@@ -19,7 +18,6 @@ import ViewSidebar from './ViewSidebar';
 import ViewTypeChooser, { ViewTypeTileGrid } from './ViewTypeChooser';
 import { VIEW_TYPE_DESIGNER_KEYS, designerViewTypeKeyOf } from './viewTypeDesigner';
 import { VIEW_TYPE_EDITORS } from './viewTypeEditors';
-import outer from "../../../../ui/spacing/outerSpacing.module.css";
 
 /**
  * @file Inner part of the view designer. It has the live preview of the view and the
@@ -199,23 +197,10 @@ export function ViewDesignerInner({
             <SectionHeader
                 title={editedView.label || 'View Designer'}
                 actions={
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                    <DesignerToolbar>
                         <DesignerHistoryButtons />
-                        <Button
-                            size="small"
-                            variant="contained"
-                            startIcon={<SaveIcon />}
-                            disabled={!hasChanges}
-                            onClick={() => setSaveModalOpen(true)} className={outer.ml1}
-                        >
-                            <T>Save</T>
-                            {hasChanges && (
-                                <Typography component="span" variant="caption" sx={{ ml: 0.5, opacity: 0.85 }}>
-                                    ({pendingChanges.length})
-                                </Typography>
-                            )}
-                        </Button>
-                    </Box>
+                        <DesignerSaveButton disabled={!hasChanges} count={pendingChanges.length} onClick={() => setSaveModalOpen(true)} />
+                    </DesignerToolbar>
                 }
             />
             <SectionContent>
@@ -232,13 +217,13 @@ export function ViewDesignerInner({
                     onSuccess={handleSaveSuccess}
                 />
 
-                <Box sx={{ display: 'flex', height: '100%', m: -2 }}>
-                    <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                <div className={frame.body}>
+                    <div className={frame.main}>
                         <SidebarRight
                             id="viewDesignerSidebar"
                             open={true}
                             sidebar={
-                                <Box onMouseDown={(e) => e.stopPropagation()} sx={{ p: 1 }}>
+                                <div className={frame.sidebarContent} onMouseDown={(e) => e.stopPropagation()}>
                                     <ViewSidebar
                                         view={editedView}
                                         onChangeViewType={() => setChooserOpen(true)}
@@ -257,20 +242,20 @@ export function ViewDesignerInner({
                                         }}
                                         onMetadataChange={handleMetadataChange}
                                     />
-                                </Box>
+                                </div>
                             }
                         >
-                            <Box sx={{ flexGrow: 1, overflow: 'auto', height: '100%', p: 2 }}>
+                            <div className={frame.canvasPadded}>
                                 {currentKind
                                     /* `key` re-mounts the preview on a viewType
                                         switch so the ViewProvider's one-shot
                                         init runs against the new shape. */
                                     ? <ViewPreview key={currentKind} view={editedView} />
                                     : <ViewTypeTileGrid onSelect={handleViewTypeSelect} />}
-                            </Box>
+                            </div>
                         </SidebarRight>
-                    </Box>
-                </Box>
+                    </div>
+                </div>
             </SectionContent>
         </Section>
         <ViewSync view={editedView} loadedView={loadedView} viewHid={viewHid} />

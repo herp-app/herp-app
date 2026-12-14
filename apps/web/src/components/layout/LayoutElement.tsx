@@ -13,6 +13,7 @@ import LayoutPageArea from './LayoutPageArea';
 import { useLayoutVisibilityContext } from './LayoutVisibility';
 import { useLayoutSlotState } from './LayoutSlotState';
 import { FieldPresentationProvider } from '../fields/fieldPresentation';
+import { useSingleColumnLayout } from './singleColumnLayout';
 import styles from './LayoutElement.module.css';
 
 /**
@@ -80,13 +81,16 @@ export function slotPresentationProposal(
 /** The box of a slot: a plain div styled by a CSS Module, never a MUI box, so a slot costs no style
  *  work on a render. The `inline` row and the auto-fit grid of `minColumnWidth` come from
  *  `slotModuleBox` (the designer canvas draws them too); the grid by columns gets its columns as
- *  `--slot-columns`, an aligned stack is a flex column, and a plain stack is a bare div. A plain
+ *  `--slot-columns`, an aligned stack is a flex column, and a plain stack is a bare div (a flex
+ *  column when it sets a gap). A plain
  *  stack and a grid by columns are herp-ui FieldRowLists, which draw the lines between their field
  *  rows. Every branch carries `data-slot`, so a container (a `strip` wrapper) can
- *  address the slot's items. */
+ *  address the slot's items. Where one column is asked for (`SingleColumnLayout`) the grids are
+ *  stacks. */
 function LayoutSlotContainer({ data, emptied, children }: { data: ILayoutSlotData; emptied?: boolean; children: ReactNode }): ReactElement {
     const align = data.align;
-    const moduleBox = slotModuleBox(data);
+    const singleColumn = useSingleColumnLayout();
+    const moduleBox = singleColumn && data.layout === 'grid' ? undefined : slotModuleBox(data);
     // Hidden, never removed: see the file comment.
     const hidden = emptied || undefined;
     if (moduleBox) {
@@ -96,7 +100,7 @@ function LayoutSlotContainer({ data, emptied, children }: { data: ILayoutSlotDat
             </div>
         );
     }
-    if (data.layout === 'grid' && data.columns) {
+    if (data.layout === 'grid' && data.columns && !singleColumn) {
         const columns = data.columns.map((c) => `${c.span}fr`).join(' ');
         return (
             <FieldRowList className={slotClassName(styles.columns, data.gap)} hidden={hidden} data-slot="" data-slot-layout="columns" data-align={align} style={{ '--slot-columns': columns } as CSSProperties}>
@@ -109,6 +113,11 @@ function LayoutSlotContainer({ data, emptied, children }: { data: ILayoutSlotDat
     // the default keeps full-width stacked children.
     if (align) {
         return <div className={styles.alignedStack} hidden={hidden} data-slot="" data-slot-layout="alignedStack" data-align={align}>{children}</div>;
+    }
+    // A plain stack keeps the gap it asks for (cards placed one below the other); without one it
+    // stays the bare list of field rows.
+    if (data.gap) {
+        return <FieldRowList className={slotClassName(styles.stack, data.gap)} hidden={hidden} data-slot="" data-slot-layout="stack">{children}</FieldRowList>;
     }
     return <FieldRowList hidden={hidden} data-slot="">{children}</FieldRowList>;
 }

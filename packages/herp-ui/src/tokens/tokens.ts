@@ -60,7 +60,8 @@ export const herpTokens = {
             controlHeightLarge: "40px",
             /** Widest a tooltip grows before it wraps. */
             tooltipMaxWidth: "300px",
-            /** Avatar diameters: small for presence and collaboration, medium default, large for headers. */
+            /** Avatar diameters: xsmall on a field's label line (presence), small for collaboration, medium default, large for headers. */
+            avatarXsmall: "20px",
             avatarSmall: "24px",
             avatarMedium: "32px",
             avatarLarge: "40px",
@@ -92,6 +93,11 @@ export const herpTokens = {
             hairline: "1px",
             /** Narrowest menu and popover. */
             popupMinWidth: "180px",
+            /** A node on a flow canvas (workflow designer): narrowest and widest before the title wraps. */
+            flowNodeMinWidth: "200px",
+            flowNodeMaxWidth: "280px",
+            /** The icon square of a flow node. */
+            flowNodeIcon: "32px",
             /** Width of the DateRangeField's popover and of a seconds field beside a picker. */
             rangePanelWidth: "360px",
             secondsFieldWidth: "88px",

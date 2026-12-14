@@ -215,18 +215,18 @@ describe("the widgets of read-only fields", () => {
     type TagsProps = React.ComponentProps<typeof FieldMultipleEnumerationTags>;
     type MarkdownProps = React.ComponentProps<typeof FieldStringMarkdown>;
 
-    it("renders a read-only string field disabled, but not in a search form", () => {
+    it("renders a read-only string field locked (read-only input), but not in a search form", () => {
         const email = profile.email;
         const { unmount } = render(<FieldStringDefault {...inputProps<StringProps>(readOnly(email), "a@example.com")} />);
-        expect((screen.getByRole("textbox") as HTMLInputElement).disabled).toBe(true);
+        expect((screen.getByRole("textbox") as HTMLInputElement).readOnly).toBe(true);
         unmount();
 
         const search = render(<FieldStringDefault {...inputProps<StringProps>(readOnly(email), "a@example.com", "search")} />);
-        expect((screen.getByRole("textbox") as HTMLInputElement).disabled).toBe(false);
+        expect((screen.getByRole("textbox") as HTMLInputElement).readOnly).toBe(false);
         search.unmount();
 
         render(<FieldStringDefault {...inputProps<StringProps>(email, "a@example.com")} />);
-        expect((screen.getByRole("textbox") as HTMLInputElement).disabled).toBe(false);
+        expect((screen.getByRole("textbox") as HTMLInputElement).readOnly).toBe(false);
     });
 
     it("renders a read-only markdown field with no editable surface and its pill button disabled", async () => {
@@ -267,14 +267,14 @@ describe("the widgets of read-only fields", () => {
         expect(screen.getByRole("listbox")).toBeTruthy();
     });
 
-    it("renders a long read-only enumeration's search input disabled", () => {
+    it("renders a long read-only enumeration's search input locked", () => {
         const country = enumeration("country", 20);
         const { unmount } = render(<FieldEnumerationDefault {...inputProps<EnumerationProps>(readOnly(country), "k1")} />);
-        expect((screen.getByRole("combobox") as HTMLInputElement).disabled).toBe(true);
+        expect((screen.getByRole("combobox") as HTMLInputElement).readOnly).toBe(true);
         unmount();
 
         render(<FieldEnumerationDefault {...inputProps<EnumerationProps>(country, "k1")} />);
-        expect((screen.getByRole("combobox") as HTMLInputElement).disabled).toBe(false);
+        expect((screen.getByRole("combobox") as HTMLInputElement).readOnly).toBe(false);
     });
 
     it("offers no tag to delete on a read-only tags field", () => {
@@ -284,7 +284,7 @@ describe("the widgets of read-only fields", () => {
         const { container, unmount } = render(<FieldMultipleEnumerationTags {...inputProps<TagsProps>(readOnly(userType), ["k0", "k2"])} />);
         expect(container.querySelectorAll("[data-variant][data-size='small']")).toHaveLength(2);
         expect(removeButtons(container)).toHaveLength(0);
-        expect((screen.getByRole("combobox") as HTMLInputElement).disabled).toBe(true);
+        expect((screen.getByRole("combobox") as HTMLInputElement).readOnly).toBe(true);
         unmount();
 
         const writable = render(<FieldMultipleEnumerationTags {...inputProps<TagsProps>(userType, ["k0", "k2"])} />);

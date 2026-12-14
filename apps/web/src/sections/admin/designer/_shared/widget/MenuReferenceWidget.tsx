@@ -1,7 +1,5 @@
 import type { IFieldReference, IFieldsInputWidgetProps, IFieldWidget, IMenu } from 'herp-types';
-import { Button, IconButton } from "herp-ui";
-import { Box, InputAdornment, TextField } from '@mui/material';
-import ClearIcon from '@mui/icons-material/Clear';
+import { Button, Icon, IconButton, TextField } from "herp-ui";
 import React from 'react';
 import useConfiguration from '../../../../../utils/useConfiguration';
 import { getHid } from '../../../../../utils/helper';
@@ -13,6 +11,7 @@ import { isFieldInputDisabled } from '../../../../../components/fields/FieldUtil
  * @file Admin input widget for a Menu reference: the selected menu's label plus a "Choose" button
  * opening the MenuChooser tree. Not a generically registered input widget — wired only as a
  * `componentByPath` override (EntityForm's `defaultMenu`, the workflow navigate node's `menu`).
+ * Built on herp-ui: a read-only kit TextField with clear and choose at its end.
  */
 
 /**
@@ -36,33 +35,30 @@ export default function MenuReferenceWidget(
     const label = selected ? t(selected.label) : selectedHid;
 
     return (
-        <Box>
+        <div>
             <TextField
-                fullWidth
                 label={t(field.label ?? 'Menu')}
                 value={label}
                 placeholder={t('No menu selected')}
                 error={!!error && errorShow}
                 helperText={errorShow ? error : undefined}
                 disabled={disabled}
+                readOnly
                 onClick={disabled ? undefined : () => setOpen(true)}
-                InputProps={{
-                    readOnly: true,
-                    endAdornment: disabled ? undefined : (
-                        <InputAdornment position="end">
-                            {selectedHid && (
-                                <IconButton
-                                    size="small"
-                                    aria-label="clear"
-                                    onClick={(e) => { e.stopPropagation(); onChange(''); }}
-                                >
-                                    <ClearIcon fontSize="small" />
-                                </IconButton>
-                            )}
-                            <Button size="small" onClick={() => setOpen(true)}>{t('Choose')}</Button>
-                        </InputAdornment>
-                    ),
-                }}
+                endAdornment={disabled ? undefined : (
+                    <>
+                        {selectedHid && (
+                            <IconButton
+                                size="small"
+                                aria-label="clear"
+                                onClick={(e) => { e.stopPropagation(); onChange(''); }}
+                            >
+                                <Icon name="clear" size="md" />
+                            </IconButton>
+                        )}
+                        <Button size="small" onClick={() => setOpen(true)}>{t('Choose')}</Button>
+                    </>
+                )}
             />
             <MenuChooser
                 open={open}
@@ -71,6 +67,6 @@ export default function MenuReferenceWidget(
                 onSelect={(hid) => onChange(hid)}
                 title="Select default menu"
             />
-        </Box>
+        </div>
     );
 }

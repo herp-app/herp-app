@@ -1,0 +1,38 @@
+/**
+ * @file Styles of a page with a right sidebar: the row fills the section without its padding, the
+ * page scrolls with the section padding, the sidebar has its kept width (`--sidebar-width`), the
+ * paper surface and a divider on its left, is positioned for the resize handle and scrolls in an
+ * inner box with the same padding.
+ */
+
+.root {
+    display: flex;
+    height: calc(100% + 2 * var(--herp-space-2));
+    margin: calc(-1 * var(--herp-space-2));
+}
+
+.page {
+    flex: 1 1 auto;
+    box-sizing: border-box;
+    min-width: 0;
+    height: 100%;
+    padding: var(--herp-space-2);
+    overflow: auto;
+}
+
+.sidebar {
+    position: relative;
+    flex-shrink: 0;
+    box-sizing: border-box;
+    width: var(--sidebar-width);
+    height: 100%;
+    border-left: 1px solid var(--herp-color-divider);
+    background-color: var(--herp-color-surface-paper);
+}
+
+.scroll {
+    box-sizing: border-box;
+    height: 100%;
+    padding: var(--herp-space-2);
+    overflow: auto;
+}

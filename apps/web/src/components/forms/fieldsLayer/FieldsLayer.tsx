@@ -3,7 +3,10 @@ import type { IFormOverrides } from "../FormInterfaces";
 import { Box } from "@mui/material";
 import React, { useMemo } from "react";
 import Layout, { LayoutRailPage } from "../../layout/Layout";
-import { useFormLayouts } from "../formContext/FormContext";
+import { useFormConfiguration, useFormInitialValues, useFormLayouts } from "../formContext/FormContext";
+import { get } from "lodash";
+import { isFieldInputDisabled } from "../../fields/FieldUtils";
+import isEmptyValue from "../../../utils/isEmptyValue";
 import Field from "./Field";
 import { PageAreaTargetProvider, usePageAreaTargets } from "../../../ui/section/PageAreaTargetContext";
 
@@ -14,7 +17,10 @@ import { PageAreaTargetProvider, usePageAreaTargets } from "../../../ui/section/
  * layout, the fields see no page-area targets, like inside a `Layout`: a layout nested in a field
  * never renders into the page header or the page's sidebar rail. For a host that shows no page of
  * its own (`railPage`, the form of a kanban card) the stacked fields are the page section of the
- * host's rail, as the page of a layout would be.
+ * host's rail, as the page of a layout would be. On the top layer a field nobody can fill here (locked
+ * or computed: `isFieldInputDisabled`) and stored empty counts as empty, so the layout hides it and
+ * counts it in its card's "+N empty", as a display does (designer, 2026-11-25); such a field never
+ * changes while the form is open, so its initial value decides.
  */
 
 type WrapperComponent = (props: {children: React.ReactElement }) => React.ReactElement
@@ -40,6 +46,8 @@ export default function FieldsLayer (props: Props) {
     const {schema, layoutElementId, widgetLayout, fieldWrapper, listWrapper, overrides} = props;
     const path = props.path ? props.path : [];
     const layouts = useFormLayouts();
+    const formConfiguration = useFormConfiguration();
+    const initialValues = useFormInitialValues();
 
     const Wrapper: WrapperComponent = useMemo(() => listWrapper ? listWrapper : (props: {children: React.ReactElement}) => <Box sx={{width: "100%"}}>{props.children}</Box>, [listWrapper]);
 
@@ -63,9 +71,10 @@ export default function FieldsLayer (props: Props) {
                 hid: field._hid,
                 key,
                 component: fieldWrapper ? fieldWrapper({children: fieldElement, path: fieldPath}) : fieldElement,
+                empty: !layoutElementId && isFieldInputDisabled(field, formConfiguration) && isEmptyValue(field, get(initialValues, fieldPath)),
             };
         });
-    }, [schema, pathKey, overrides, fieldWrapper]);
+    }, [schema, pathKey, overrides, fieldWrapper, layoutElementId, formConfiguration, initialValues]);
     
     // Top-level FieldsLayer (no layoutElementId) → form-level layout.
     // Nested FieldsLayer (layoutElementId set by FieldDocumentDefault /

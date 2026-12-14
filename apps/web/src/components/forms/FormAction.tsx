@@ -261,12 +261,10 @@ const FormAction = forwardRef((props: Props, ref: React.Ref<FormActionRef>) => {
         hasUserEdits: () => Object.values(renderedFields).some((field) => (field?.edits?.length ?? 0) > 0),
     }));
 
-    if (ref) {
-        return null;
-    }
-
     // Explicit opt-out for hosts that persist through onChange (e.g. the
-    // designer sidebars) — the Save button would be dead UI there.
+    // designer sidebars) and for callers that take the action through the
+    // Form's `actionRef` — the Save button would be dead UI there. The ref
+    // alone says nothing: the Form always holds one for "Save changes?".
     if (showSaveButton === false) {
         return null;
     }

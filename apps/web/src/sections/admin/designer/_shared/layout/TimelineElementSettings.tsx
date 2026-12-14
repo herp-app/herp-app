@@ -1,11 +1,11 @@
 import type { IElementTimelineVariant, ITimeline } from 'herp-types';
-import { Text } from "herp-ui";
-import { Box, MenuItem, TextField } from '@mui/material';
+import { Select, Text } from "herp-ui";
 import type IDataContextAdmin from '../../../IDataContextAdmin';
 import useConfiguration from '../../../../../utils/useConfiguration';
 import { getHid, isHidOrTempId } from '../../../../../utils/helper';
 import { useDataContextById } from '../../../../../app/dataContext/DataContext';
 import u from "../../../../../ui/layout/utils.module.css";
+import panel from "../panel/DesignerPanel.module.css";
 
 /**
  * @file Settings panel of a placed timeline element. It picks the timeline from the timelines of the
@@ -40,26 +40,22 @@ export function TimelineElementSettings({
     const options = timelines?.data ?? [];
 
     return (
-        <Box sx={{ p: 1 }}>
+        <div className={panel.panel}>
             <Text className={`${u.px1} ${u.pt1}`} variant="subtitle2">Timeline Element</Text>
-            <Box sx={{ p: 1 }}>
-                <TextField
-                    select
-                    fullWidth
+            <div className={panel.panel}>
+                <Select
                     size="small"
                     label="Timeline"
-                    value={options.some((t) => String(t._hid) === current) ? current : ''}
-                    onChange={(e) => onChange({ ...value, timelineReference: e.target.value as IElementTimelineVariant['timelineReference'] })}
+                    value={options.some((t) => String(t._hid) === current) ? current : null}
+                    onValueChange={(next) => { if (next) onChange({ ...value, timelineReference: next as IElementTimelineVariant['timelineReference'] }); }}
+                    options={options.map((t) => ({ value: String(t._hid), label: t.label || t.name }))}
+                    placeholder={options.length === 0 ? 'No timelines' : undefined}
+                    disabled={options.length === 0}
                     helperText={isHidOrTempId(entityHid)
                         ? 'Timelines targeting this entity'
                         : 'All timelines (no entity context)'}
-                >
-                    {options.length === 0 && <MenuItem value="" disabled>No timelines</MenuItem>}
-                    {options.map((t) => (
-                        <MenuItem key={String(t._hid)} value={String(t._hid)}>{t.label || t.name}</MenuItem>
-                    ))}
-                </TextField>
-            </Box>
-        </Box>
+                />
+            </div>
+        </div>
     );
 }

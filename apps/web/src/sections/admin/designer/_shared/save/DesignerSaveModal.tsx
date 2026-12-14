@@ -1,14 +1,6 @@
-import {
-    Box,
-    FormControlLabel,
-    Radio,
-    RadioGroup,
-    Typography,
-} from '@mui/material';
-import { Button, LinearProgress } from "herp-ui";
-import CheckCircleIcon from '@mui/icons-material/CheckCircle';
-import ErrorIcon from '@mui/icons-material/Error';
-import HourglassEmptyIcon from '@mui/icons-material/HourglassEmpty';
+// The kit has no Radio yet (README status: open), so the "Next steps" choice stays MUI for now.
+import { FormControlLabel, Radio, RadioGroup } from '@mui/material';
+import { Alert, AlertTitle, Button, Text } from "herp-ui";
 import { useEffect, useMemo, useRef, useState } from 'react';
 import T, { useT } from '../../../../../components/translation/Translation';
 import { Modal } from '../../../../../app/modal/Modal';
@@ -17,6 +9,14 @@ import { useFieldMigrationDecisions } from './fieldMigration/useFieldMigrationDe
 import {
     SAVE_ORDER, type ResourceType, type SaveResult,
 } from './references';
+import { SaveProgressView, type SaveProgressGroup } from './SaveProgressView';
+import dialog from './SaveDialog.module.css';
+
+/**
+ * @file Save dialog of the form, display and dashboard designers: runs the save, shows its progress
+ * (shared `SaveProgressView`), asks to ignore or stop on an error (kit Alert) and offers the next
+ * steps after success. Built on herp-ui except the next-steps radios.
+ */
 
 /**
  * Action offered after a successful save (e.g. "Create menu point for this
@@ -107,7 +107,6 @@ export default function DesignerSaveModal({
     const [actionRunning, setActionRunning] = useState(false);
     const startedRef = useRef(false);
     const logIdRef = useRef(0);
-    const logEnd = useRef<HTMLDivElement | null>(null);
     // Stash the latest onSuccess so the in-flight save effect always calls
     // the current handler, even if the prop changes mid-run.
     const onSuccessRef = useRef(onSuccess);
@@ -188,18 +187,16 @@ export default function DesignerSaveModal({
         });
     }, [open, save, onMigrationReview, entityName, entityBundle]);
 
-    // Auto-scroll the log to the bottom on new entries.
-    useEffect(() => {
-        logEnd.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-    }, [logs.length]);
-
     const availableActions = useMemo(
         () => actions.filter((a) => a.isAvailable(results)),
         [actions, results],
     );
 
-    const totalOps = groups.reduce((s, g) => s + g.total, 0);
-    const doneOps = groups.reduce((s, g) => s + g.done, 0);
+    const progressGroups = useMemo<SaveProgressGroup[]>(() => SAVE_ORDER
+        .map((type) => groups.find((g) => g.type === type))
+        .filter((g): g is GroupState => !!g)
+        .map((g) => ({ key: g.type, label: GROUP_LABELS[g.type], done: g.done, total: g.total, status: g.status })),
+    [groups]);
 
     const handleDone = async () => {
         if (chosenActionId && chosenActionId !== '__none__') {
@@ -231,81 +228,15 @@ export default function DesignerSaveModal({
             canClose={() => phase !== 'running'}
         >
             {reviewNode}
-            <Box sx={{ p: 2 }}>
-                {phase === 'done' && (
-                    <Box sx={{ mb: 2 }}>
-                        <Typography variant="body2" color="success.main">
-                            <T>Everything saved successfully.</T>
-                        </Typography>
-                    </Box>
-                )}
-
-                <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(200px, 1fr) 2fr', gap: 2, minHeight: 280 }}>
-                    {/* Left: per-group progress */}
-                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-                        {SAVE_ORDER
-                            .map((type) => groups.find((g) => g.type === type))
-                            .filter((g): g is GroupState => !!g)
-                            .map((g) => (
-                                <GroupRow key={g.type} group={g} />
-                            ))}
-                        {groups.length === 0 && (
-                            <Typography variant="caption" color="text.secondary">
-                                <T>Preparing…</T>
-                            </Typography>
-                        )}
-                        {totalOps > 0 && (
-                            <Box sx={{ mt: 1 }}>
-                                <LinearProgress
-                                    variant="determinate"
-                                    value={Math.round((doneOps / totalOps) * 100)}
-                                    color={phase === 'done' ? 'success' : 'primary'}
-                                />
-                                <Typography variant="caption" color="text.secondary">
-                                    {doneOps} / {totalOps}
-                                </Typography>
-                            </Box>
-                        )}
-                    </Box>
-
-                    {/* Right: log stream */}
-                    <Box
-                        sx={{
-                            bgcolor: 'background.default',
-                            border: 1,
-                            borderColor: 'divider',
-                            borderRadius: 1,
-                            p: 1,
-                            overflowY: 'auto',
-                            maxHeight: 340,
-                            fontFamily: 'monospace',
-                            fontSize: 12,
-                        }}
-                    >
-                        {logs.map((entry) => (
-                            <Box
-                                key={entry.id}
-                                sx={{
-                                    color:
-                                        entry.kind === 'error' ? 'error.main'
-                                        : entry.kind === 'done' ? 'success.main'
-                                        : 'text.primary',
-                                    whiteSpace: 'pre-wrap',
-                                }}
-                            >
-                                {entry.text}
-                            </Box>
-                        ))}
-                        <div ref={logEnd} />
-                    </Box>
-                </Box>
+            <div className={dialog.body}>
+                <SaveProgressView phase={phase} groups={progressGroups} logs={logs} />
 
                 {/* Post-save action picker. Sits BELOW the progress grid +
                     log stream so the user can review the trace and then
                     decide what to do next. */}
                 {phase === 'done' && availableActions.length > 0 && (
-                    <Box sx={{ mt: 2 }}>
-                        <Typography variant="subtitle2" sx={{ mb: 1 }}><T>Next steps</T></Typography>
+                    <div className={dialog.block}>
+                        <Text className={dialog.blockTitle} variant="subtitle2"><T>Next steps</T></Text>
                         <RadioGroup value={chosenActionId} onChange={(_, v) => setChosenActionId(v)}>
                             <FormControlLabel
                                 value="__none__"
@@ -318,51 +249,42 @@ export default function DesignerSaveModal({
                                     value={a.id}
                                     control={<Radio size="small" />}
                                     label={
-                                        <Box>
-                                            <Typography variant="body2">{a.label}</Typography>
+                                        <span>
+                                            <Text variant="body2">{a.label}</Text>
                                             {a.description && (
-                                                <Typography variant="caption" color="text.secondary">
+                                                <Text variant="caption" color="muted">
                                                     {a.description}
-                                                </Typography>
+                                                </Text>
                                             )}
-                                        </Box>
+                                        </span>
                                     }
                                 />
                             ))}
                         </RadioGroup>
-                    </Box>
+                    </div>
                 )}
 
                 {/* Inline error prompt — only Ignore/Stop are actionable here */}
                 {errorPrompt && (
-                    <Box
-                        sx={{
-                            mt: 2, p: 1.5,
-                            border: 2, borderColor: 'error.main', borderRadius: 1,
-                            bgcolor: 'error.light',
-                            display: 'flex', alignItems: 'center', gap: 2,
-                        }}
+                    <Alert
+                        className={dialog.block}
+                        severity="error"
+                        action={<>
+                            <Button size="small" onClick={() => errorPrompt.resolve('ignore')}>
+                                <T>Ignore</T>
+                            </Button>
+                            <Button size="small" color="error" variant="contained" onClick={() => errorPrompt.resolve('stop')}>
+                                <T>Stop</T>
+                            </Button>
+                        </>}
                     >
-                        <ErrorIcon color="error" />
-                        <Box sx={{ flexGrow: 1 }}>
-                            <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                                <T>Save error</T>
-                            </Typography>
-                            <Typography variant="caption" sx={{ color: 'error.dark' }}>
-                                {errorPrompt.message}
-                            </Typography>
-                        </Box>
-                        <Button size="small" onClick={() => errorPrompt.resolve('ignore')}>
-                            <T>Ignore</T>
-                        </Button>
-                        <Button size="small" color="error" variant="contained" onClick={() => errorPrompt.resolve('stop')}>
-                            <T>Stop</T>
-                        </Button>
-                    </Box>
+                        <AlertTitle><T>Save error</T></AlertTitle>
+                        {errorPrompt.message}
+                    </Alert>
                 )}
 
                 {(phase === 'done' || phase === 'aborted') && (
-                    <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
+                    <div className={dialog.actions}>
                         {phase === 'done' && (
                             <Button onClick={handleDone} variant="contained" disabled={actionRunning}>
                                 <T>Done</T>
@@ -371,42 +293,9 @@ export default function DesignerSaveModal({
                         {phase === 'aborted' && (
                             <Button onClick={onClose}><T>Close</T></Button>
                         )}
-                    </Box>
+                    </div>
                 )}
-            </Box>
+            </div>
         </Modal>
     );
 }
-
-function GroupRow({ group }: { group: GroupState }) {
-    const Icon = group.status === 'done' ? CheckCircleIcon
-        : group.status === 'error' ? ErrorIcon
-        : HourglassEmptyIcon;
-    const color = group.status === 'done' ? 'success.main'
-        : group.status === 'error' ? 'error.main'
-        : group.status === 'in-progress' ? 'info.main'
-        : 'text.disabled';
-    return (
-        <Box
-            sx={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 1,
-                px: 1, py: 0.5,
-                borderRadius: 1,
-                bgcolor: group.status === 'done' ? 'success.light' : 'transparent',
-                border: 1,
-                borderColor: group.status === 'error' ? 'error.main' : 'divider',
-            }}
-        >
-            <Icon sx={{ fontSize: 18, color }} />
-            <Typography variant="body2" sx={{ flexGrow: 1 }}>
-                {GROUP_LABELS[group.type]}
-            </Typography>
-            <Typography variant="caption" color="text.secondary">
-                {group.done} / {group.total}
-            </Typography>
-        </Box>
-    );
-}
-

@@ -1,0 +1,293 @@
+/**
+ * @file Styles of the record window proposal: the row of app frame and verdict, the small app frame
+ * (tab bar with an optional tab group, the order page), and the four ways a record opens over or
+ * next to it: centred windows stacked with an offset over a backdrop, a sheet from the right over a
+ * lighter backdrop, a second pane of a split, a tab page with the line naming its origin; the
+ * tab group's foldable label and the question before the order closes with its group; for E the
+ * page's sidebar, full or folded to its 48px strip. Token-only and unlayered, like every gallery
+ * stylesheet. The frame height and the sheet / window widths are layout sizes of the mock-up.
+ */
+.row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--herp-space-3);
+    align-items: flex-start;
+}
+
+.frameColumn {
+    flex: 999 1 640px;
+    min-width: 0;
+}
+
+.verdict {
+    display: flex;
+    flex: 1 1 240px;
+    flex-direction: column;
+    gap: var(--herp-space-2);
+    max-width: 360px;
+}
+
+.list {
+    margin: var(--herp-space-0-5) 0 0;
+    padding-left: var(--herp-space-2);
+}
+
+.frame {
+    display: flex;
+    flex-direction: column;
+    height: 440px;
+    overflow: hidden;
+    border: 1px solid var(--herp-color-divider);
+    border-radius: var(--herp-radius-sm);
+    background: var(--herp-color-surface);
+}
+
+.status {
+    display: flex;
+    gap: var(--herp-space-2);
+    align-items: center;
+    justify-content: space-between;
+}
+
+/* Tab bar */
+.tabBar {
+    display: flex;
+    gap: var(--herp-space-0-5);
+    align-items: flex-end;
+    padding: var(--herp-space-0-5) var(--herp-space-1) 0;
+    overflow-x: auto;
+    border-bottom: 1px solid var(--herp-color-divider);
+    background: var(--herp-color-surface-paper);
+}
+
+.tab {
+    display: inline-flex;
+    flex: 0 0 auto;
+    gap: var(--herp-space-0-5);
+    align-items: center;
+    padding: var(--herp-space-0-5) var(--herp-space-1);
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: none;
+    color: var(--herp-color-text-muted);
+    font: inherit;
+    font-size: var(--herp-text-caption-size);
+    cursor: pointer;
+}
+
+.tab[data-active] {
+    border-bottom-color: var(--herp-color-primary);
+    color: var(--herp-color-text);
+}
+
+.tabButton,
+.tabClose {
+    display: inline-flex;
+    gap: var(--herp-space-0-5);
+    align-items: center;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.groupPlain {
+    display: contents;
+}
+
+/* A tab group: a tinted band with the group's name in front, like a browser's tab group. */
+.group {
+    display: inline-flex;
+    gap: var(--herp-space-0-5);
+    align-items: flex-end;
+    padding: 0 var(--herp-space-0-5);
+    border-top: 2px solid var(--herp-color-accent-indigo-fill);
+    border-radius: var(--herp-radius-sm) var(--herp-radius-sm) 0 0;
+    background: var(--herp-color-accent-indigo-tint);
+}
+
+.groupLabel {
+    align-self: center;
+    padding: 0 var(--herp-space-0-5);
+    border-radius: var(--herp-radius-pill);
+    background: var(--herp-color-accent-indigo-fill);
+    border: 0;
+    color: var(--herp-color-accent-indigo-on-fill);
+    font: inherit;
+    font-size: var(--herp-text-caption-size);
+    cursor: pointer;
+}
+
+/* Page area */
+.body {
+    position: relative;
+    display: flex;
+    flex: 1;
+    min-height: 0;
+}
+
+.page,
+.tabPage {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: var(--herp-space-2);
+    min-width: 0;
+    padding: var(--herp-space-2) var(--herp-space-3);
+    overflow-y: auto;
+}
+
+.actions {
+    display: inline-flex;
+    align-items: center;
+}
+
+/* Split: the order and a second pane of the same width. */
+.split {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+}
+
+.pane {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-width: 0;
+    border-left: 1px solid var(--herp-color-divider);
+    background: var(--herp-color-surface-paper);
+}
+
+/* Centred windows, each further level offset down and right. */
+.backdrop,
+.sheetBackdrop {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    background: var(--herp-color-backdrop);
+}
+
+.backdrop {
+    align-items: flex-start;
+    justify-content: center;
+    padding-top: var(--herp-space-3);
+}
+
+.dialog {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    width: min(420px, 80%);
+    max-height: 80%;
+    border-radius: var(--herp-radius-sm);
+    background: var(--herp-color-surface-raised);
+    box-shadow: var(--herp-elevation-24);
+}
+
+/* Sheet from the right over a lighter backdrop, so the order stays readable. */
+.sheetBackdrop {
+    justify-content: flex-end;
+    background: var(--herp-color-hover);
+}
+
+.sheet {
+    display: flex;
+    flex-direction: column;
+    width: 55%;
+    min-width: 280px;
+    background: var(--herp-color-surface-raised);
+    box-shadow: var(--herp-elevation-8);
+}
+
+/* Inside a window, sheet or pane */
+.layerHeader {
+    display: flex;
+    gap: var(--herp-space-0-5);
+    align-items: center;
+    min-height: var(--herp-size-toolbar-height);
+    padding: 0 var(--herp-space-1) 0 var(--herp-space-2);
+    border-bottom: 1px solid var(--herp-color-divider);
+}
+
+.layerTitle {
+    flex: 1;
+    min-width: 0;
+}
+
+.crumbPast,
+.crumbSeparator {
+    color: var(--herp-color-text-muted);
+}
+
+.layerBody {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--herp-space-2);
+    min-height: 0;
+    padding: var(--herp-space-2);
+    overflow-y: auto;
+}
+
+.layerFields {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-2);
+}
+
+.layerFooter {
+    display: flex;
+    gap: var(--herp-space-1);
+    justify-content: flex-end;
+    margin-top: auto;
+}
+
+.facts {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: var(--herp-space-1) var(--herp-space-2);
+    margin: 0;
+}
+
+.facts dd {
+    margin: 0;
+}
+
+/* Tab group: where a record's tab came from, and the question before the order closes with its group. */
+.origin {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--herp-space-1);
+    align-items: center;
+    margin: calc(-1 * var(--herp-space-1)) 0 0 calc(-1 * var(--herp-space-1));
+}
+
+.confirm {
+    position: absolute;
+    inset: var(--herp-space-1) var(--herp-space-2) auto;
+    box-shadow: var(--herp-elevation-4);
+}
+
+/* E: the page's sidebar beside the order, full while nothing is docked, folded to its strip while a column is open. */
+.rail {
+    display: flex;
+    flex: 0 0 160px;
+    flex-direction: column;
+    gap: var(--herp-space-1);
+    padding: var(--herp-space-2);
+    border-left: 1px solid var(--herp-color-divider);
+    background: var(--herp-color-surface-paper);
+}
+
+.railStrip {
+    display: flex;
+    flex: 0 0 48px;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--herp-space-1);
+    padding-top: var(--herp-space-1);
+    border-left: 1px solid var(--herp-color-divider);
+    background: var(--herp-color-surface-paper);
+}

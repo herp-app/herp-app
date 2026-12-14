@@ -1,15 +1,13 @@
 import type { IMenu } from 'herp-types';
-import { IconButton } from "herp-ui";
-import { Box, List, ListItemButton, ListItemIcon, ListItemText, Typography } from '@mui/material';
-import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
-import Icon from '../../../../ui/Icon';
+import { Icon, IconButton, List, ListItem, ListItemButton, ListItemIcon, ListItemText, Text } from "herp-ui";
 import { useMenuDesignerDispatch, useMenuDesignerState } from './MenuDesignerContext';
 import T from '../../../../components/translation/Translation';
 import { getHid } from '../../../../utils/helper';
 import btn from "../../../../ui/buttons/buttonLayout.module.css";
+import styles from './MenuDesignerLists.module.css';
 
 /**
- * @file Menu designer list of the actions of the selected menu.
+ * @file Menu designer list of the actions of the selected menu, on the kit List.
  */
 
 export default function MenuDesignerActions() {
@@ -27,26 +25,26 @@ export default function MenuDesignerActions() {
         : [];
 
     return (
-        <Box sx={{ minWidth: 180, borderLeft: 1, borderColor: 'divider', height: '100%', overflow: 'auto' }}>
-            <Typography variant="subtitle2" sx={{ px: 2, py: 1, color: 'text.secondary' }}>
+        <div className={`${styles.column} ${styles.columnEnd}`}>
+            <Text className={styles.columnTitle} variant="subtitle2" color="muted">
                 <T>Actions</T>
-            </Typography>
+            </Text>
             {!selectedMenuId && (
-                <Typography variant="body2" sx={{ px: 2, color: 'text.disabled' }}>
+                <Text className={styles.columnNote} variant="body2" color="disabled">
                     <T>Select a menu item.</T>
-                </Typography>
+                </Text>
             )}
             {selectedMenuId && actions.length === 0 && (
-                <Typography variant="body2" sx={{ px: 2, color: 'text.disabled' }}>
+                <Text className={styles.columnNote} variant="body2" color="disabled">
                     <T>No actions.</T>
-                </Typography>
+                </Text>
             )}
             <List dense disablePadding>
                 {actions.map(action => (
                     <ActionItem key={action._hid} action={action} />
                 ))}
             </List>
-        </Box>
+        </div>
     );
 }
 
@@ -56,28 +54,28 @@ function ActionItem({ action }: { action: IMenu }) {
     const hid = getHid(action._hid);
 
     return (
-        <ListItemButton
-            selected={selectedMenuId === action._hid}
-            onClick={() => dispatch({ type: "SELECT_MENU", id: hid })}
-            sx={{ borderRadius: 1, minHeight: 36 }}
-        >
-            <ListItemIcon sx={{ minWidth: 32 }}>
-                {action.icon && <Icon>{action.icon}</Icon>}
-            </ListItemIcon>
-            <ListItemText
-                primary={action.label}
-                primaryTypographyProps={{ variant: 'body2', noWrap: true }}
-            />
-            <IconButton
-                size="small"
-                onClick={(e) => {
-                    e.stopPropagation();
-                    dispatch({ type: "MENU_DELETE", id: hid });
-                }}
-                className={btn.subtle}
+        <ListItem>
+            <ListItemButton
+                element="div"
+                selected={selectedMenuId === action._hid}
+                onClick={() => dispatch({ type: "SELECT_MENU", id: hid })}
             >
-                <DeleteOutlineIcon fontSize="small" />
-            </IconButton>
-        </ListItemButton>
+                <ListItemIcon className={styles.itemIcon}>
+                    {action.icon && <Icon name={action.icon} size="md" />}
+                </ListItemIcon>
+                <ListItemText primary={action.label} className={styles.itemLabel} />
+                <IconButton
+                    size="small"
+                    aria-label="Delete"
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        dispatch({ type: "MENU_DELETE", id: hid });
+                    }}
+                    className={btn.subtle}
+                >
+                    <Icon name="delete_outline" size="md" />
+                </IconButton>
+            </ListItemButton>
+        </ListItem>
     );
 }

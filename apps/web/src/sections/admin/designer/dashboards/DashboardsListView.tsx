@@ -1,7 +1,6 @@
 import type { IDashboard } from 'herp-types';
-import { Button, Text } from "herp-ui";
-import { Box, Card, CardActionArea, CardContent } from '@mui/material';
-import AddIcon from '@mui/icons-material/Add';
+import type { CSSProperties } from 'react';
+import { Button, Icon, Text } from "herp-ui";
 import Section from '../../../../ui/section/Section';
 import SectionHeader from '../../../../ui/section/SectionHeader';
 import SectionContent from '../../../../ui/section/SectionContent';
@@ -11,7 +10,7 @@ import MenuAction from '../../../../components/menus/MenuAction';
 import { getAdminMenu } from '../../adminMenuItems';
 import T, { useT } from '../../../../components/translation/Translation';
 import useTabNavigate from '../../../../app/tabs/useTabNavigate';
-import u from "../../../../ui/layout/utils.module.css";
+import list from '../_shared/list/DesignerCardList.module.css';
 
 interface DashboardListResponse {
     data: IDashboard[];
@@ -22,6 +21,8 @@ interface DashboardListResponse {
  * Admin listing of dashboards. Each card opens the DashboardDesigner for
  * the corresponding hid. "+ Create" button in the header opens the
  * `dashboardCreate` form.
+ *
+ * @file Admin list of the dashboards; the cards are native buttons (herp-ui).
  */
 export default function DashboardsListView() {
     const t = useT();
@@ -36,7 +37,7 @@ export default function DashboardsListView() {
                 title={t('Dashboards')}
                 actions={
                     <MenuAction menu={getAdminMenu('dashboardCreate')}>
-                        <Button size="small" variant="contained" startIcon={<AddIcon />}>
+                        <Button size="small" variant="contained" startIcon={<Icon name="add" size="md" />}>
                             <T>Create</T>
                         </Button>
                     </MenuAction>
@@ -49,30 +50,29 @@ export default function DashboardsListView() {
                         <T>No dashboards yet.</T>
                     </Text>
                 )}
-                <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 2 }}>
+                <div className={list.grid} style={{ '--card-min': '260px' } as CSSProperties}>
                     {dashboards.map((dashboard) => {
                         const hid = String(dashboard._hid);
                         return (
-                            <Card key={hid} variant="outlined">
-                                <CardActionArea
-                                    onClick={() => go(getAdminMenu('dashboardDesigner'), { _hid: hid })}
-                                >
-                                    <CardContent>
-                                        <Text variant="subtitle1">{dashboard.label || dashboard.name}</Text>
-                                        <Text variant="caption" color="muted">
-                                            {dashboard.name}
-                                        </Text>
-                                        {dashboard.description && (
-                                            <Text className={u.mt1} variant="body2">
-                                                {dashboard.description}
-                                            </Text>
-                                        )}
-                                    </CardContent>
-                                </CardActionArea>
-                            </Card>
+                            <button
+                                key={hid}
+                                type="button"
+                                className={list.card}
+                                onClick={() => go(getAdminMenu('dashboardDesigner'), { _hid: hid })}
+                            >
+                                <Text variant="subtitle1">{dashboard.label || dashboard.name}</Text>
+                                <Text variant="caption" color="muted">
+                                    {dashboard.name}
+                                </Text>
+                                {dashboard.description && (
+                                    <Text className={list.description} variant="body2">
+                                        {dashboard.description}
+                                    </Text>
+                                )}
+                            </button>
                         );
                     })}
-                </Box>
+                </div>
             </SectionContent>
         </Section>
     );

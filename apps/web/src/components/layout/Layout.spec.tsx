@@ -12,9 +12,11 @@ import { showEmptyFieldsAtom } from '../../app/AppContext';
  * document or bare hid string is handed down as is) and the hiding of empty fields
  * (only on a display host asking for it with the viewer's show-empty switch off, whatever widget
  * renders the field; a slot emptied that way keeps its box but hides it, a slot emptied otherwise shows it, a
- * code override fills it again; fieldsets count "+N empty"), and empty cards (a fieldset or collapse none of
+ * code override fills it again; fieldsets count "+N empty"), empty cards (a fieldset or collapse none of
  * whose slots has a placement is left out on every host; a placement hidden by a condition, a code override
- * or a hidden empty field keeps it).
+ * or a hidden empty field keeps it) and the container placements (a card placed in a slot shows the
+ * placements naming it as their parent; a placement whose parent breaks the rule stays in its own slot; a
+ * card hidden by a visibility group hides its content; a card counts the empty fields hidden inside it).
  */
 
 // Translated as is (replacements applied): the real hook reports every unknown string to the backend.
@@ -185,8 +187,13 @@ describe('Layout: hiding empty fields', () => {
         expect(slotBoxes()).toHaveLength(2);
     });
 
-    it('never hides on a form host', () => {
-        renderHiding({ host: 'form' });
+    it('hides on a form host what its layer marks empty (only locked, empty fields), also without hideEmpty', () => {
+        renderHiding({ host: 'form', hideEmpty: false });
+        expect(screen.queryByTestId('empty')).toBeNull();
+    });
+
+    it('shows on a form host what its layer marks empty while the viewer switched empty fields on', () => {
+        renderHiding({ host: 'form', showEmpty: true });
         expect(screen.getByTestId('empty')).toBeTruthy();
     });
 
@@ -330,5 +337,146 @@ describe('Layout: empty cards', () => {
         renderCards(layoutOf([card('Empty collapse', ['extra'], 'collapse'), card('Filled collapse', ['main'], 'collapse')], [{ slotId: 'main' }]));
         expect(screen.queryByText('Empty collapse')).toBeNull();
         expect(screen.getByText('Filled collapse')).toBeTruthy();
+    });
+});
+
+describe('Layout: container placements', () => {
+    const NAME_HID = 'Field__string.6a1f00000000000000000040';
+    const CITY_HID = 'Field__string.6a1f00000000000000000041';
+    const CARD = 'Item.6a1f00000000000000000042';
+    function Probe({ id }: { id: string; widget?: HerpId | IFieldWidget | null }) {
+        return <span data-testid={id}>{id}</span>;
+    }
+    const hostElements = (cityEmpty = false): ILayoutHostElement[] => [
+        { hid: NAME_HID, key: 'name', component: <Probe id="name" /> },
+        { hid: CITY_HID, key: 'city', empty: cityEmpty, component: <Probe id="city" /> },
+    ];
+
+    /** Slot `main` holds the card and the name field, the city field names the card as its parent. */
+    function layout(city: Partial<ILayoutSlotMapping> = {}, extra: Partial<ILayoutConfiguration> = {}): LayoutField {
+        return [{
+            layout: {
+                _hid: 'Layout.6a1f00000000000000000043', type: 'layout', bundle: '', name: 'l', label: 'l',
+                root: { id: 'root', layout: 'stack', elements: [{ slot: { id: 'main' } }] },
+            },
+            slots: [
+                { _hid: CARD, slotId: 'main', element: { fieldset: { label: 'Address', variant: 'card', collapsible: false } } },
+                { _hid: 'Item.6a1f00000000000000000044', slotId: 'main', element: { field: { fieldReference: NAME_HID } } },
+                { _hid: 'Item.6a1f00000000000000000045', slotId: 'main', element: { field: { fieldReference: CITY_HID } }, parent: { placement: CARD, slot: 'content' }, ...city },
+            ],
+            ...extra,
+        } as unknown as ILayoutConfiguration];
+    }
+
+    function renderContainers(configuration: LayoutField, options: { cityEmpty?: boolean; host?: LayoutHostKind; hideEmpty?: boolean } = {}) {
+        const store = createStore();
+        store.set(showEmptyFieldsAtom, false);
+        return render(
+            <Provider store={store}>
+                <Layout configuration={configuration} elements={hostElements(options.cityEmpty)} host={options.host ?? 'display'} hideEmpty={options.hideEmpty} />
+            </Provider>,
+        );
+    }
+
+    /** The card's section element (the SectionCard root around its title). */
+    const cardOf = (title: string) => screen.getByText(title).closest('section') as HTMLElement;
+
+    it('shows a placement inside the card that it names as its parent', () => {
+        renderContainers(layout());
+        const card = cardOf('Address');
+        expect(card.contains(screen.getByTestId('city'))).toBe(true);
+        expect(card.contains(screen.getByTestId('name'))).toBe(false);
+    });
+
+    // The card is left out then: nothing names it as parent any more, so it has nothing to show.
+    it('keeps a placement whose parent is missing in its own slot', () => {
+        renderContainers(layout({ parent: { placement: 'Item.6a1f000000000000000000ff', slot: 'content' } }));
+        expect(screen.getByTestId('city')).toBeTruthy();
+        expect(screen.queryByText('Address')).toBeNull();
+    });
+
+    it('keeps a placement that names an unknown inner slot in its own slot', () => {
+        renderContainers(layout({ parent: { placement: CARD, slot: 'left' } }));
+        expect(screen.getByTestId('city')).toBeTruthy();
+        expect(screen.queryByText('Address')).toBeNull();
+    });
+
+    it('leaves out a placed card none of whose inner slots has a placement', () => {
+        renderContainers(layout({ parent: undefined }));
+        expect(screen.queryByText('Address')).toBeNull();
+        expect(screen.getByTestId('city')).toBeTruthy();
+    });
+
+    it('keeps a placed card whose only placement is hidden by a condition', () => {
+        const condition = { filter: JSON.stringify({ fields: { ctx_presentation: { $eq: 'edit' } } }) };
+        renderContainers(layout({ condition }));
+        expect(screen.getByText('Address')).toBeTruthy();
+        expect(screen.queryByTestId('city')).toBeNull();
+    });
+
+    it('hides the card with its content when a visibility group hides the card', () => {
+        renderContainers(layout({}, {
+            visibilityGroups: [{ name: 'never', filter: JSON.stringify({ fields: { ctx_never: { $eq: 'yes' } } }), members: [CARD] }],
+        }));
+        expect(screen.queryByText('Address')).toBeNull();
+        expect(screen.queryByTestId('city')).toBeNull();
+        expect(screen.getByTestId('name')).toBeTruthy();
+    });
+
+    it('counts the empty fields hidden inside the card', async () => {
+        renderContainers(layout(), { cityEmpty: true, hideEmpty: true });
+        expect(screen.queryByTestId('city')).toBeNull();
+        expect((await screen.findByTestId('empty-fields-count')).textContent).toBe('+1 empty');
+    });
+
+    /** Slot `main` holds tabs (Sales, Purchase), the name field sits in Purchase, the city field in Sales. */
+    const TABS = 'Item.6a1f00000000000000000046';
+    function tabsLayout(tabs: Record<string, unknown> = {}, extra: Partial<ILayoutConfiguration> = {}): LayoutField {
+        return [{
+            layout: {
+                _hid: 'Layout.6a1f00000000000000000043', type: 'layout', bundle: '', name: 'l', label: 'l',
+                root: { id: 'root', layout: 'stack', elements: [{ slot: { id: 'main' } }] },
+            },
+            slots: [
+                { _hid: TABS, slotId: 'main', element: { tabs: { tabs: [{ id: 'sales', label: 'Sales' }, { id: 'purchase', label: 'Purchase' }], ...tabs } } },
+                { _hid: 'Item.6a1f00000000000000000044', slotId: 'main', element: { field: { fieldReference: NAME_HID } }, parent: { placement: TABS, slot: 'purchase' } },
+                { _hid: 'Item.6a1f00000000000000000045', slotId: 'main', element: { field: { fieldReference: CITY_HID } }, parent: { placement: TABS, slot: 'sales' } },
+            ],
+            ...extra,
+        } as unknown as ILayoutConfiguration];
+    }
+    const panelOf = (tab: string) => document.getElementById(screen.getByRole('tab', { name: tab }).getAttribute('aria-controls') ?? '') as HTMLElement;
+
+    it('shows each placement in the tab it names as its parent', () => {
+        renderContainers(tabsLayout());
+        expect(panelOf('Sales').contains(screen.getByTestId('city'))).toBe(true);
+        expect(panelOf('Purchase').contains(screen.getByTestId('name'))).toBe(true);
+        expect(screen.getByRole('tab', { name: 'Sales' }).getAttribute('aria-selected')).toBe('true');
+    });
+
+    it('opens the tab named as the one to open first', () => {
+        renderContainers(tabsLayout({ defaultTab: 'purchase' }));
+        expect(screen.getByRole('tab', { name: 'Purchase' }).getAttribute('aria-selected')).toBe('true');
+    });
+
+    it('puts the tabs in a frame when they have a label', () => {
+        renderContainers(tabsLayout({ label: 'Price', variant: 'card', collapsible: false }));
+        expect(cardOf('Price').contains(screen.getByRole('tab', { name: 'Sales' }))).toBe(true);
+    });
+
+    it('keeps a placement whose tab is gone in its own slot', () => {
+        renderContainers(tabsLayout({ tabs: [{ id: 'purchase', label: 'Purchase' }] }));
+        expect(screen.queryByRole('tab', { name: 'Sales' })).toBeNull();
+        expect(panelOf('Purchase').contains(screen.getByTestId('city'))).toBe(false);
+        expect(screen.getByTestId('city')).toBeTruthy();
+    });
+
+    it('hides the tabs with their content when a visibility group hides them', () => {
+        renderContainers(tabsLayout({}, {
+            visibilityGroups: [{ name: 'never', filter: JSON.stringify({ fields: { ctx_never: { $eq: 'yes' } } }), members: [TABS] }],
+        }));
+        expect(screen.queryByRole('tab', { name: 'Sales' })).toBeNull();
+        expect(screen.queryByTestId('city')).toBeNull();
+        expect(screen.queryByTestId('name')).toBeNull();
     });
 });

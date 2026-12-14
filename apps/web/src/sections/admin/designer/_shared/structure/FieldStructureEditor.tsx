@@ -1,16 +1,5 @@
 import type { IField, IFieldTypeInformation, IFieldWidget, ISchema, IValues } from 'herp-types';
-import { Button, IconButton } from "herp-ui";
-import {
-    Box,
-    List,
-    ListItemButton,
-    ListItemText,
-    Tooltip,
-    Typography,
-} from '@mui/material';
-import AddIcon from '@mui/icons-material/Add';
-import CategoryIcon from '@mui/icons-material/Category';
-import DeleteIcon from '@mui/icons-material/Delete';
+import { Button, Icon, IconButton, List, ListItem, ListItemButton, ListItemIcon, ListItemText, Text, Tooltip } from "herp-ui";
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import T, { useT } from '../../../../../components/translation/Translation';
 import { Modal } from '../../../../../app/modal/Modal';
@@ -25,7 +14,7 @@ import FieldEdit from '../field/FieldEdit';
 import FieldPreview from '../field/FieldPreview';
 import { FieldEditContext } from '../widget/WidgetChooser';
 import { useDesignerMode } from '../state/designerMode.atom';
-import outer from "../../../../../ui/spacing/outerSpacing.module.css";
+import styles from './FieldStructureEditor.module.css';
 
 /**
  * @file Generic 3-pane editor for an `ISchema` (Record<key, IField>):
@@ -43,7 +32,8 @@ import outer from "../../../../../ui/spacing/outerSpacing.module.css";
  *
  * Props are intentionally shape-agnostic: `fields` + `onFieldsChange` let the
  * same component drive a FieldDocument's embedded fields and, later, an
- * Entity's top-level fields.
+ * Entity's top-level fields. Built on herp-ui: kit List, Icon, Tooltip and Text,
+ * the panes and preview slots in a CSS module.
  */
 
 export interface FieldStructurePreviewApi {
@@ -157,16 +147,16 @@ export default function FieldStructureEditor({
     }), [fields, onFieldsChange, bundle, previewMode, selectedHid]);
 
     return (
-        <Box sx={{ display: 'flex', flex: 1, width: '100%', height: '100%', minHeight: 480 }}>
-            <Box sx={{ flex: '1 1 0', minWidth: 0, display: 'flex', flexDirection: 'column', borderRight: 1, borderColor: 'divider' }}>
+        <div className={styles.editor}>
+            <div className={styles.previewColumn}>
                 {renderPreview
                     ? renderPreview(previewApi)
                     : (
                         <>
-                            <Box sx={{ flexGrow: 1, overflow: 'auto', p: 2 }}>
+                            <div className={styles.previewScroll}>
                                 {entries.length > 0
                                     ? (
-                                        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, maxWidth: 560, mx: 'auto' }}>
+                                        <div className={styles.previewList}>
                                             {entries.map(([key, sub]) => {
                                                 const hid = getHid(sub);
                                                 if (!hid) return null;
@@ -183,27 +173,27 @@ export default function FieldStructureEditor({
                                                     />
                                                 );
                                             })}
-                                        </Box>
+                                        </div>
                                     )
                                     : (
-                                        <Typography variant="body2" color="text.secondary" sx={{ display: 'block', textAlign: 'center', mt: 4 }}>
+                                        <Text className={styles.noFields} variant="body2" color="muted">
                                             <T>No fields yet.</T>
-                                        </Typography>
+                                        </Text>
                                     )}
-                            </Box>
-                            <Box sx={{ borderTop: 1, borderColor: 'divider', p: 1 }}>
+                            </div>
+                            <div className={styles.addBar}>
                                 <Button
-                                    fullWidth variant="outlined" size="small" startIcon={<AddIcon />}
+                                    fullWidth variant="outlined" size="small" startIcon={<Icon name="add" size="md" />}
                                     onClick={() => setPickerOpen(true)}
                                 >
                                     <T>Add field</T>
                                 </Button>
-                            </Box>
+                            </div>
                         </>
                     )}
-            </Box>
+            </div>
 
-            <Box sx={{ flex: '1 1 0', minWidth: 0, p: 2, overflow: 'auto' }}>
+            <div className={styles.editColumn}>
                 {selectedHid
                     ? (
                         <FieldEdit
@@ -223,11 +213,11 @@ export default function FieldStructureEditor({
                         />
                     )
                     : (
-                        <Typography variant="body2" color="text.secondary">
+                        <Text variant="body2" color="muted">
                             <T>Select a field to edit.</T>
-                        </Typography>
+                        </Text>
                     )}
-            </Box>
+            </div>
 
             <FieldTypePickerDialog
                 open={pickerOpen}
@@ -244,7 +234,7 @@ export default function FieldStructureEditor({
                 }}
                 pushCreate
             />
-        </Box>
+        </div>
     );
 }
 
@@ -289,20 +279,18 @@ function FieldTypePickerDialog({
             onApply={onClose}
             onClose={onClose}
         >
-            <Box sx={{ p: 2 }}>
+            <div className={styles.pickerBody}>
                 <List dense disablePadding>
                     {fieldTypes.map((ft) => (
-                        <ListItemButton
-                            key={ft.fieldType}
-                            onClick={() => handlePick(ft.fieldType)}
-                            sx={{ borderRadius: 1, mb: 0.5 }}
-                        >
-                            <CategoryIcon fontSize="small" sx={{ mr: 1, color: 'text.secondary' }} />
-                            <ListItemText primary={ft.label} secondary={ft.description} />
-                        </ListItemButton>
+                        <ListItem key={ft.fieldType}>
+                            <ListItemButton onClick={() => handlePick(ft.fieldType)}>
+                                <ListItemIcon><Icon name="category" size="md" /></ListItemIcon>
+                                <ListItemText primary={ft.label} secondary={ft.description} />
+                            </ListItemButton>
+                        </ListItem>
                     ))}
                 </List>
-            </Box>
+            </div>
         </Modal>
     );
 }
@@ -344,60 +332,34 @@ function FieldPreviewSlot({
         return { ...fieldRaw, [widgetField]: resolvedWidget } as IField;
     }, [fieldRaw, resolvedWidget, widgetField]);
     return (
-        <Box
+        <div
             onClick={onSelect}
-            sx={{
-                display: 'flex', flexDirection: 'column',
-                cursor: 'pointer',
-                borderRadius: 1,
-                border: '1px solid',
-                borderColor: selected ? 'primary.main' : 'divider',
-                bgcolor: selected ? 'action.selected' : 'background.paper',
-                transition: 'border-color 0.15s, background-color 0.15s',
-                '&:hover': { borderColor: selected ? 'primary.main' : 'primary.light' },
-                overflow: 'hidden',
-            }}
+            className={styles.slot}
+            data-selected={selected ? '' : undefined}
         >
             {/* Horizontal key flag — sits across the top so long keys spread
                 width-wise instead of stretching the slot vertically. */}
-            <Box
-                sx={{
-                    display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                    px: 1, py: 0.25,
-                    bgcolor: selected ? 'primary.main' : 'action.disabledBackground',
-                    color: selected ? 'primary.contrastText' : 'text.secondary',
-                }}
-            >
-                <Typography
-                    variant="caption"
-                    sx={{
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        fontFamily: 'monospace',
-                        letterSpacing: 0.5,
-                    }}
-                >
-                    {schemaKey}
-                </Typography>
+            <div className={styles.slotFlag}>
+                <span className={styles.slotKey}>{schemaKey}</span>
                 {selected && (
                     <Tooltip title={<T>Delete field</T>}>
                         <IconButton
                             size="small"
+                            aria-label="Delete field"
                             onClick={(e) => { e.stopPropagation(); onDelete(); }}
-                            color="inherit" className={outer.ml1}
+                            color="inherit"
                         >
-                            <DeleteIcon fontSize="inherit" />
+                            <Icon name="delete" size="sm" />
                         </IconButton>
                     </Tooltip>
                 )}
-            </Box>
-            <Box sx={{ flexGrow: 1, minWidth: 0, p: 1 }}>
+            </div>
+            <div className={styles.slotBody}>
                 {fieldFromChange
                     ? <FieldPreview field={fieldFromChange} mode={mode} />
-                    : <Typography variant="body2" color="text.secondary"><T>No preview available.</T></Typography>}
-            </Box>
-        </Box>
+                    : <Text variant="body2" color="muted"><T>No preview available.</T></Text>}
+            </div>
+        </div>
     );
 }
 

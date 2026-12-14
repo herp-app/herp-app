@@ -1,6 +1,8 @@
 /**
- * @file Styles of the layout designer palette: a page-area item whose area the root already holds
- * is dimmed and cannot be grabbed (its tooltip says "Already placed").
+ * @file Styles of the layout designer palette (its cards are the shared `PaletteCard`): a page-area
+ * item whose area the root already holds is dimmed and cannot be grabbed (its tooltip says "Already
+ * placed"), the legacy palette sidebar's column and header, a column of cards or settings blocks
+ * and the line before the sidebar rail's settings (herp-ui).
  */
 
 .placed {
@@ -10,4 +12,43 @@
 
 .placed > * {
     pointer-events: none;
+}
+
+/* The legacy palette sidebar: a scrolling column, its header with the toggles on the right. */
+.paletteSidebar {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-1);
+    padding: var(--herp-space-1-5);
+    height: 100%;
+    overflow: auto;
+}
+
+.paletteHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.paletteTools {
+    display: flex;
+    align-items: center;
+}
+
+/* A column of palette cards or settings blocks. */
+.paletteList {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-1);
+}
+
+.paletteCards {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-0-5);
+}
+
+/* The line between the layout settings and the sidebar rail's. */
+.sectionDivider {
+    margin-block: var(--herp-space-2);
 }

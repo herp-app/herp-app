@@ -1,16 +1,17 @@
 import type { IMenu } from 'herp-types';
-import { Button, IconButton, Text } from "herp-ui";
-import { Box, Chip, Stack, Switch, Tooltip } from '@mui/material';
-import AddIcon from '@mui/icons-material/Add';
-import CloseIcon from '@mui/icons-material/Close';
-import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
-import EditIcon from '@mui/icons-material/Edit';
+import { Button, Chip, Icon, IconButton, Switch, Text, Tooltip } from "herp-ui";
 import { useCallback, useMemo, useState } from 'react';
 import T from '../../../../components/translation/Translation';
 import MenuQuickCreate from '../menus/MenuQuickCreate';
 import { SortableList } from '../_shared/SortableList';
 import { getHid } from '../../../../utils/helper';
 import u from "../../../../ui/layout/utils.module.css";
+import styles from './FormActionsList.module.css';
+
+/**
+ * @file Header-action editor of the form designer: the built-in save buttons and the custom action
+ * menus in one sortable list. Built on herp-ui.
+ */
 
 const BUILTINS = ['save', 'saveBack'] as const;
 type BuiltinToken = typeof BUILTINS[number];
@@ -87,55 +88,40 @@ export function FormActionsList({
     };
 
     return (
-        <Box sx={{ mt: 2 }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Box>
+        <div className={styles.list}>
+            <div className={styles.header}>
+                <div>
                     <Text variant="subtitle2"><T>Header actions</T></Text>
                     <Text variant="caption" color="muted">
                         <T>Buttons in the form's section header. Drag to reorder; toggle the built-in save buttons.</T>
                     </Text>
-                </Box>
-                <Button size="small" startIcon={<AddIcon />} onClick={() => setCreateOpen(true)}>
+                </div>
+                <Button size="small" startIcon={<Icon name="add" size="md" />} onClick={() => setCreateOpen(true)}>
                     <T>Add</T>
                 </Button>
-            </Box>
+            </div>
 
-            <Stack spacing={0.75} sx={{ mt: 1 }}>
+            <div className={styles.rows}>
                 <SortableList
                     items={finalLayout}
                     getId={(token) => token}
                     onReorder={handleReorder}
                     renderItem={(token, _i, dragHandleProps, rowProps) => (
-                        <Box
-                            ref={rowProps.ref}
-                            style={rowProps.style}
-                            sx={{
-                                display: 'flex', alignItems: 'center', gap: 0.5,
-                                px: 1, py: 0.5, borderRadius: 1, border: 1,
-                                borderColor: 'divider', bgcolor: 'background.paper',
-                            }}
-                        >
-                            <Box
-                                component="span"
-                                {...dragHandleProps}
-                                sx={{
-                                    display: 'flex', alignItems: 'center', color: 'text.secondary',
-                                    cursor: 'grab', '&:active': { cursor: 'grabbing' },
-                                }}
-                            >
-                                <DragIndicatorIcon fontSize="small" />
-                            </Box>
+                        <div ref={rowProps.ref} style={rowProps.style} className={styles.row}>
+                            <span {...dragHandleProps} className={styles.handle}>
+                                <Icon name="drag_indicator" size="md" />
+                            </span>
                             <Text className={`${u.grow} ${u.minW0}`} variant="body2" noWrap>
                                 {isBuiltin(token) ? <T>{BUILTIN_LABEL[token]}</T> : labelFor(token)}
                             </Text>
                             {isBuiltin(token) ? (
                                 <>
-                                    <Chip size="small" variant="outlined" label={<T>Built-in</T>} sx={{ mr: 0.5 }} />
+                                    <Chip className={styles.builtinChip} size="small" variant="outlined" label={<T>Built-in</T>} />
                                     <Tooltip title={<T>Hide this button</T>}>
                                         <Switch
                                             size="small"
                                             checked
-                                            onChange={() => hideBuiltin(token)}
+                                            onCheckedChange={() => hideBuiltin(token)}
                                         />
                                     </Tooltip>
                                 </>
@@ -147,32 +133,32 @@ export function FormActionsList({
                                         disabled={!menuFor(token)}
                                         aria-label="edit"
                                     >
-                                        <EditIcon fontSize="small" />
+                                        <Icon name="edit" size="md" />
                                     </IconButton>
-                                    <IconButton size="small" onClick={() => removeCustom(token)}>
-                                        <CloseIcon fontSize="small" />
+                                    <IconButton size="small" aria-label="remove" onClick={() => removeCustom(token)}>
+                                        <Icon name="close" size="md" />
                                     </IconButton>
                                 </>
                             )}
-                        </Box>
+                        </div>
                     )}
                 />
-            </Stack>
+            </div>
 
             {hiddenBuiltins.length > 0 && (
-                <Box sx={{ mt: 1, display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
+                <div className={styles.hidden}>
                     {hiddenBuiltins.map((token) => (
                         <Button
                             key={token}
                             size="small"
                             variant="outlined"
-                            startIcon={<AddIcon />}
+                            startIcon={<Icon name="add" size="md" />}
                             onClick={() => showBuiltin(token)}
                         >
                             <T>{BUILTIN_LABEL[token]}</T>
                         </Button>
                     ))}
-                </Box>
+                </div>
             )}
 
             <MenuQuickCreate
@@ -200,6 +186,6 @@ export function FormActionsList({
                     editMenu={editingMenu}
                 />
             )}
-        </Box>
+        </div>
     );
 }

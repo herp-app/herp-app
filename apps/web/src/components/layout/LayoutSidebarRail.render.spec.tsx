@@ -8,17 +8,19 @@ import { timelineHighlightAtom, timelineHighlightRecordAtom } from '../timeline/
 import Layout, { type ILayoutHostElement } from './Layout';
 import { clampSidebarRailWidth, maxSidebarRailWidth } from './LayoutSidebarRail';
 import { PageAreaTargetProvider, type PageAreaTargets } from '../../ui/section/PageAreaTargetContext';
+import { RecordDockProvider, RecordWindow } from '../../app/modal/RecordWindow';
 
 /**
  * @file Render specs of a layout's sidebar rail: it renders only when the layout's rail is enabled
  * and the host offers its place; a section shows the placements mapped to its slot id and is left
  * out without any (and, holding only timelines, without a record); a section of timelines carries
- * their event count; the record's created / updated lines are the footer; a rail with neither
+ * their event count; the record's created / updated lines are the footer; a rail without a section
+ * to show renders nothing (designer, 2026-11-25); a rail with neither
  * renders nothing; one section is open at a time, but a section with fields stays mounted (hidden)
  * while closed or collapsed, so its fields stay registered; collapsing shows the strip and is
  * remembered per layout; the host's disabled state reaches the sections; a nested layout has no
  * rail. A section that holds only the record's workflow actions is left out while there is none to
- * start. A jump to a timeline entry of the page's record (a mention in a comment) opens the rail on
+ * start, also when the element's settings (group, excluded workflows) leave none. A jump to a timeline entry of the page's record (a mention in a comment) opens the rail on
  * the section with the timeline. The section a person opened is remembered per layout. A host that shows no page of its own
  * (the form of a kanban card) gets the page as the rail's first section, also for a layout without a
  * rail and for a form without a layout. Plus the width limits.
@@ -47,7 +49,8 @@ vi.mock('../timeline/LayoutTimeline', () => ({
     default: ({ configurationId }: { configurationId: string }) => <span data-testid="timeline">{configurationId}</span>,
 }));
 
-vi.mock('../workflowActions/useWorkflowActions', () => ({
+vi.mock('../workflowActions/useWorkflowActions', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('../workflowActions/useWorkflowActions')>()),
     default: (recordHid: string | undefined) => ({ actions: recordHid ? state.actions : [] }),
 }));
 
@@ -160,10 +163,10 @@ describe('LayoutSidebarRail', () => {
         expect(screen.queryByTestId('recordInfo')).toBeNull();
     });
 
-    it('shows the record info as the footer, also without any section', () => {
+    it('renders nothing without any section to show, even with a record (the footer alone is no reason)', () => {
         renderLayout(layoutOf(RAIL, []));
-        expect(place).toContainElement(screen.getByTestId('recordInfo'));
-        expect(place).not.toHaveTextContent('Activity');
+        expect(place).toBeEmptyDOMElement();
+        expect(screen.queryByTestId('recordInfo')).toBeNull();
     });
 
     it('renders nothing with neither a section nor a record', () => {
@@ -191,6 +194,22 @@ describe('LayoutSidebarRail', () => {
         renderLayout(layoutOf(RAIL));
         expect(place.querySelector('aside')).toHaveAttribute('data-collapsed');
         act(() => { fireEvent.click(screen.getByLabelText('Expand sidebar')); });
+        expect(place.querySelector('aside')).not.toHaveAttribute('data-collapsed');
+    });
+
+    it('folds to its strip while a record column is open beside the page, and comes back after', () => {
+        const page = (open: boolean) => (
+            <RecordDockProvider>
+                <PageAreaTargetProvider value={{ sidebarRail: place }}>
+                    <Layout configuration={layoutOf(RAIL)} elements={ELEMENTS} host="form" />
+                </PageAreaTargetProvider>
+                <RecordWindow open={open} label="Customer" onClose={() => undefined}>form</RecordWindow>
+            </RecordDockProvider>
+        );
+        const { rerender } = render(page(true));
+        expect(place.querySelector('aside')).toHaveAttribute('data-collapsed');
+        expect(screen.queryByLabelText('Expand sidebar')).toBeNull();
+        rerender(page(false));
         expect(place.querySelector('aside')).not.toHaveAttribute('data-collapsed');
     });
 
@@ -234,6 +253,13 @@ describe('LayoutSidebarRail section of workflow actions', () => {
         expect(place).not.toHaveTextContent('Actions');
         // The next section is the first one now, and open.
         expect(place).toContainElement(screen.getByTestId('timeline'));
+    });
+
+    it('leaves the section out when the element\'s settings leave no action', () => {
+        state.actions = ONE;
+        const filtered = { slotId: 'actions', element: { workflowActions: { group: 'Production' } } } as ILayoutSlotMapping;
+        renderLayout(layoutOf(ACTIONS_RAIL, [filtered, TIMELINE_SLOT], ACTIONS_LAYOUT_HID));
+        expect(place).not.toHaveTextContent('Actions');
     });
 
     it('leaves the section out without a record', () => {

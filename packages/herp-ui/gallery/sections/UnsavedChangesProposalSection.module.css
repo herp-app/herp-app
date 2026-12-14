@@ -1,0 +1,47 @@
+/**
+ * @file Styles of the unsaved changes proposal: the list of unsaved records in the question (tick,
+ * icon, title, detail on one line each; a record opened on another one indented under it), and
+ * today's question drawn from plain markup for comparison.
+ * Token-only and unlayered, like every gallery stylesheet.
+ */
+.list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-1);
+    margin: var(--herp-space-1-5) 0;
+    padding: 0;
+    list-style: none;
+}
+
+.item {
+    display: flex;
+    gap: var(--herp-space-1);
+    align-items: center;
+}
+
+.item[data-nested] {
+    padding-left: var(--herp-space-3);
+}
+
+.icon {
+    color: var(--herp-color-text-muted);
+}
+
+.detail {
+    margin-left: var(--herp-space-1);
+}
+
+.today {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-1);
+    padding: var(--herp-space-2);
+    border: 1px solid var(--herp-color-divider);
+    border-radius: var(--herp-radius-sm);
+}
+
+.todayButtons {
+    display: flex;
+    gap: var(--herp-space-1);
+    justify-content: flex-end;
+}

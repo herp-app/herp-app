@@ -29,8 +29,9 @@ vi.mock("../../../../../components/translation/Translation", () => {
         .reduce((text, [key, value]) => text.split(key).join(String(value)), input);
     return {
         default: ({ children, replace }: { children: string; replace?: Record<string, unknown> }) => <>{apply(children, replace)}</>,
-        t: (input: string) => input,
-        useT: () => (input: string) => input,
+        // `t` fills placeholders like the real one (the list's "Add a $item$" uses it since 2026-12-07).
+        t: (input: string, replace?: Record<string, unknown>) => apply(input, replace),
+        useT: () => (input: string, replace?: Record<string, unknown>) => apply(input, replace),
     };
 });
 

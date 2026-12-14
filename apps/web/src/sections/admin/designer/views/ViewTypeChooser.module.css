@@ -1,0 +1,64 @@
+/**
+ * @file Styles of the view type chooser (herp-ui): a grid of tiles at least 240px
+ * wide; a tile is a bordered native button with the schematic on top (muted, the current type in the
+ * primary colour with a primary border) and its name and description below.
+ */
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: var(--herp-space-2);
+    padding-top: var(--herp-space-1);
+}
+
+.tile {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--herp-color-divider);
+    border-radius: var(--herp-radius-sm);
+    background-color: var(--herp-color-surface);
+    color: var(--herp-color-text-muted);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.tile:hover {
+    background-color: var(--herp-color-hover);
+}
+
+.tile[data-current] {
+    border-color: var(--herp-color-primary);
+    outline: 1px solid var(--herp-color-primary);
+    outline-offset: -2px;
+    color: var(--herp-color-primary);
+}
+
+.tile:focus-visible {
+    outline: 2px solid var(--herp-color-focus-ring);
+    outline-offset: 2px;
+}
+
+.picture {
+    display: block;
+    padding: var(--herp-space-2) var(--herp-space-2) 0;
+}
+
+.text {
+    display: block;
+    padding: var(--herp-space-2);
+    color: var(--herp-color-text);
+}
+
+.description {
+    display: block;
+    margin-top: var(--herp-space-0-5);
+}
+
+.dialogBody {
+    padding: var(--herp-space-2);
+}

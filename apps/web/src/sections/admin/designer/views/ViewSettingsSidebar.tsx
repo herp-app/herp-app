@@ -1,12 +1,14 @@
 import type { ISchema, IValues } from 'herp-types';
 import { Text } from "herp-ui";
 import type { FormActionRef } from '../../../../components/forms/FormAction';
-import { Box } from '@mui/material';
 import { useMemo, useRef } from 'react';
 import Form from '../../../../components/forms/Form';
 import T from '../../../../components/translation/Translation';
 import useConfiguration from '../../../../utils/useConfiguration';
 import LoadingConfiguration from '../../../../ui/loadingIndicators/LoadingConfiguration';
+import panel from '../_shared/panel/DesignerPanel.module.css';
+
+/** @file View-level metadata editor of the view designer (label, name, bundle, description). */
 
 const ALLOWED_FIELDS = ['label', 'name', 'bundle', 'description'] as const;
 
@@ -37,13 +39,13 @@ export default function ViewSettingsSidebar({ metadata, onMetadataChange }: View
     if (!schemaForForm) return <LoadingConfiguration />;
 
     return (
-        <Box>
-            <Box sx={{ mb: 1 }}>
+        <div>
+            <div className={panel.headerGap}>
                 <Text variant="subtitle1"><T>View Settings</T></Text>
                 <Text variant="caption" color="muted">
                     <T>Label, name and bundle of this view.</T>
                 </Text>
-            </Box>
+            </div>
             <Form
                 hid="viewSettings"
                 name="viewSettings"
@@ -52,6 +54,6 @@ export default function ViewSettingsSidebar({ metadata, onMetadataChange }: View
                 onChange={onMetadataChange}
                 actionRef={formActionRef}
             />
-        </Box>
+        </div>
     );
 }

@@ -1,29 +1,14 @@
 import type { ChangeOp, DesignerChange, ResourceType } from './references';
-import {
-    Badge,
-    Box,
-    Chip,
-    Collapse,
-    Divider,
-    IconButton,
-    Paper,
-    Stack,
-    Tab,
-    Tabs,
-    Tooltip,
-    Typography,
-} from '@mui/material';
-import BugReportIcon from '@mui/icons-material/BugReport';
-import CloseIcon from '@mui/icons-material/Close';
-import WarningIcon from '@mui/icons-material/Warning';
+import { Badge, Chip, Collapse, Icon, IconButton, Tab, Tabs, Text, Tooltip } from 'herp-ui';
 import { useMemo, useState } from 'react';
 import { useChanges } from './DesignerSave';
 import { SAVE_ORDER } from './references';
 import { useDesignerStore, useStoreSnapshot } from '../field/DesignerStore';
+import styles from './DesignerDebugPanel.module.css';
 
 /**
  * @file Dev-only debug panel for DesignerSave. It shows the pending changes,
- * the save plan and tempHid references that no create covers.
+ * the save plan and tempHid references that no create covers. Built on herp-ui.
  */
 
 /**
@@ -89,54 +74,41 @@ export default function DesignerDebugPanel() {
     }
 
     return (
-        <Paper
-            elevation={6}
-            sx={{
-                position: 'fixed',
-                bottom: 16,
-                right: 16,
-                width: 420,
-                maxHeight: '60vh',
-                display: 'flex',
-                flexDirection: 'column',
-                zIndex: 2000,
-                bgcolor: 'background.paper',
-                border: 1,
-                borderColor: orphanCount > 0 ? 'error.main' : 'divider',
-            }}
+        <div
+            className={styles.panel}
+            data-orphans={orphanCount > 0 ? '' : undefined}
             onMouseDown={(e) => e.stopPropagation()}
         >
-            <Box sx={{ display: 'flex', alignItems: 'center', px: 1.5, py: 1, borderBottom: 1, borderColor: 'divider' }}>
-                <BugReportIcon fontSize="small" sx={{ mr: 1 }} />
-                <Typography variant="subtitle2" sx={{ flexGrow: 1 }}>
+            <div className={styles.header}>
+                <Icon name="bug_report" size="md" />
+                <Text className={styles.grow} variant="subtitle2">
                     DesignerSave · {totalOps} pending
-                </Typography>
+                </Text>
                 {orphanCount > 0 && (
                     <Tooltip title={`${orphanCount} unresolved tempHid reference${orphanCount === 1 ? '' : 's'}`}>
                         <Chip
-                            icon={<WarningIcon />}
+                            icon={<Icon name="warning" size="sm" />}
                             label={`${orphanCount} orphan${orphanCount === 1 ? '' : 's'}`}
                             color="error"
                             size="small"
-                            sx={{ mr: 1 }}
                         />
                     </Tooltip>
                 )}
-                <IconButton size="small" onClick={() => setOpen(false)}>
-                    <CloseIcon fontSize="small" />
+                <IconButton size="small" aria-label="Close" onClick={() => setOpen(false)}>
+                    <Icon name="close" size="md" />
                 </IconButton>
-            </Box>
-            <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="fullWidth" sx={{ minHeight: 32, '& .MuiTab-root': { minHeight: 32, fontSize: '0.75rem' } }}>
+            </div>
+            <Tabs value={tab} onChange={(_, v) => setTab(v as typeof tab)} variant="fullWidth" aria-label="Debug views">
                 <Tab label={`Changes (${totalOps})`} value="changes" />
                 <Tab label={`Save Plan (${savePlan.length})`} value="plan" />
                 <Tab label={`Orphans (${orphanCount})`} value="orphans" />
             </Tabs>
-            <Box sx={{ flexGrow: 1, minHeight: 0, overflow: 'auto', p: 1 }}>
+            <div className={styles.body}>
                 {tab === 'changes' && <ChangesView byType={byType} orphans={orphans} />}
                 {tab === 'plan' && <SavePlanView plan={savePlan} />}
                 {tab === 'orphans' && <OrphansView orphans={orphans} />}
-            </Box>
-        </Paper>
+            </div>
+        </div>
     );
 }
 
@@ -148,36 +120,24 @@ function CollapsedButton({
     onClick: () => void;
 }) {
     return (
-        <Tooltip title="Designer change-set inspector">
-            <Box
-                onMouseDown={(e) => e.stopPropagation()}
-                sx={{
-                    position: 'fixed',
-                    bottom: 16,
-                    right: 16,
-                    zIndex: 2000,
-                }}
+        <div className={styles.collapsed} onMouseDown={(e) => e.stopPropagation()}>
+            <Badge
+                badgeContent={orphanCount > 0 ? orphanCount : totalOps}
+                color={orphanCount > 0 ? 'error' : 'primary'}
+                invisible={totalOps === 0 && orphanCount === 0}
             >
-                <Badge
-                    badgeContent={orphanCount > 0 ? orphanCount : totalOps}
-                    color={orphanCount > 0 ? 'error' : 'primary'}
-                    invisible={totalOps === 0 && orphanCount === 0}
-                >
+                <Tooltip title="Designer change-set inspector">
                     <IconButton
                         size="small"
                         onClick={onClick}
-                        sx={{
-                            bgcolor: 'background.paper',
-                            border: 1,
-                            borderColor: orphanCount > 0 ? 'error.main' : 'divider',
-                            '&:hover': { bgcolor: 'background.paper' },
-                        }}
+                        className={styles.collapsedButton}
+                        data-orphans={orphanCount > 0 ? '' : undefined}
                     >
-                        <BugReportIcon fontSize="small" />
+                        <Icon name="bug_report" size="md" />
                     </IconButton>
-                </Badge>
-            </Box>
-        </Tooltip>
+                </Tooltip>
+            </Badge>
+        </div>
     );
 }
 
@@ -195,24 +155,24 @@ function ChangesView({
         .sort(([a], [b]) => SAVE_ORDER.indexOf(a) - SAVE_ORDER.indexOf(b));
     if (entries.length === 0) {
         return (
-            <Typography variant="body2" color="text.secondary" sx={{ p: 1 }}>
+            <Text className={styles.note} variant="body2" color="muted">
                 No pending changes.
-            </Typography>
+            </Text>
         );
     }
     return (
-        <Stack divider={<Divider flexItem />} spacing={0.5}>
+        <div className={styles.groups}>
             {entries.map(([type, ops]) => (
-                <Box key={type}>
-                    <Typography variant="overline" sx={{ display: 'block', px: 0.5 }}>
+                <div key={type} className={styles.group}>
+                    <Text className={styles.groupTitle} variant="overline">
                         {type} ({ops.length})
-                    </Typography>
+                    </Text>
                     {ops.map((change, i) => (
                         <ChangeRow key={i} change={change} flagOrphan={orphanHids} />
                     ))}
-                </Box>
+                </div>
             ))}
-        </Stack>
+        </div>
     );
 }
 
@@ -226,80 +186,59 @@ function ChangeRow({
     const hid = change.op.kind === 'create' ? change.op.tempHid : change.op.hid;
     const isOrphanProducer = flagOrphan.has(hid);
     return (
-        <Box
-            sx={{
-                px: 0.5,
-                py: 0.5,
-                borderRadius: 0.5,
-                ...(isOrphanProducer ? { bgcolor: 'error.light' } : {}),
-            }}
-        >
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, cursor: 'pointer' }} onClick={() => setOpen(!open)}>
-                <Chip size="small" label={change.op.kind} sx={{ height: 18, fontSize: 10 }} />
-                <Typography variant="caption" sx={{ fontFamily: 'monospace', flexGrow: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {hid}
-                </Typography>
-            </Box>
+        <div className={styles.change} data-orphan={isOrphanProducer ? '' : undefined}>
+            <button type="button" className={styles.changeHead} aria-expanded={open} onClick={() => setOpen(!open)}>
+                <Chip size="small" label={change.op.kind} />
+                <span className={styles.mono}>{hid}</span>
+            </button>
             <Collapse in={open} unmountOnExit>
-                <Box sx={{ pl: 2, pt: 0.5 }}>
-                    <Typography component="pre" variant="caption" sx={{ m: 0, whiteSpace: 'pre-wrap', fontFamily: 'monospace', fontSize: 10, maxHeight: 200, overflow: 'auto' }}>
-                        {change.op.kind === 'delete' ? '(delete)' : JSON.stringify(change.op.data, null, 2)}
-                    </Typography>
-                </Box>
+                <pre className={styles.json}>
+                    {change.op.kind === 'delete' ? '(delete)' : JSON.stringify(change.op.data, null, 2)}
+                </pre>
             </Collapse>
-        </Box>
+        </div>
     );
 }
 
 function SavePlanView({ plan }: { plan: PlanStep[] }) {
     if (plan.length === 0) {
         return (
-            <Typography variant="body2" color="text.secondary" sx={{ p: 1 }}>
+            <Text className={styles.note} variant="body2" color="muted">
                 No pending changes — save plan is empty.
-            </Typography>
+            </Text>
         );
     }
     return (
-        <Stack spacing={0.5}>
+        <div className={styles.list}>
             {plan.map((step, i) => (
-                <Box key={i} sx={{ display: 'flex', alignItems: 'center', gap: 0.5, px: 0.5, py: 0.25 }}>
-                    <Typography variant="caption" sx={{ minWidth: 22, color: 'text.disabled', fontFamily: 'monospace' }}>
-                        {i + 1}.
-                    </Typography>
-                    <Chip size="small" label={step.method} sx={{ height: 18, fontSize: 10, fontFamily: 'monospace' }} />
-                    <Typography variant="caption" sx={{ fontFamily: 'monospace', flexGrow: 1, minWidth: 0 }} noWrap>
-                        {step.type} · {step.hid}
-                    </Typography>
-                </Box>
+                <div key={i} className={styles.step}>
+                    <span className={`${styles.mono} ${styles.stepNumber}`}>{i + 1}.</span>
+                    <Chip size="small" label={step.method} />
+                    <span className={styles.mono}>{step.type} · {step.hid}</span>
+                </div>
             ))}
-        </Stack>
+        </div>
     );
 }
 
 function OrphansView({ orphans }: { orphans: OrphanRef[] }) {
     if (orphans.length === 0) {
         return (
-            <Typography variant="body2" color="text.secondary" sx={{ p: 1 }}>
+            <Text className={styles.note} variant="body2" color="muted">
                 No unresolved tempHid references — save plan is consistent.
-            </Typography>
+            </Text>
         );
     }
     return (
-        <Stack spacing={0.5}>
+        <div className={styles.list}>
             {orphans.map((o, i) => (
-                <Box key={i} sx={{ p: 0.5, borderRadius: 0.5, bgcolor: 'error.light' }}>
-                    <Typography variant="caption" sx={{ display: 'block', fontFamily: 'monospace' }}>
-                        in <strong>{o.fromType}</strong> · {o.fromHid}
-                    </Typography>
-                    <Typography variant="caption" sx={{ display: 'block', fontFamily: 'monospace', ml: 1 }}>
-                        path: {o.path}
-                    </Typography>
-                    <Typography variant="caption" sx={{ display: 'block', fontFamily: 'monospace', ml: 1, color: 'error.dark' }}>
-                        → {o.tempHid} (no create-op)
-                    </Typography>
-                </Box>
+                <div key={i} className={styles.orphan}>
+                    <span className={styles.monoLine}>in <strong>{o.fromType}</strong> · {o.fromHid}</span>
+                    <span className={`${styles.monoLine} ${styles.indent}`}>path: {o.path}</span>
+                    <span className={`${styles.monoLine} ${styles.indent} ${styles.orphanTarget}`}>→ {o.tempHid} (no create-op)</span>
+                </div>
             ))}
-        </Stack>
+        </div>
     );
 }
 

@@ -1,5 +1,5 @@
 import type { IFieldReferenceViewFormConfiguration, ReferenceOption } from "../FieldReferenceViewForm/FieldReferenceViewForm";
-import { Button, CircularProgress, Text } from "herp-ui";
+import { Button, CircularProgress, Icon, Text } from "herp-ui";
 import type { IFieldReference, IFieldWidget } from "herp-types";
 import { Box, styled, Tooltip } from "@mui/material";
 import { useMemo } from "react";
@@ -7,8 +7,6 @@ import { getHid } from "../../../../../utils/helper";
 import useContentById, { isNotFoundError } from "../../../../../utils/useContentById";
 import DisplayLoader from "../../../../displays/DisplayLoader";
 import { useT } from "../../../../translation/Translation";
-import EditIcon from '@mui/icons-material/Edit';
-import DeleteIcon from '@mui/icons-material/Delete';
 import { derivePopulatePaths } from "../../../../../utils/referenceTemplate";
 import { useReferenceLabeller, widgetLabelTemplate } from "../../../../../utils/useReferenceLabel";
 
@@ -75,7 +73,7 @@ export default function FieldMultipleReferenceViewFormItem(props: Props) {
                         }
                     }}
                 >
-                    <EditIcon />
+                    <Icon name="edit" size="md" />
                 </Button>
             </Tooltip>
             {isRemovable && <Tooltip title={t("Remove %title% from the list", {"%title%": t(field.label)})}>
@@ -89,7 +87,7 @@ export default function FieldMultipleReferenceViewFormItem(props: Props) {
                         }
                     }}
                 >
-                    <DeleteIcon />
+                    <Icon name="delete" size="md" />
                 </Button>
             </Tooltip>}
         </Box>

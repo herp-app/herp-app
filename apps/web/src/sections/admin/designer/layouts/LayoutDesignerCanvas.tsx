@@ -1,20 +1,9 @@
 import type { ILayoutRegion, ILayoutElement, ILayoutPageAreaData, ILayoutTabsData, LayoutGridSpan } from 'herp-types';
 import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Box, Tooltip, Typography } from '@mui/material';
+import { Icon, Text, Tooltip } from 'herp-ui';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
-import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
-import { getGap, gridTemplateColumnsOf } from '../../../../components/layout/LayoutUtils';
-import ViewColumnIcon from '@mui/icons-material/ViewColumn';
-import TableRowsIcon from '@mui/icons-material/TableRows';
-import TabIcon from '@mui/icons-material/Tab';
-import UnfoldLessIcon from '@mui/icons-material/UnfoldLess';
-import CropFreeIcon from '@mui/icons-material/CropFree';
-import WebAssetIcon from '@mui/icons-material/WebAsset';
-import VerticalAlignTopIcon from '@mui/icons-material/VerticalAlignTop';
-import TitleIcon from '@mui/icons-material/Title';
-import CheckBoxOutlineBlankIcon from '@mui/icons-material/CheckBoxOutlineBlank';
-import ViewSidebarIcon from '@mui/icons-material/ViewSidebar';
+import { gapClassOf, gridTemplateColumnsOf } from '../../../../components/layout/LayoutUtils';
 import {
     useLayoutDesignerState,
     useLayoutDesignerDispatch,
@@ -50,7 +39,8 @@ import styles from './LayoutDesignerCanvas.module.css';
  * placeholder in place and portals their frame into a page preview (header media and meta line
  * at the top). Drop zones, drag handles and selection on every element; grid regions use the same
  * column shares as the live layout, and tabs show their icons and open the default tab like the
- * live layout does.
+ * live layout does. Built on herp-ui: boxes, drop lines and resize handles are
+ * CSS-module classes with data attributes; region gaps use the live layout's gap classes.
  */
 
 // ── Slot Render Context (pluggable by consumers) ─────────────────────
@@ -64,17 +54,20 @@ export const CanvasIdPrefixContext = createContext<string>('');
 
 // ── Icons for element types ───────────────────────────────────────────
 
-const ELEMENT_ICONS: Record<string, React.ReactElement> = {
-    slot: <CheckBoxOutlineBlankIcon fontSize="small" />,
-    heading: <TitleIcon fontSize="small" />,
-    region: <ViewColumnIcon fontSize="small" />,
-    tabs: <TabIcon fontSize="small" />,
-    collapse: <UnfoldLessIcon fontSize="small" />,
-    fieldset: <CropFreeIcon fontSize="small" />,
-    wrapper: <WebAssetIcon fontSize="small" />,
-    fixToTop: <VerticalAlignTopIcon fontSize="small" />,
-    pageArea: <ViewSidebarIcon fontSize="small" />,
+const ELEMENT_ICONS: Record<string, string> = {
+    slot: 'check_box_outline_blank',
+    heading: 'title',
+    region: 'view_column',
+    tabs: 'tab',
+    collapse: 'unfold_less',
+    fieldset: 'crop_free',
+    wrapper: 'web_asset',
+    fixToTop: 'vertical_align_top',
+    pageArea: 'view_sidebar',
 };
+
+/** The heading element's level as the Text variant of the same name. */
+const HEADING_VARIANTS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'] as const;
 
 // ── Drop Indicator (blue line between elements) ──────────────────────
 
@@ -90,45 +83,13 @@ function DropIndicator({ regionPath, index, direction, position }: {
         data: { type: 'gap', regionPath, index },
     });
 
-    const isHorizontal = direction === 'horizontal';
-
     return (
-        <Box
+        <div
             ref={setNodeRef}
-            sx={{
-                position: 'absolute',
-                zIndex: 2,
-                ...(isHorizontal
-                    ? {
-                        top: 0,
-                        bottom: 0,
-                        width: 12,
-                        ...(position === 'before'
-                            ? { left: -6 }
-                            : { right: -6 }
-                        ),
-                    }
-                    : {
-                        left: 0,
-                        right: 0,
-                        height: 12,
-                        ...(position === 'before'
-                            ? { top: -6 }
-                            : { bottom: -6 }
-                        ),
-                    }
-                ),
-                '&::after': isOver ? {
-                    content: '""',
-                    position: 'absolute',
-                    ...(isHorizontal
-                        ? { top: 0, bottom: 0, left: '50%', width: 3, transform: 'translateX(-50%)' }
-                        : { left: 0, right: 0, top: '50%', height: 3, transform: 'translateY(-50%)' }
-                    ),
-                    bgcolor: 'primary.main',
-                    borderRadius: 1,
-                } : undefined,
-            }}
+            className={styles.dropIndicator}
+            data-direction={direction}
+            data-position={position}
+            data-over={isOver ? '' : undefined}
         />
     );
 }
@@ -142,13 +103,14 @@ function ElementWithIndicators({ children, regionPath, index, direction, isLast 
     isLast: boolean;
 }) {
     return (
-        <Box sx={{ position: 'relative' }}>
+        // minWidth 0: a grid cell may get narrower than its content (a long slot name is cut).
+        <div className={styles.withIndicators}>
             <DropIndicator regionPath={regionPath} index={index} direction={direction} position="before" />
             {children}
             {isLast && (
                 <DropIndicator regionPath={regionPath} index={index + 1} direction={direction} position="after" />
             )}
-        </Box>
+        </div>
     );
 }
 
@@ -213,35 +175,12 @@ function GridColumnResizeHandle({ regionPath, columns, dividerIdx }: {
     }, []);
 
     return (
-        <Box
+        <div
             ref={handleRef}
             onPointerDown={stopPointer}
             onMouseDown={onMouseDown}
-            sx={{
-                position: 'absolute',
-                top: 0,
-                bottom: 0,
-                left: `${leftPercent}%`,
-                width: 12,
-                transform: 'translateX(-50%)',
-                cursor: 'col-resize',
-                zIndex: 3,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                '&::after': {
-                    content: '""',
-                    width: 3,
-                    height: '100%',
-                    borderRadius: 1,
-                    opacity: 0,
-                    bgcolor: 'primary.main',
-                    transition: 'opacity 0.15s',
-                },
-                '&:hover::after': {
-                    opacity: 0.6,
-                },
-            }}
+            className={styles.resizeHandle}
+            style={{ left: `${leftPercent}%` }}
         />
     );
 }
@@ -259,7 +198,7 @@ function DroppableRegion({ region, path }: {
     });
 
     const isGrid = region.layout === 'grid';
-    const gap = getGap(region.gap);
+    const gapClass = gapClassOf(region.gap);
     const direction = isGrid ? 'horizontal' as const : 'vertical' as const;
     // `elements` is optional on ILayoutRegion — a fresh region created
     // without children leaves it undefined. Treat missing as empty.
@@ -268,30 +207,18 @@ function DroppableRegion({ region, path }: {
     const isEmpty = elements.length === 0;
 
     return (
-        <Box
+        <div
             ref={setNodeRef}
-            sx={{
-                ...(isEmpty ? {
-                    border: '1px dashed',
-                    borderColor: isOver ? 'primary.main' : 'divider',
-                    borderRadius: 1,
-                    p: 1,
-                    minHeight: 48,
-                } : {
-                    minHeight: 0,
-                }),
-                bgcolor: isOver ? 'action.hover' : 'transparent',
-                transition: 'all 0.15s ease',
-            }}
+            className={styles.region}
+            data-empty={isEmpty ? '' : undefined}
+            data-over={isOver ? '' : undefined}
         >
             {isGrid && region.columns ? (
-                <Box sx={{ position: 'relative' }}>
-                    <Box sx={{
-                        display: 'grid',
-                        gridTemplateColumns: gridTemplateColumnsOf(region.columns),
-                        gap,
-                        alignItems: 'start',
-                    }}>
+                <div className={styles.gridWrap}>
+                    <div
+                        className={`${styles.grid} ${gapClass}`}
+                        style={{ gridTemplateColumns: gridTemplateColumnsOf(region.columns) }}
+                    >
                         {elements.map((element, idx) => (
                             <ElementWithIndicators
                                 key={`${path.join('.')}.elements.${idx}`}
@@ -307,7 +234,7 @@ function DroppableRegion({ region, path }: {
                                 />
                             </ElementWithIndicators>
                         ))}
-                    </Box>
+                    </div>
                     {/* Column resize handles between columns */}
                     {region.columns.length > 1 && region.columns.slice(0, -1).map((_, idx) => (
                         <GridColumnResizeHandle
@@ -317,9 +244,9 @@ function DroppableRegion({ region, path }: {
                             dividerIdx={idx}
                         />
                     ))}
-                </Box>
+                </div>
             ) : (
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap }}>
+                <div className={`${styles.stack} ${gapClass}`}>
                     {elements.map((element, idx) => (
                         <ElementWithIndicators
                             key={`${path.join('.')}.elements.${idx}`}
@@ -335,22 +262,15 @@ function DroppableRegion({ region, path }: {
                             />
                         </ElementWithIndicators>
                     ))}
-                </Box>
+                </div>
             )}
 
             {isEmpty && (
-                <Box sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    minHeight: 40,
-                    color: 'text.disabled',
-                    fontSize: '0.75rem',
-                }}>
+                <div className={styles.emptyHint}>
                     Drop elements here
-                </Box>
+                </div>
             )}
-        </Box>
+        </div>
     );
 }
 
@@ -449,7 +369,7 @@ function CanvasElement({ element, path, index }: {
                 );
             case 'tabs':
                 return (
-                    <Box sx={{ mt: 0.5 }}>
+                    <div className={styles.inner}>
                         <LayoutTabsRaw
                             label={`designer-tabs-${data.id}`}
                             defaultTab={data.props.defaultTab}
@@ -465,22 +385,22 @@ function CanvasElement({ element, path, index }: {
                                 ),
                             }))}
                         />
-                    </Box>
+                    </div>
                 );
             case 'collapse':
                 return (
-                    <Box sx={{ mt: 0.5 }}>
+                    <div className={styles.inner}>
                         <LayoutFieldsetRaw _hid="" label={data.props.title} collapsed={!data.props.defaultOpen}>
                             <DroppableRegion
                                 region={data.props.region}
                                 path={[...path, key, 'props', 'region']}
                             />
                         </LayoutFieldsetRaw>
-                    </Box>
+                    </div>
                 );
             case 'fieldset':
                 return (
-                    <Box sx={{ mt: 0.5 }}>
+                    <div className={styles.inner}>
                         <LayoutFieldsetRaw
                             _hid=""
                             label={data.props.label}
@@ -499,46 +419,48 @@ function CanvasElement({ element, path, index }: {
                                 path={[...path, key, 'props', 'region']}
                             />
                         </LayoutFieldsetRaw>
-                    </Box>
+                    </div>
                 );
             case 'wrapper':
                 return (
-                    <Box sx={{ mt: 0.5 }}>
+                    <div className={styles.inner}>
                         <LayoutWrapperRaw variant={data.props.variant}>
                             <DroppableRegion
                                 region={data.props.region}
                                 path={[...path, key, 'props', 'region']}
                             />
                         </LayoutWrapperRaw>
-                    </Box>
+                    </div>
                 );
             case 'fixToTop':
                 return (
-                    <Box sx={{ mt: 0.5 }}>
+                    <div className={styles.inner}>
                         <LayoutFixToTop enable={true}>
                             <DroppableRegion
                                 region={data.props.region}
                                 path={[...path, key, 'props', 'region']}
                             />
                         </LayoutFixToTop>
-                    </Box>
+                    </div>
                 );
             case 'pageArea':
                 return <CanvasPageArea data={data as ILayoutPageAreaData} path={path} />;
             case 'heading':
                 return (
-                    <Typography variant={`h${Math.min(data.props.level, 6)}` as any} sx={{ mt: 0.5 }}>
+                    <Text className={styles.inner} variant={HEADING_VARIANTS[Math.min(Math.max(Number(data.props.level) || 1, 1), 6) - 1]}>
                         {data.props.text}
-                    </Typography>
+                    </Text>
                 );
             case 'slot':
                 if (slotRenderer) {
                     return slotRenderer(data, path);
                 }
+                // A narrow column cuts the slot's name with an ellipsis (the full name as a tooltip)
+                // instead of letting it run into its neighbours.
                 return (
-                    <Typography variant="body2" sx={{ color: 'text.secondary', fontStyle: 'italic' }}>
+                    <Text className={styles.slotName} variant="body2" color="muted" title={data.id}>
                         {data.id}
-                    </Typography>
+                    </Text>
                 );
             default:
                 return null;
@@ -546,54 +468,43 @@ function CanvasElement({ element, path, index }: {
     };
 
     return (
-        <Box
+        <div
             ref={setDragRef}
             {...listeners}
             {...attributes}
-            className="canvas-element"
+            className={styles.element}
+            data-selected={isSelected ? '' : undefined}
+            data-advanced={advancedMode ? '' : undefined}
+            data-dragging={isDragging ? '' : undefined}
             onClick={(e) => { e.stopPropagation(); dispatch({ type: 'SELECT', path }); }}
-            sx={{
-                border: '1px solid',
-                borderColor: isSelected ? 'primary.main' : advancedMode ? 'divider' : 'transparent',
-                borderRadius: 1,
-                bgcolor: isDragging ? 'action.disabledBackground' : 'background.paper',
-                opacity: isDragging ? 0.4 : 1,
-                p: advancedMode ? 1 : 0.5,
-                cursor: 'grab',
-                '&:hover:not(:has(.canvas-element:hover))': {
-                    borderColor: isSelected ? 'primary.main' : 'grey.400',
-                    bgcolor: 'action.hover',
-                },
-                transition: 'all 0.15s ease',
-            }}
         >
             {advancedMode && (
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                    {key === 'region'
-                        ? (data.layout === 'grid' ? <ViewColumnIcon fontSize="small" /> : <TableRowsIcon fontSize="small" />)
-                        : ELEMENT_ICONS[key]
-                    }
-                    <Typography variant="caption" sx={{ fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                <div className={styles.elementHead}>
+                    <Icon
+                        name={key === 'region' ? (data.layout === 'grid' ? 'view_column' : 'table_rows') : (ELEMENT_ICONS[key] ?? 'crop_free')}
+                        size="md"
+                    />
+                    <Text className={styles.elementType} variant="caption">
                         {ELEMENT_TYPE_LABELS[key]}
-                    </Typography>
+                    </Text>
                     {key === 'region' && (
-                        <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                        <Text variant="caption" color="muted">
                             {data.id} ({data.layout}{data.layout === 'grid' && data.columns ? ` ${data.columns.map((c: any) => c.span).join('-')}` : ''})
-                        </Typography>
+                        </Text>
                     )}
                     {isConditional && (
-                        <Tooltip title="Conditional visibility" placement="top" arrow>
-                            <VisibilityOutlinedIcon sx={{ fontSize: 13, color: 'warning.main', ml: 'auto' }} />
+                        <Tooltip title="Conditional visibility" placement="top">
+                            <Icon name="visibility" size="sm" className={styles.conditionalMark} />
                         </Tooltip>
                     )}
-                </Box>
+                </div>
             )}
             {/* The canvas page-area targets are for the root page areas only: the content of
                 every other root element renders runtime layouts inline. */}
             {isRootChildPath(path) && key !== 'pageArea'
                 ? <PageAreaTargetProvider value={null}>{renderInner()}</PageAreaTargetProvider>
                 : renderInner()}
-        </Box>
+        </div>
     );
 }
 
@@ -636,29 +547,17 @@ export default function LayoutDesignerCanvas({ sidebarRail = true }: {
     // untranslated string. Translations still apply for the preview.
     return (
         <TranslationProvider enabled={false}>
-        <Box
-            onClick={handleCanvasClickAway}
-            sx={{ p: 2, height: '100%', overflow: 'auto' }}
-        >
+        <div onClick={handleCanvasClickAway} className={styles.canvas}>
             {/* The page: the layout root and, right of it, the layout's sidebar rail. */}
             <div className={styles.page}>
-                <Box
+                <div
                     onClick={(e) => { e.stopPropagation(); dispatch({ type: 'SELECT', path: ['root'] }); }}
-                    sx={{
-                        border: '2px solid',
-                        borderColor: selectedPath?.length === 1 && selectedPath[0] === 'root' ? 'primary.main' : 'divider',
-                        borderRadius: 2,
-                        p: 2,
-                        bgcolor: 'background.default',
-                        minHeight: 200,
-                        cursor: 'pointer',
-                        flex: '1 1 0',
-                        minWidth: 0,
-                    }}
+                    className={styles.root}
+                    data-selected={selectedPath?.length === 1 && selectedPath[0] === 'root' ? '' : undefined}
                 >
-                    <Typography variant="subtitle2" sx={{ mb: 1, color: 'text.secondary' }}>
+                    <Text className={styles.rootCaption} variant="subtitle2" color="muted">
                         Root ({root.layout}{root.gap ? `, gap: ${root.gap}` : ''})
-                    </Typography>
+                    </Text>
                     {/* Explicit `null` in view A: the designer itself runs inside a tab panel
                         and page host, whose runtime targets must never receive canvas content. */}
                     <PageAreaTargetProvider value={preview ? targets : null}>
@@ -670,11 +569,11 @@ export default function LayoutDesignerCanvas({ sidebarRail = true }: {
                             <DroppableRegion region={root} path={['root']} />
                         )}
                     </PageAreaTargetProvider>
-                </Box>
+                </div>
                 {/* The rail's slots render runtime previews: they get no page targets either. */}
                 {sidebarRail && <PageAreaTargetProvider value={null}><CanvasSidebarRail /></PageAreaTargetProvider>}
             </div>
-        </Box>
+        </div>
         </TranslationProvider>
     );
 }

@@ -1,23 +1,54 @@
 import type { Theme } from '@mui/material';
+import type { AccentColor } from 'herp-ui';
+import { herpTokens } from 'herp-ui';
 import type { NodeTypeGroup } from '../workflowTypes';
-import { teal, orange, cyan, yellow, blueGrey, lime, deepPurple } from '@mui/material/colors';
 
-/** Canvas color per node-type group (dark/light aware). */
-export default function colorMapping(group: NodeTypeGroup | undefined, theme: Theme): string {
-    const dark = theme.palette.mode === 'dark';
+/**
+ * @file Colour of a node-type group on the workflow canvas, from the herp-ui accent palette
+ * (designer, 2026-11-20): the accent key for kit components (FlowNode) and the accent's fill value of
+ * the current theme for what draws itself (handles, edges, loop boxes).
+ */
+
+/** The accent key of a node-type group. */
+export function groupAccent(group: NodeTypeGroup | undefined): AccentColor {
     switch (group) {
         case 'trigger':
-            return dark ? cyan[800] : cyan[200];
+            return 'teal';
         case 'data':
-            return dark ? blueGrey[800] : blueGrey[200];
+            return 'primary';
         case 'logic':
-            return dark ? yellow[800] : yellow[400];
+            return 'amber';
         case 'calculation':
-            return dark ? lime[800] : lime[200];
+            return 'green';
         case 'app':
-            return dark ? orange[800] : orange[200];
+            return 'pink';
         case 'utility':
-            return dark ? deepPurple[800] : deepPurple[200];
+            return 'secondary';
     }
-    return dark ? teal[800] : teal[200];
+    return 'grey';
+}
+
+/** The name of a node-type group, untranslated (`t()` in the caller). */
+export function groupLabel(group: NodeTypeGroup | undefined): string {
+    switch (group) {
+        case 'trigger':
+            return 'Trigger';
+        case 'data':
+            return 'Data';
+        case 'logic':
+            return 'Logic';
+        case 'calculation':
+            return 'Calculation';
+        case 'app':
+            return 'App';
+        case 'utility':
+            return 'Utility';
+    }
+    return 'Node';
+}
+
+/** Canvas colour of a node-type group: its accent's fill in the current theme (a hex value). */
+export default function colorMapping(group: NodeTypeGroup | undefined, theme: Theme): string {
+    const mode = theme.palette.mode === 'dark' ? 'dark' : 'light';
+    return herpTokens.themes[mode].color.accent[groupAccent(group)].fill;
 }

@@ -1,9 +1,10 @@
-import type { ILayoutRegion, ILayoutSlotData, IVisibilityGroup } from 'herp-types';
+import type { ILayoutRegion, ILayoutSlotData, ILayoutSlotElement, IVisibilityGroup } from 'herp-types';
 import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { produce } from 'immer';
-import { layoutSlotRegion } from 'herp-types/utils';
+import { containerSlotKey, containerSlotsOf, isContainerElement, isContainerKind, layoutSlotRegion, parseContainerSlotKey } from 'herp-types/utils';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { Box } from '@mui/material';
+import { Text } from 'herp-ui';
 import { useLayoutDesignerState } from '../../layouts/LayoutDesignerContext';
 import { CanvasSlotContext, type CanvasSlotRenderer } from '../../layouts/LayoutDesignerCanvas';
 import { getGap } from '../../../../../components/layout/LayoutUtils';
@@ -18,6 +19,7 @@ import { newPlacementId, newPlacementItemHid } from './placementId';
 import { createScopedReducerStore } from '../history/createScopedReducerStore';
 import { useHistory, useHistoryFlags } from '../history/HistoryProvider';
 import { usePlacerRegistryRef } from './useDesignerDnd';
+import cardStyles from './PlacedCard.module.css';
 
 /**
  * @file New-architecture ElementPlacer. Its slot boxes on the canvas mirror the runtime slot
@@ -35,6 +37,10 @@ import { usePlacerRegistryRef } from './useDesignerDnd';
  *
  * Slot remapping: when the layout's slots change (e.g. user adds/removes slots or sections of
  * the sidebar rail, which are slots too), placer state is rebalanced via `remapSlotAssignments`.
+ *
+ * Placed cards (container placements, `fieldset`): the content of a card sits under its inner slot
+ * (`<card id>/content`), which the canvas shows as a drop zone below the card's chip. A card goes into
+ * no card, and a deleted card leaves its content in its place.
  */
 
 // ── Types ────────────────────────────────────────────────────────────
@@ -93,6 +99,30 @@ const getCoalesceKey = (action: ElementPlacerAction): string | null => {
     return null;
 };
 
+/** The slot element of a placed element (a `PlacedField` carries it as `element`). */
+function slotElementOf(element: IPlacedElement | undefined): ILayoutSlotElement | undefined {
+    const value = element?.element;
+    return value && typeof value === 'object' ? value as ILayoutSlotElement : undefined;
+}
+
+/** The stable id of a placed element (`PlacedField.itemHid`), when it has one. */
+function itemHidOf(element: IPlacedElement | undefined): string | undefined {
+    const value = element?.itemHid;
+    return typeof value === 'string' && value ? value : undefined;
+}
+
+/** The name an inner slot shows on the canvas: the tab's label for placed tabs, none for a card. */
+function innerSlotLabel(element: ILayoutSlotElement | undefined, inner: string): string | undefined {
+    if (!element?.tabs) return undefined;
+    return element.tabs.tabs.find((tab) => tab.id === inner)?.label || inner;
+}
+
+/** Whether the element may go into the slot `slotId`: a card goes into no card (one level). */
+function mayEnterSlot(elements: ReadonlyArray<IPlacedElement>, elementId: string, slotId: string): boolean {
+    if (!parseContainerSlotKey(slotId)) return true;
+    return !isContainerElement(slotElementOf(elements.find((e) => e.id === elementId)));
+}
+
 function placerInnerReducer<T extends IPlacedElement>(
     state: IElementPlacerState<T>,
     action: ElementPlacerAction<T>,
@@ -110,19 +140,54 @@ function placerInnerReducer<T extends IPlacedElement>(
             }
             case 'PLACED_UPDATE': {
                 const e = draft.elements.find((e) => e.id === action.id);
-                if (e) Object.assign(e, action.data, { id: e.id });
+                if (!e) break;
+                Object.assign(e, action.data, { id: e.id });
+                // A container that lost an inner slot (a removed tab): its content goes to the end
+                // of the first inner slot left, or after the container without one.
+                const hid = itemHidOf(e as IPlacedElement);
+                if (!hid) break;
+                const inner = containerSlotsOf(slotElementOf(e as IPlacedElement));
+                const orphans: string[] = [];
+                for (const key of Object.keys(draft.slotAssignments)) {
+                    const parsed = parseContainerSlotKey(key);
+                    if (parsed?.placement !== hid || inner.includes(parsed.slot)) continue;
+                    orphans.push(...draft.slotAssignments[key]);
+                    delete draft.slotAssignments[key];
+                }
+                if (orphans.length === 0) break;
+                if (inner.length > 0) {
+                    const first = containerSlotKey(hid, inner[0]);
+                    draft.slotAssignments[first] = [...(draft.slotAssignments[first] ?? []), ...orphans];
+                    break;
+                }
+                for (const ids of Object.values(draft.slotAssignments)) {
+                    const i = ids.indexOf(e.id);
+                    if (i >= 0) { ids.splice(i + 1, 0, ...orphans); break; }
+                }
                 break;
             }
             case 'PLACED_DELETE': {
+                // A deleted card leaves its content in its place.
+                const deleted = draft.elements.find((e) => e.id === action.id) as IPlacedElement | undefined;
+                const cardHid = itemHidOf(deleted);
+                const content: string[] = [];
+                if (cardHid) {
+                    for (const inner of containerSlotsOf(slotElementOf(deleted))) {
+                        const key = containerSlotKey(cardHid, inner);
+                        content.push(...(draft.slotAssignments[key] ?? []));
+                        delete draft.slotAssignments[key];
+                    }
+                }
                 for (const ids of Object.values(draft.slotAssignments)) {
                     const i = ids.indexOf(action.id);
-                    if (i >= 0) ids.splice(i, 1);
+                    if (i >= 0) ids.splice(i, 1, ...content);
                 }
                 draft.elements = draft.elements.filter((e) => e.id !== action.id) as typeof draft.elements;
                 if (draft.editElementId === action.id) delete draft.editElementId;
                 break;
             }
             case 'SLOT_ASSIGN': {
+                if (!mayEnterSlot(draft.elements as IPlacedElement[], action.elementId, action.slotId)) break;
                 for (const ids of Object.values(draft.slotAssignments)) {
                     const i = ids.indexOf(action.elementId);
                     if (i >= 0) ids.splice(i, 1);
@@ -150,6 +215,7 @@ function placerInnerReducer<T extends IPlacedElement>(
                 break;
             }
             case 'SLOT_MOVE': {
+                if (!mayEnterSlot(draft.elements as IPlacedElement[], action.elementId, action.toSlotId)) break;
                 const fromArr = draft.slotAssignments[action.fromSlotId];
                 if (fromArr) {
                     const i = fromArr.indexOf(action.elementId);
@@ -252,6 +318,9 @@ export interface ElementPlacerProps<T extends IPlacedElement = IPlacedElement> {
     initialVisibilityGroups?: IVisibilityGroup[];
     /** Renders one placed element inside its slot. Receives the element and slot id. */
     renderElement?: (element: T, slotId: string) => ReactNode;
+    /** Whether a placed card offers its inner slot as a drop zone. Default true; off where the
+     *  placements carry no stable id to name a card by (the slots of a document widget). */
+    containers?: boolean;
     /**
      * Called when a palette item (drag data type:'element') is dropped onto a slot.
      * Should create a new placed element and dispatch `PLACED_SET` + `SLOT_ASSIGN`.
@@ -283,6 +352,7 @@ export default function ElementPlacer<T extends IPlacedElement = IPlacedElement>
     initialSlotAssignments,
     initialVisibilityGroups,
     renderElement,
+    containers = true,
     onPaletteDrop,
     onPlacedDelete,
     children,
@@ -300,6 +370,7 @@ export default function ElementPlacer<T extends IPlacedElement = IPlacedElement>
         <Store.Provider initialState={initial as IElementPlacerState}>
             <ElementPlacerInner<T>
                 renderElement={renderElement}
+                containers={containers}
                 onPaletteDrop={onPaletteDrop}
                 onPlacedDelete={onPlacedDelete}
             >
@@ -311,11 +382,13 @@ export default function ElementPlacer<T extends IPlacedElement = IPlacedElement>
 
 function ElementPlacerInner<T extends IPlacedElement>({
     renderElement,
+    containers,
     onPaletteDrop,
     onPlacedDelete,
     children,
 }: {
     renderElement?: (element: T, slotId: string) => ReactNode;
+    containers: boolean;
     onPlacedDelete?: (element: T) => void;
     onPaletteDrop?: (
         activeData: Record<string, unknown>,
@@ -428,6 +501,8 @@ function ElementPlacerInner<T extends IPlacedElement>({
         () => ({
             dispatch: wrappedDispatch as (action: ElementPlacerAction) => void,
             onPaletteDrop: (activeData, slotId, index) => {
+                // A card goes into no card (one level).
+                if (parseContainerSlotKey(slotId) && typeof activeData.layoutElementKind === 'string' && isContainerKind(activeData.layoutElementKind)) return;
                 if (onPaletteDrop) {
                     onPaletteDrop(activeData, slotId, index, wrappedDispatch as (action: ElementPlacerAction) => void);
                     return;
@@ -463,11 +538,12 @@ function ElementPlacerInner<T extends IPlacedElement>({
                     slotData={slotData as ILayoutSlotData}
                     elementIds={state.slotAssignments[slotData.id] ?? []}
                     elements={state.elements}
+                    slotAssignments={containers ? state.slotAssignments : undefined}
                     renderElement={renderElement}
                 />
             );
         },
-        [state.elements, state.slotAssignments, renderElement],
+        [state.elements, state.slotAssignments, renderElement, containers],
     );
 
     return (
@@ -486,6 +562,7 @@ function SlotDroppable<T extends IPlacedElement>({
     slotData,
     elementIds,
     elements,
+    slotAssignments,
     renderElement,
 }: {
     slotId: string;
@@ -497,6 +574,8 @@ function SlotDroppable<T extends IPlacedElement>({
     slotData?: ILayoutSlotData;
     elementIds: string[];
     elements: T[];
+    /** Every slot assignment, for the inner slots of the cards in this slot; unset = cards offer none. */
+    slotAssignments?: Record<string, string[]>;
     renderElement?: (element: T, slotId: string) => ReactNode;
 }) {
     const { setNodeRef, isOver } = useDroppable({ id: `slot:${slotId}`, data: { type: 'slot', slotId } });
@@ -569,6 +648,8 @@ function SlotDroppable<T extends IPlacedElement>({
                             slotId={slotId}
                             index={index}
                             element={el}
+                            elements={elements}
+                            slotAssignments={slotAssignments}
                             renderElement={renderElement}
                         />
                         {!isRowOrGrid && <SlotGapDroppable slotId={slotId} index={index + 1} />}
@@ -615,25 +696,56 @@ function SlotElementDraggable<T extends IPlacedElement>({
     slotId,
     index,
     element,
+    elements,
+    slotAssignments,
     renderElement,
 }: {
     slotId: string;
     index: number;
     element: T;
+    elements: T[];
+    slotAssignments?: Record<string, string[]>;
     renderElement?: (element: T, slotId: string) => ReactNode;
 }) {
     const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
         id: `slot-element:${slotId}:${element.id}`,
         data: { type: 'slot-element', slotId, elementId: element.id, index, label: element.label },
     });
+    // A placed container shows its inner slots below its chip (tabs: one per tab, named); only the
+    // chip drags the container.
+    const cardHid = slotAssignments ? itemHidOf(element) : undefined;
+    const innerSlots = cardHid ? containerSlotsOf(slotElementOf(element)) : [];
+    const chip = renderElement ? renderElement(element, slotId) : <span data-element-id={element.id}>{element.label ?? element.id}</span>;
+    if (!cardHid || innerSlots.length === 0) {
+        return (
+            <Box
+                ref={setNodeRef}
+                {...attributes}
+                {...listeners}
+                sx={{ opacity: isDragging ? 0.4 : 1, cursor: 'grab' }}
+            >
+                {chip}
+            </Box>
+        );
+    }
     return (
-        <Box
-            ref={setNodeRef}
-            {...attributes}
-            {...listeners}
-            sx={{ opacity: isDragging ? 0.4 : 1, cursor: 'grab' }}
-        >
-            {renderElement ? renderElement(element, slotId) : <span data-element-id={element.id}>{element.label ?? element.id}</span>}
-        </Box>
+        <div ref={setNodeRef} className={cardStyles.card} data-dragging={isDragging ? '' : undefined}>
+            <div {...attributes} {...listeners} className={cardStyles.chip}>{chip}</div>
+            {innerSlots.map((inner) => {
+                const key = containerSlotKey(cardHid, inner);
+                const label = innerSlotLabel(slotElementOf(element), inner);
+                return (
+                    <div key={key} className={cardStyles.content}>
+                        {label !== undefined && <Text variant="caption" color="muted" className={cardStyles.innerLabel}>{label}</Text>}
+                        <SlotDroppable<T>
+                            slotId={key}
+                            elementIds={slotAssignments?.[key] ?? []}
+                            elements={elements}
+                            renderElement={renderElement}
+                        />
+                    </div>
+                );
+            })}
+        </div>
     );
 }

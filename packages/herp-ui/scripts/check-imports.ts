@@ -26,6 +26,7 @@ export const MUI_FREE_PATHS: ReadonlyArray<string> = [
     "apps/web/src/components/dashboards",
     "apps/web/src/components/fields/inputWidgets/date",
     "apps/web/src/components/fields/inputWidgets/dateOnly",
+    "apps/web/src/components/fields/inputWidgets/percentage",
     "apps/web/src/components/fields/displayWidgets/dateRange",
     "apps/web/src/components/fields/inputWidgets/dateRange",
     "apps/web/src/components/inbox",
@@ -61,6 +62,18 @@ export const MUI_FREE_PATHS: ReadonlyArray<string> = [
     "apps/web/src/sections/admin/apps/wizards/review/ReviewRequirementLine.tsx",
     "apps/web/src/sections/admin/apps/wizards/review/ReviewRequirements.tsx",
     "apps/web/src/sections/admin/system/SystemCountersCard.tsx",
+    "apps/web/src/sections/admin/designer/_shared/frame",
+    "apps/web/src/sections/admin/designer/_shared/history",
+    "apps/web/src/sections/admin/designer/_shared/palette",
+    "apps/web/src/sections/admin/designer/_shared/panel",
+    "apps/web/src/sections/admin/designer/_shared/toolbar",
+    "apps/web/src/sections/admin/designer/_shared/field",
+    "apps/web/src/sections/admin/designer/_shared/structure",
+    "apps/web/src/sections/admin/designer/_shared/widget",
+    "apps/web/src/sections/admin/designer/menus",
+    "apps/web/src/sections/admin/designer/_shared/list",
+    "apps/web/src/sections/admin/designer/layouts",
+    "apps/web/src/sections/admin/designer/views",
 ];
 
 /** Packages only herp-ui may import (the package itself and its subpaths). */

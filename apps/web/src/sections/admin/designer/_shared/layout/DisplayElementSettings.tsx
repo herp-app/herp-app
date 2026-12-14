@@ -1,6 +1,5 @@
 import type { IDisplay, IElementDisplayVariant, ISchema, IValues } from 'herp-types';
 import { Text } from "herp-ui";
-import { Box } from '@mui/material';
 import { useMemo, useRef } from 'react';
 import Form from '../../../../../components/forms/Form';
 import type { FormActionRef } from '../../../../../components/forms/FormAction';
@@ -14,6 +13,7 @@ import { ConfigContext } from '../../../../../app/dataContext/ConfigContext';
 import { contentId as contentIdContract, contentValues, hostContext } from 'herp-context';
 import DisplayChooser from '../../displays/DisplayChooser';
 import u from "../../../../../ui/layout/utils.module.css";
+import panel from '../panel/DesignerPanel.module.css';
 
 /**
  * @file Settings panel of the `display` slot-element variant: the picked Display and the record it
@@ -138,16 +138,16 @@ export function DisplayElementSettings({
     }), []);
 
     return (
-        <Box sx={{ p: 1 }}>
+        <div className={panel.panel}>
             <Text className={`${u.px1} ${u.pt1}`} variant="subtitle2">Display Element</Text>
-            <Box sx={{ p: 1 }}>
+            <div className={panel.panel}>
                 <DisplayChooser
                     value={value.displayReference as never}
                     onChange={(hid) => onChange({ ...value, displayReference: hid })}
                     label="Display"
                     helperText="The display rendered for this element."
                 />
-            </Box>
+            </div>
             <ConfigContext provides={[contentValues, contentIdContract, hostContext]}>
             <Form
                 hid={'displayElementSettings'}
@@ -182,6 +182,6 @@ export function DisplayElementSettings({
                 }}
             />
             </ConfigContext>
-        </Box>
+        </div>
     );
 }

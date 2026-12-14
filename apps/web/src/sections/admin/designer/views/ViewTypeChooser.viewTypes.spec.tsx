@@ -197,7 +197,8 @@ describe("ViewTypeChooser view types", () => {
     it.each(TILES)("marks only the tile of $kind in the modal when $kind is the current view type", ({ kind }) => {
         const htmlOf = (current?: Kind): string[] => {
             render(<ViewTypeChooser open={true} current={current} onClose={noop} onSelect={noop} />);
-            const html = tileButtons().map((tile) => tile.parentElement?.outerHTML ?? "");
+            // The tile is the button itself (a native button since herp-ui).
+            const html = tileButtons().map((tile) => tile.outerHTML);
             cleanup();
             return html;
         };

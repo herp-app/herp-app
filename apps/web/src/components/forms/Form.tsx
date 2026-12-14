@@ -3,7 +3,7 @@ import type { FormCloseRef } from "./formHelper/FormWindowCloseHandler"
 import type { FieldPath, HerpId, IDataInputScope, IForm, ISchema, IValues, LabelPlacement, LayoutField, PresentationMode } from "herp-types"
 import { isHidOfType } from "herp-types"
 import type { IFormConfiguration, IFormOverrides } from "./FormInterfaces"
-import React, { useContext, useEffect, useMemo, useRef } from "react"
+import React, { useCallback, useContext, useEffect, useMemo, useRef } from "react"
 import isEqual from "lodash/isEqual"
 import { FormValidationModes } from "herp-types"
 import { presentation } from "herp-context"
@@ -36,7 +36,8 @@ import { AppliesOnChangeContext, resolveAppliesOnChange } from "./appliesOnChang
  * `hostContext` and its presentation mode (`edit` / `create`, none for search) as `presentation`,
  * and renders the fields with the submit action inside the presentation boundary of the form's
  * host default (label placement). Its close guard is armed for a collaboration
- * session or a host that closes it through the close ref. It tells its widgets whether a change
+ * session or a host that closes it through the close ref; in a tab it can save the form through its
+ * action ("Save changes?", UnsavedChangesProvider). It tells its widgets whether a change
  * applies at once or is saved later (`appliesOnChange`, see appliesOnChange.tsx).
  */
 
@@ -49,7 +50,8 @@ type Props = {
     onSubmit?: FormActionSubmit;
     onChange?: FormActionChange;
     /** false hides the built-in Save button — for hosts that persist through
-     *  onChange (e.g. designer sidebars). Default: shown. */
+     *  onChange (e.g. designer sidebars). Default: shown, unless the caller
+     *  takes the action through `actionRef` and saves by itself. */
     showSaveButton?: boolean;
     actionRef?: React.Ref<FormActionRef>;
     closeRef?: React.Ref<FormCloseRef>;
@@ -96,6 +98,15 @@ const FormCollaborationEditorsDefaultWrapper = (props: {children: React.ReactEle
 
 export default function Form(props: Props) {
     const { schema, name, hid, layouts, values: valuesProp, onSubmit, onChange, onErrors, actionRef, closeRef, collaborationId, formCollaborationEditorsWrapper, configuration, overrides, contextKey, allowDataInput, dataInputScope, publishContext = true, resetSignal, showSaveButton, fieldWrapper, applySchemaDefaults = true, hostPresentation, appliesOnChange: appliesOnChangeProp} = props;
+
+    // The form's own handle on its action, through which the tab's "Save changes?" question saves
+    // it; the caller's `actionRef` gets the same handle.
+    const ownActionRef = useRef<FormActionRef>(null);
+    const mergedActionRef = useCallback((instance: FormActionRef | null) => {
+        (ownActionRef as React.MutableRefObject<FormActionRef | null>).current = instance;
+        if (typeof actionRef === "function") actionRef(instance);
+        else if (actionRef) (actionRef as React.MutableRefObject<FormActionRef | null>).current = instance;
+    }, [actionRef]);
     const user = useAtomValue(userAtom);
     const enclosingAppliesOnChange = useContext(AppliesOnChangeContext);
     const appliesOnChange = resolveAppliesOnChange({ explicit: appliesOnChangeProp, hasSubmit: !!onSubmit, enclosing: enclosingAppliesOnChange });
@@ -190,7 +201,7 @@ export default function Form(props: Props) {
         <SharedDocumentVersionProvider>
             <FormComputeBarrierProvider>
                 <HostContextPublisher contextSchema={formConfig?.contextSchema} />
-                <FormWindowCloseHandler ref={closeRef} armed={!!collaborationId || !!closeRef} />
+                <FormWindowCloseHandler ref={closeRef} armed={!!collaborationId || !!closeRef} actionRef={ownActionRef} />
                 {collaborationId && <FormCollaborationEditorsWrapper>
                     <FormCollaborationEditors collaborationId={collaborationId}  formId={hid} />
                 </FormCollaborationEditorsWrapper>}
@@ -205,7 +216,7 @@ export default function Form(props: Props) {
                         </FieldPresentationBoundary>
                     </AppliesOnChangeContext.Provider>
                 </FieldReadOnlyContext.Provider>
-                <FormAction ref={actionRef} onSubmit={onSubmit} onChange={onChange} onErrors={onErrors} contextKey={contextKey} showSaveButton={showSaveButton} />
+                <FormAction ref={mergedActionRef} onSubmit={onSubmit} onChange={onChange} onErrors={onErrors} contextKey={contextKey} showSaveButton={actionRef ? false : showSaveButton} />
             </FormComputeBarrierProvider>
         </SharedDocumentVersionProvider>
     </FormProvider>

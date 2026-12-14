@@ -1,0 +1,167 @@
+/**
+ * @file Styles of the dev-only DesignerSave inspector (herp-ui): the fixed panel in
+ * the bottom right corner (an error border with orphans), its header, the scrolling body, the
+ * collapsed bug button, the change groups and rows (an orphan producer tinted), the JSON of a change,
+ * the save plan steps and the orphan entries, all hids in a monospace caption size.
+ */
+
+.panel {
+    position: fixed;
+    right: var(--herp-space-2);
+    bottom: var(--herp-space-2);
+    z-index: 2000;
+    display: flex;
+    flex-direction: column;
+    width: 420px;
+    max-height: 60vh;
+    border: 1px solid var(--herp-color-divider);
+    border-radius: var(--herp-radius-sm);
+    background-color: var(--herp-color-surface);
+    box-shadow: var(--herp-elevation-8);
+}
+
+.panel[data-orphans] {
+    border-color: var(--herp-color-error);
+}
+
+.header {
+    display: flex;
+    align-items: center;
+    gap: var(--herp-space-1);
+    padding: var(--herp-space-1) var(--herp-space-1-5);
+    border-bottom: 1px solid var(--herp-color-divider);
+}
+
+.grow {
+    flex-grow: 1;
+}
+
+.body {
+    flex-grow: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: var(--herp-space-1);
+}
+
+.collapsed {
+    position: fixed;
+    right: var(--herp-space-2);
+    bottom: var(--herp-space-2);
+    z-index: 2000;
+}
+
+.collapsedButton {
+    border: 1px solid var(--herp-color-divider);
+    background-color: var(--herp-color-surface);
+}
+
+.collapsedButton[data-orphans] {
+    border-color: var(--herp-color-error);
+}
+
+.note {
+    display: block;
+    padding: var(--herp-space-1);
+}
+
+.groups {
+    display: flex;
+    flex-direction: column;
+}
+
+.group + .group {
+    margin-top: var(--herp-space-0-5);
+    padding-top: var(--herp-space-0-5);
+    border-top: 1px solid var(--herp-color-divider);
+}
+
+.groupTitle {
+    display: block;
+    padding-inline: var(--herp-space-0-5);
+}
+
+.change {
+    padding: var(--herp-space-0-5);
+    border-radius: var(--herp-radius-sm);
+}
+
+.change[data-orphan] {
+    background-color: var(--herp-color-severity-error-tint);
+}
+
+.changeHead {
+    display: flex;
+    align-items: center;
+    gap: var(--herp-space-0-5);
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.mono,
+.monoLine {
+    min-width: 0;
+    overflow: hidden;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: var(--herp-text-caption-size);
+    line-height: var(--herp-text-caption-line-height);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.mono {
+    flex-grow: 1;
+}
+
+.monoLine {
+    display: block;
+}
+
+.json {
+    max-height: 200px;
+    overflow: auto;
+    margin: 0;
+    padding: var(--herp-space-0-5) 0 0 var(--herp-space-2);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: calc(var(--herp-text-caption-size) * 0.85);
+    white-space: pre-wrap;
+}
+
+.list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-0-5);
+}
+
+.step {
+    display: flex;
+    align-items: center;
+    gap: var(--herp-space-0-5);
+    padding: calc(var(--herp-space-0-5) / 2) var(--herp-space-0-5);
+}
+
+.stepNumber {
+    flex-grow: 0;
+    min-width: 22px;
+    color: var(--herp-color-text-disabled);
+}
+
+.orphan {
+    padding: var(--herp-space-0-5);
+    border-radius: var(--herp-radius-sm);
+    background-color: var(--herp-color-severity-error-tint);
+}
+
+.indent {
+    margin-left: var(--herp-space-1);
+}
+
+.orphanTarget {
+    color: var(--herp-color-severity-error-text);
+}

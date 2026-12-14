@@ -10,8 +10,10 @@ import styles from "./Select.module.css";
  * the counterpart of MUI's Select inside FormControl + InputLabel. It shares TextField's frame (label
  * above, helper / error below, `changed`, `locked`, sizes) and the value format of the enumeration
  * fields: string keys. The options come as an `options` array instead of MenuItem children;
- * `emptyOption` adds the "none" choice of an optional field. The popup opens below the box, at least
- * as wide, with a check before the chosen entry. For long or searchable lists use Autocomplete.
+ * `emptyOption` adds the "none" choice of an optional field, an option's `group` puts it under a
+ * heading. The popup opens below the box, at least
+ * as wide, with a check before the chosen entry. A locked or read-only Select never opens its list.
+ * For long or searchable lists use Autocomplete.
  */
 
 export interface SelectOption {
@@ -24,6 +26,11 @@ export interface SelectOption {
     disabled?: boolean;
     /** Icon before the label, usually `<Icon name="…" size="md" />`. */
     icon?: React.ReactNode;
+    /**
+     * Heading the option sits under, already translated. Consecutive options with the same group
+     * share one heading (MUI's ListSubheader); options without a group stand outside any group.
+     */
+    group?: string;
 }
 
 interface SelectBaseProps {
@@ -84,6 +91,24 @@ interface SelectMultipleProps extends SelectBaseProps {
 
 export type SelectProps = SelectSingleProps | SelectMultipleProps;
 
+/** A run of consecutive options with the same group (or none), in the given order. */
+interface OptionRun {
+    group: string | undefined;
+    /** Position of the run, a stable key for its group. */
+    index: number;
+    options: SelectOption[];
+}
+
+function groupRuns(options: ReadonlyArray<SelectOption>): OptionRun[] {
+    const runs: OptionRun[] = [];
+    for (const option of options) {
+        const last = runs[runs.length - 1];
+        if (last && last.group === option.group) last.options.push(option);
+        else runs.push({ group: option.group, index: runs.length, options: [option] });
+    }
+    return runs;
+}
+
 export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(function Select(props, ref) {
     const {
         label,
@@ -141,7 +166,24 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(function 
         </BaseSelect.Trigger>
     );
 
-    const popup = (
+    const renderItem = (option: SelectOption) => (
+        <BaseSelect.Item
+            key={option.value}
+            value={option.value}
+            label={option.textLabel}
+            disabled={option.disabled}
+            className={styles.item}
+        >
+            <BaseSelect.ItemIndicator className={styles.indicator}>
+                <Icon name="check" size="sm" />
+            </BaseSelect.ItemIndicator>
+            {option.icon !== undefined && <span className={styles.itemIcon}>{option.icon}</span>}
+            <BaseSelect.ItemText className={styles.itemText}>{option.label}</BaseSelect.ItemText>
+        </BaseSelect.Item>
+    );
+
+    // Base UI opens a read-only list (it only blocks the choice); a locked field shows no list at all.
+    const popup = locked || readOnly ? null : (
         <BaseSelect.Portal>
             <BaseSelect.Positioner className={styles.positioner} sideOffset={4} alignItemWithTrigger={false}>
                 <BaseSelect.Popup className={styles.popup}>
@@ -154,21 +196,14 @@ export const Select = React.forwardRef<HTMLButtonElement, SelectProps>(function 
                                 <BaseSelect.ItemText className={cx(styles.itemText, styles.placeholder)}>{props.emptyOption}</BaseSelect.ItemText>
                             </BaseSelect.Item>
                         )}
-                        {options.map((option) => (
-                            <BaseSelect.Item
-                                key={option.value}
-                                value={option.value}
-                                label={option.textLabel}
-                                disabled={option.disabled}
-                                className={styles.item}
-                            >
-                                <BaseSelect.ItemIndicator className={styles.indicator}>
-                                    <Icon name="check" size="sm" />
-                                </BaseSelect.ItemIndicator>
-                                {option.icon !== undefined && <span className={styles.itemIcon}>{option.icon}</span>}
-                                <BaseSelect.ItemText className={styles.itemText}>{option.label}</BaseSelect.ItemText>
-                            </BaseSelect.Item>
-                        ))}
+                        {groupRuns(options).map((run) => (run.group === undefined
+                            ? run.options.map(renderItem)
+                            : (
+                                <BaseSelect.Group key={`group:${run.index}`} className={styles.group}>
+                                    <BaseSelect.GroupLabel className={styles.groupLabel}>{run.group}</BaseSelect.GroupLabel>
+                                    {run.options.map(renderItem)}
+                                </BaseSelect.Group>
+                            )))}
                     </BaseSelect.List>
                 </BaseSelect.Popup>
             </BaseSelect.Positioner>

@@ -1,8 +1,11 @@
 import type { IView, IViewCardList } from 'herp-types';
-import { Stack, TextField } from '@mui/material';
+import { TextField } from "herp-ui";
 import T from '../../../../../components/translation/Translation';
 import { getHid } from '../../../../../utils/helper';
 import DisplayChooser from '../../displays/DisplayChooser';
+import panel from '../../_shared/panel/DesignerPanel.module.css';
+
+/** @file The card list's settings in the view designer (herp-ui). */
 
 /**
  * Card-list bindings: the Display rendered on every card plus the fixed
@@ -35,7 +38,7 @@ export function CardListSidebar({
     };
 
     return (
-        <Stack spacing={2}>
+        <div className={panel.columnWide}>
             <DisplayChooser
                 value={cardList.display as never}
                 onChange={(hid) => setField('display', hid as unknown as IViewCardList['display'])}
@@ -47,16 +50,17 @@ export function CardListSidebar({
             <TextField
                 type="number"
                 size="small"
-                sx={{ maxWidth: 220 }}
-                label={<T>Columns</T> as unknown as string}
-                value={columnsCount}
-                onChange={(e) => {
-                    const n = parseInt(e.target.value, 10);
+                className={panel.narrowField}
+                label={<T>Columns</T>}
+                value={String(columnsCount)}
+                onValueChange={(raw) => {
+                    const n = parseInt(raw, 10);
                     setField('columnsCount', (Number.isFinite(n) && n > 0 ? n : 1));
                 }}
-                inputProps={{ min: 1, max: 8 }}
+                min={1}
+                max={8}
                 helperText={<T>Number of columns in the card grid.</T>}
             />
-        </Stack>
+        </div>
     );
 }

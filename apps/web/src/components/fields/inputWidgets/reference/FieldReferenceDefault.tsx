@@ -19,7 +19,7 @@ import getRestPath from '../../../../utils/getRestPath';
 import { Query } from "mingo";
 import useSystemEvents from '../../../../utils/socket/useSystemEvents';
 import type { ReferenceOption } from './referenceWidgetHelpers';
-import { autoSearchLabelFields, buildReferenceSearchFilter, matchesReferenceFilter, referenceOptionValue, referenceSearchFields, withRawValueOption } from './referenceWidgetHelpers';
+import { autoSearchLabelFields, buildReferenceSearchFilter, matchesReferenceFilter, referenceOptionValue, referenceSearchFields, withoutFallbackConditions, withRawValueOption } from './referenceWidgetHelpers';
 import useFieldAffixes from '../../useFieldAffixes';
 import { derivePopulatePaths } from '../../../../utils/referenceTemplate';
 import { useReferenceEntities, useReferenceLabeller, widgetLabelTemplate } from '../../../../utils/useReferenceLabel';
@@ -35,6 +35,10 @@ import { useReferenceEntities, useReferenceLabeller, widgetLabelTemplate } from 
  * The prefix and suffix may hold context pills: useFieldAffixes resolves them.
  * The options and the selected record are named by the widget's label override (`labelTemplate`),
  * else by their own label (`_label`); the records load with the references its pills walk.
+ * FieldReferenceViewForm builds on it:
+ * it adds its window actions at the end (`actions`), a preview of the chosen record below (`below`),
+ * hears of a pick (`onPicked`) and drops the conditions of empty-fallback filter pills
+ * (`dropFallbackConditions`), as its list window does.
  */
 
 /** The outer spacing classes of the herp-ui field root, as in FieldStringDefault. */
@@ -56,9 +60,23 @@ export interface IFieldReferenceDefaultConfiguration extends IValues {
     localFilter?: string;
 }
 
-function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldReference, IFieldWidget<IFieldReferenceDefaultConfiguration>>) {
+/** What a widget building on the search field adds (FieldReferenceViewForm). */
+export interface ReferenceSearchExtras {
+    /** Buttons at the end of the field, after the suffix and the presence avatars. */
+    actions?: React.ReactNode;
+    /** Content below the field, e.g. a preview of the chosen record. */
+    below?: React.ReactNode;
+    /** Called with the stored value after the person picked (or cleared) a record. */
+    onPicked?: (value: string | null) => void;
+    /** A filter pill whose fallback is empty drops its condition instead of filtering on it. */
+    dropFallbackConditions?: boolean;
+    /** Hides the field's own label (the widget configuration's `hideLabel`). */
+    hideLabel?: boolean;
+}
+
+function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldReference, IFieldWidget<IFieldReferenceDefaultConfiguration>> & ReferenceSearchExtras) {
     const t = useT();
-    const {value, initialValue, field, onChange, error, errorShow, onBlur, onFocus, focusingUsers, editedUsers, overrides, path, formConfiguration, widget } = props;
+    const {value, initialValue, field, onChange, error, errorShow, onBlur, onFocus, focusingUsers, editedUsers, overrides, path, formConfiguration, widget, actions, below, onPicked, dropFallbackConditions } = props;
     const { prefix, suffix } = useFieldAffixes(field);
     const textFieldOverrides = getTextFieldOverrides(overrides, path);
     // A left label row labels the input (`<label htmlFor>`), so the widget drops its own label.
@@ -72,9 +90,13 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
     const [searchTerm, setSearchTerm] = React.useState("");
     const debouncedSearchTerm = useDebouncedValue(searchTerm.trim(), 300);
     const formActions = useFormActions();
-    const {resolved: resolvedFilter, error: resolveError, unresolved: unresolvedFilter} = useDataContextResolver(field.reference?.filter ? JSON.parse(field.reference.filter) : undefined, {
+    const {resolved: resolvedFilterRaw, error: resolveError, unresolved: unresolvedFilter, fallbackPaths} = useDataContextResolver(field.reference?.filter ? JSON.parse(field.reference.filter) : undefined, {
        currentPosition: path,
     });
+    const resolvedFilter = useMemo(
+        () => dropFallbackConditions ? withoutFallbackConditions(resolvedFilterRaw, fallbackPaths) : resolvedFilterRaw,
+        [dropFallbackConditions, resolvedFilterRaw, fallbackPaths],
+    );
     // A filter pill without a value holds only its "Could not resolve …"
     // placeholder: like an `error:` pill it blocks the options request (and
     // the check of the selected value) until it resolves.
@@ -257,7 +279,7 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
     })
 
     const label = externalLabel ? undefined : t(field.label);
-    const hideLabel = externalLabel || textFieldOverrides.props.hideLabel;
+    const hideLabel = externalLabel || textFieldOverrides.props.hideLabel || props.hideLabel;
     const labelVisible = !!label && !hideLabel;
     const margin = compact || externalLabel ? "none" : textFieldOverrides.margin ?? "normal";
     const invalid = !!(errorShow && error);
@@ -282,7 +304,7 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
             placeholder={textFieldOverrides.props.placeholder}
             size={compact ? "small" : undefined}
             required={!field.optional}
-            disabled={isFieldInputDisabled(field, formConfiguration)}
+            locked={isFieldInputDisabled(field, formConfiguration)}
             error={invalid}
             helperText={helperText}
             onOpen={() => {
@@ -317,16 +339,18 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
             endAdornment={<>
                 {suffix}
                 <FieldFocusingUsers focusing={focusingUsers} />
+                {actions}
             </>}
             onBlur={() => { onBlur(storedValue(fieldValue)); }}
             onFocus={onFocus}
             // valueKey mode stores the option value as-is (the BC's
             // `values[valueKey]`, e.g. a name); hid mode keeps unwrapping
             // through getHid.
-            onChange={(newValue) => { onBlur(newValue ? newValue.value : null); onChange(storedValue(newValue)); }}
+            onChange={(newValue) => { onBlur(newValue ? newValue.value : null); onChange(storedValue(newValue)); onPicked?.(storedValue(newValue)); }}
             openLabel={t("Show options")}
             clearLabel={t("Clear")}
         />
+        {below}
     </FieldEditedUsersDefaultWrapper>
 }
 

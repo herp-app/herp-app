@@ -1,6 +1,5 @@
 import type { IElementBadgeVariant, ISchema, IValues } from 'herp-types';
 import { Text } from "herp-ui";
-import { Box } from '@mui/material';
 import { useMemo, useRef } from 'react';
 import Form from '../../../../../components/forms/Form';
 import type { FormActionRef } from '../../../../../components/forms/FormAction';
@@ -9,6 +8,7 @@ import generateTemporaryHid from '../../../../../utils/generateTemporaryHid';
 import { ConfigContext } from '../../../../../app/dataContext/ConfigContext';
 import { useStandaloneConfigContracts } from './standaloneConfigContracts';
 import u from "../../../../../ui/layout/utils.module.css";
+import panel from '../panel/DesignerPanel.module.css';
 
 /**
  * @file Settings panel of the `badge` slot element: text (with data input), colour (the colour
@@ -96,7 +96,7 @@ export function BadgeElementSettings({
     }), []);
 
     return (
-        <Box sx={{ p: 1 }}>
+        <div className={panel.panel}>
             <Text className={`${u.px1} ${u.pt1}`} variant="subtitle2">Badge Element</Text>
             {/* Host-aware ConfigContext: dashboards (entity-less) drop contentId;
                 currentUser is always available. See useStandaloneConfigContracts. */}
@@ -126,6 +126,6 @@ export function BadgeElementSettings({
                 }}
             />
             </ConfigContext>
-        </Box>
+        </div>
     );
 }

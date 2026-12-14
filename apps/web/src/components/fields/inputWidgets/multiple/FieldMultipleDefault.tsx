@@ -1,24 +1,32 @@
 import type { FieldPath, IField, IFieldMultiple, IFieldsInputWidgetProps, IFieldWidget, ISchema, IValues } from 'herp-types';
-import { InputAdornment, Button, Grid, IconButton, FormGroup, FormHelperText } from '@mui/material';
+import { InputAdornment, Grid, IconButton, FormGroup, FormHelperText } from '@mui/material';
+import { Button, Icon } from 'herp-ui';
 import OutlinedFieldset from "../../../forms/fieldsLayer/OutlinedFieldset";
 
 import red from '@mui/material/colors/red';
 import FieldsLayer from '../../../forms/fieldsLayer/FieldsLayer';
 import { useFormActions } from '../../../forms/formContext/FormContext';
 import RemoveIcon from '@mui/icons-material/Remove';
-import AddIcon from "@mui/icons-material/Add";
 import T,  { useT } from '../../../translation/Translation';
-import { useCallback } from 'react';
-import { useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import HtmlComment from '../../../../utils/HtmlComment';
 import { Masonry } from '@mui/lab';
 import { getHid } from '../../../../utils/helper';
 import useFieldAffixes from '../../useFieldAffixes';
+import type { IFieldReferenceViewFormConfiguration } from '../reference/FieldReferenceViewForm/FieldReferenceViewForm';
+import ReferenceListCreate from '../reference/FieldReferenceViewForm/ReferenceListCreate';
+import { MultipleListContext, type MultipleListInfo } from './multipleListContext';
+import styles from './FieldMultipleDefault.module.css';
 
 /**
  * @file Default input widget of a multiple field: the items with add, reorder and remove.
- * The prefix and suffix may hold context pills: useFieldAffixes resolves them.
+ * The prefix and suffix may hold context pills: useFieldAffixes resolves them. A list of references
+ * whose item widget has a create form (a customer's addresses) creates new records itself: a
+ * "Create new Address" button (new-record icon) beside "Add a Address" (list icon: pick an existing
+ * one) — `ReferenceListCreate`, the form below the list or in the record window — adds the saved
+ * record as a new item, and the rows leave out their own create button (`MultipleListContext`).
+ * While the form is open below the list the add button stays, below the form.
  */
 
 interface IFieldMultipleDefaultConfiguration extends IValues {
@@ -53,6 +61,16 @@ export default function FieldMultipleDefault (props: IFieldsInputWidgetProps<Arr
     }
 
     const columns = widget?.configuration?.columns ? widget.configuration.columns : 1;
+
+    // A list of references whose item widget can create a record creates new items itself.
+    const itemWidgetSetting = widget?.configuration?.itemWidget ?? items.defaultInputWidget;
+    const itemWidgetConfiguration = typeof itemWidgetSetting === 'object' ? itemWidgetSetting.configuration as IFieldReferenceViewFormConfiguration | undefined : undefined;
+    const createsNewItems = items.fieldType === 'reference' && !!itemWidgetConfiguration?.createForm;
+    const listInfo = useMemo<MultipleListInfo>(() => ({ createsNewItems }), [createsNewItems]);
+    const [creating, setCreating] = useState(false);
+    const addCreated = useCallback((hid: string) => {
+        formActions.addValueToMultiple({ schemaPath, fieldPath: [...path], value: hid });
+    }, [schemaPath, path, formActions]);
 
     const addElement = useCallback(() => {
         formActions.addValueToMultiple({ schemaPath, fieldPath: [...path] });
@@ -113,6 +131,7 @@ export default function FieldMultipleDefault (props: IFieldsInputWidgetProps<Arr
                 : undefined}
         >
             <FormGroup aria-label="position" row>
+                    <MultipleListContext.Provider value={listInfo}>
                     <FieldsLayer 
                         schema={multipleSchema} 
                         layoutElementId={field._hid} 
@@ -162,7 +181,23 @@ export default function FieldMultipleDefault (props: IFieldsInputWidgetProps<Arr
                         }}
                         overrides={overrides}    
                     />
-                {isAddable() && <Button variant="outlined"  startIcon={<AddIcon />} onClick={addElement}><T replace={{"$item$": t(items.label)}}>Add a $item$</T></Button>}
+                    </MultipleListContext.Provider>
+                {isAddable() && <div className={styles.actions} data-creating={creating ? '' : undefined}>
+                    <Button
+                        variant="outlined"
+                        className={styles.add}
+                        startIcon={<Icon name={createsNewItems ? "playlist_add_check" : "add"} size="md" />}
+                        onClick={addElement}
+                    >
+                        {t("Add a $item$", { "$item$": t(items.label) })}
+                    </Button>
+                    {createsNewItems && itemWidgetConfiguration && <ReferenceListCreate
+                        configuration={itemWidgetConfiguration}
+                        recordLabel={t(items.label)}
+                        onCreated={addCreated}
+                        onOpenChange={setCreating}
+                    />}
+                </div>}
                 
                 {field.description && <FormHelperText><T>{field.description}</T></FormHelperText>}
                 { errorShow && <FormHelperText>{error ? t(error, {"$min": field?.options?.min ? field.options.min : field.optional ? 0 : 1, "$max": field?.options?.max ? field.options.max : 9999999999}) : ""}</FormHelperText>}

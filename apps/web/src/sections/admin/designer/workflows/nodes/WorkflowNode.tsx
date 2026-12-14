@@ -1,22 +1,33 @@
 import type { NodeProps } from 'reactflow';
 import type { INodeTypeDescriptor, WorkflowNodeData } from '../workflowTypes';
 import React, { useEffect } from 'react';
-import { Box, Chip, Typography, darken, lighten, useTheme } from '@mui/material';
-import SettingsIcon from '@mui/icons-material/Settings';
+import { FlowNode, Icon, StatusChip } from 'herp-ui';
 import { Position, useUpdateNodeInternals } from 'reactflow';
-import NodeDisplay, { NodeDisplayError, NodeDisplayHandle, NodeDisplayIcon, NodeDisplayText } from '../ui/NodeDisplay';
+import { NodeDisplayHandle } from '../ui/NodeDisplay';
 import { branchesOf, nodeSummaryLines } from '../workflowMapping';
-import colorMapping from '../utils/colorMapping';
+import { groupAccent, groupLabel } from '../utils/colorMapping';
 import { useWorkflowTrace } from '../trace/WorkflowTraceContext';
 import NodeTraceBadge from '../trace/NodeTraceBadge';
+import { useT } from '../../../../../components/translation/Translation';
+import styles from './WorkflowNode.module.css';
 
 /**
- * The single generic canvas node: NodeDisplay look, color by descriptor
- * group, icon/label from the descriptor (label overridable per instance).
- * Input handle left (except triggers), one output handle per branch right —
- * multiple branches are distributed vertically with a small label each.
+ * @file The generic canvas node of the workflow designer on herp-ui's FlowNode: a card with the
+ * kind's icon in its group colour (the kind as the icon's tooltip), the title, the author note and
+ * the settings as small chips (designer, 2026-11-20). Input handle left (except triggers), one output
+ * handle per branch right; several branches are spread vertically with a small label each, "true" /
+ * "false" read as yes / no.
  */
+
+/** The shown name of a branch: a condition's true / false read as yes / no. */
+function branchLabel(branch: string): string {
+    if (branch === 'true') return 'Yes';
+    if (branch === 'false') return 'No';
+    return branch;
+}
+
 export default function WorkflowNode({ id, data, selected }: NodeProps<WorkflowNodeData>) {
+    const t = useT();
     const { descriptor } = data;
     const branches = branchesOf({ data });
     const multiBranch = branches.length > 1;
@@ -44,16 +55,15 @@ export default function WorkflowNode({ id, data, selected }: NodeProps<WorkflowN
             {!descriptor.trigger && (
                 <NodeDisplayHandle type="target" position={Position.Left} group={descriptor.group} />
             )}
-            <Box sx={{ opacity: dimmed ? 0.35 : 1 }}>
-                <WorkflowNodePreview
-                    descriptor={descriptor}
-                    label={data.label}
-                    comment={data.comment}
-                    summaryLines={nodeSummaryLines({ data })}
-                    selected={selected}
-                    errorText={data.errors?.join(' · ')}
-                />
-            </Box>
+            <WorkflowNodePreview
+                descriptor={descriptor}
+                label={data.label}
+                comment={data.comment}
+                summaryLines={nodeSummaryLines({ data })}
+                selected={selected}
+                dimmed={dimmed}
+                errorText={data.errors?.join(' · ')}
+            />
             <NodeTraceBadge nodeId={id} />
             {branches.map((branch, index) => {
                 const top = `${((index + 1) / (branches.length + 1)) * 100}%`;
@@ -67,20 +77,7 @@ export default function WorkflowNode({ id, data, selected }: NodeProps<WorkflowN
                             style={multiBranch ? { top } : undefined}
                         />
                         {multiBranch && (
-                            <Typography
-                                variant="caption"
-                                sx={{
-                                    position: 'absolute',
-                                    left: '100%',
-                                    top: `calc(${top} - 9px)`,
-                                    marginLeft: 1,
-                                    pointerEvents: 'none',
-                                    whiteSpace: 'nowrap',
-                                    color: 'text.secondary',
-                                }}
-                            >
-                                {branch}
-                            </Typography>
+                            <span className={styles.branch} style={{ top }}>{t(branchLabel(branch))}</span>
                         )}
                     </React.Fragment>
                 );
@@ -89,7 +86,7 @@ export default function WorkflowNode({ id, data, selected }: NodeProps<WorkflowN
     );
 }
 
-/** Handle-less display of a node type — canvas body + palette list item. */
+/** Handle-less face of a node type — canvas body and palette entry. */
 export function WorkflowNodePreview(props: {
     descriptor: INodeTypeDescriptor;
     label?: string;
@@ -97,55 +94,31 @@ export function WorkflowNodePreview(props: {
     comment?: string;
     /** Resolved config summary lines (see nodeSummaryLines). */
     summaryLines?: string[];
+    /** Palette entry: no settings chips. */
     small?: boolean;
     selected?: boolean;
+    dimmed?: boolean;
     errorText?: string;
 }) {
-    const { descriptor, label, comment, summaryLines, small, selected, errorText } = props;
-    const theme = useTheme();
-    // Settings chips sit ON the group-colored node body — a lightened /
-    // darkened variant of that color keeps them readable in both modes
-    // (no generic grey outline).
-    const groupColor = colorMapping(descriptor.group, theme);
-    const chipBackground = theme.palette.mode === 'dark'
-        ? darken(groupColor, 0.45)
-        : lighten(groupColor, 0.6);
+    const t = useT();
+    const { descriptor, label, comment, summaryLines, small, selected, dimmed, errorText } = props;
+    const lines = small ? [] : (summaryLines ?? []);
 
     return (
-        <NodeDisplay group={descriptor.group} size={small ? 'small' : 'large'} selected={selected}>
-            <NodeDisplayIcon icon={descriptor.icon} />
-            <NodeDisplayText label={label ?? descriptor.label}>
-                {comment && (
-                    <Typography
-                        variant="caption"
-                        component="div"
-                        sx={{ fontStyle: 'italic', opacity: 0.85, maxWidth: 220 }}
-                    >
-                        {comment}
-                    </Typography>
-                )}
-                {(summaryLines ?? []).length > 0 && (
-                    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, mt: 0.5 }}>
-                        {(summaryLines ?? []).map((line, index) => (
-                            <Chip
-                                key={index}
-                                size="small"
-                                icon={<SettingsIcon sx={{ fontSize: 12 }} />}
-                                label={line}
-                                sx={{
-                                    height: 18,
-                                    maxWidth: 220,
-                                    backgroundColor: chipBackground,
-                                    color: theme.palette.getContrastText(chipBackground),
-                                    '& .MuiChip-icon': { color: 'inherit' },
-                                    '& .MuiChip-label': { px: 0.75, fontSize: 11 },
-                                }}
-                            />
-                        ))}
-                    </Box>
-                )}
-            </NodeDisplayText>
-            <NodeDisplayError errorText={errorText} />
-        </NodeDisplay>
+        <FlowNode
+            icon={descriptor.icon ?? 'adjust'}
+            color={groupAccent(descriptor.group)}
+            kind={t(groupLabel(descriptor.group))}
+            title={label ?? t(descriptor.label)}
+            comment={comment}
+            details={lines.length > 0
+                ? lines.map((line, index) => (
+                    <StatusChip key={index} label={line} icon={<Icon name="settings" size="sm" />} className={styles.detail} />
+                ))
+                : undefined}
+            selected={selected}
+            dimmed={dimmed}
+            error={errorText ? t(errorText) : undefined}
+        />
     );
 }

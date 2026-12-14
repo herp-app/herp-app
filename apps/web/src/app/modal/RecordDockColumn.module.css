@@ -1,0 +1,83 @@
+/**
+ * @file Styles of a page's record column: beside the page it has its own width (set inline, the page
+ * takes the rest), set off by a divider, its resize handle over the left edge; in a narrow tab it
+ * covers the page (positioned over the page row of the frame), in the phone app the whole screen,
+ * inside the safe area. The header is one 48px line on paper, the path cut with an ellipsis; each record's slot
+ * scrolls on its own.
+ */
+
+.root {
+    position: relative;
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    min-width: 0;
+    height: 100%;
+    min-height: 0;
+    border-left: 1px solid var(--herp-color-divider);
+    background-color: var(--herp-color-surface);
+}
+
+.root[data-overlay] {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    border-left: none;
+}
+
+.root[data-overlay="screen"] {
+    position: fixed;
+}
+
+.header {
+    display: flex;
+    flex: none;
+    gap: var(--herp-space-1);
+    align-items: center;
+    min-height: var(--herp-size-rail-collapsed);
+    padding: 0 var(--herp-space-1) 0 var(--herp-space-2);
+    border-bottom: 1px solid var(--herp-color-divider);
+    background-color: var(--herp-color-surface-paper);
+}
+
+.path {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.separator {
+    color: var(--herp-color-text-muted);
+}
+
+/* A record below the top one: back to it in one click. */
+.crumb {
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--herp-color-text-muted);
+    font: inherit;
+    cursor: pointer;
+}
+
+.crumb:hover {
+    color: var(--herp-color-text);
+    text-decoration: underline;
+}
+
+.crumb:focus-visible {
+    outline: 2px solid var(--herp-color-focus-ring);
+    outline-offset: 2px;
+}
+
+.slot {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    overflow: auto;
+}
+
+.slot[hidden] {
+    display: none;
+}

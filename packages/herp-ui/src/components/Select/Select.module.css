@@ -3,7 +3,7 @@
  * box itself, a button), the value in the input text size with an ellipsis, the dropdown arrow
  * (hidden when locked), and the popup: paper with elevation 8, at least as wide as the box, items of
  * the control height with a check column, highlighted in the hover colour and the chosen one in the
- * readable blue.
+ * readable blue; a group's heading in the label style, groups set apart by a line.
  */
 @layer herp.components {
     .trigger {
@@ -161,5 +161,21 @@
         .popup {
             transition: none;
         }
+    }
+
+    .group + .group,
+    .item + .group {
+        margin-top: var(--herp-space-0-5);
+        padding-top: var(--herp-space-0-5);
+        border-top: 1px solid var(--herp-color-divider);
+    }
+
+    .groupLabel {
+        padding: var(--herp-space-1) var(--herp-space-1-5) var(--herp-space-0-5);
+        color: var(--herp-color-text-muted);
+        font-size: var(--herp-text-label-size);
+        line-height: var(--herp-text-label-line-height);
+        font-weight: var(--herp-text-label-weight);
+        letter-spacing: var(--herp-text-label-letter-spacing);
     }
 }

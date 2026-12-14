@@ -1,19 +1,15 @@
 import type { IEntity, IFieldReference, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
-import { Button, CircularProgress, Text } from "herp-ui";
+import { FieldHighlight, Icon, IconButton, Tooltip } from "herp-ui";
 import { parseContentType } from 'herp-types';
-import { InputAdornment, FormGroup, FormHelperText } from '@mui/material';
-import OutlinedFieldset from "../../../../forms/fieldsLayer/OutlinedFieldset";
-
-import { Box } from '@mui/system';
 import React, { useEffect, useMemo, useRef } from 'react';
-import FieldEditedUsers from '../../../../forms/fieldsLayer/FieldEditedUsers';
-import T, { useT } from '../../../../translation/Translation';
-import EditIcon from '@mui/icons-material/Edit';
-import NoteAddIcon from '@mui/icons-material/NoteAdd';
-import PlaylistAddCheckIcon from '@mui/icons-material/PlaylistAddCheck';
+import { useT } from '../../../../translation/Translation';
 import ReferenceSelectionModal from './ReferenceSelectionModal';
-import FieldFocusingUsers from '../../../../forms/fieldsLayer/FieldFocusingUsers';
+import InlineRecordForm from './InlineRecordForm';
+import { useRecordFormPlacement } from './useRecordFormPlacement';
+import { useMultipleList } from '../../multiple/multipleListContext';
 import DisplayLoader from '../../../../displays/DisplayLoader';
+import FieldReferenceDefault from '../FieldReferenceDefault';
+import styles from './FieldReferenceViewForm.module.css';
 import { getHid } from '../../../../../utils/helper';
 import useConfiguration from '../../../../../utils/useConfiguration';
 import { QUIET_FORBIDDEN } from '../../../../../utils/quietStatuses';
@@ -23,16 +19,23 @@ import useDataContextResolver from '../../../../../app/dataContext/useDataContex
 import { describeUnresolved } from '../../../../../app/dataContext/unresolvedContext';
 import { fillValuesFromItem, parseFillFields, withoutFallbackConditions } from '../referenceWidgetHelpers';
 import { isFieldInputDisabled } from '../../../FieldUtils';
-import useFieldAffixes from '../../../useFieldAffixes';
+import { useRecordDock } from '../../../../../app/modal/RecordWindow';
+import { useInCentredModal } from '../../../../../app/modal/centredModalContext';
 import { derivePopulatePaths } from '../../../../../utils/referenceTemplate';
 import { useReferenceLabeller, widgetLabelTemplate } from '../../../../../utils/useReferenceLabel';
 
 /**
- * @file Reference input widget that selects the referenced record through a view and creates or edits
- * it through forms, each in a modal.
- * The prefix and suffix may hold context pills: useFieldAffixes resolves them.
- * The picked record is named by the label override (`labelTemplate`), else by its own label (`_label`);
- * a configured display replaces the name.
+ * @file Reference input widget with a list window: the search field every reference uses
+ * (FieldReferenceDefault — type to search, pick a suggestion), with icon buttons at its end that open
+ * the full list, editing the chosen record or creating a new one (not in a row of a list that creates
+ * new records itself, `MultipleListContext`). Creating and editing with a small
+ * form (`isCompactForm`: a few input fields, nothing nested) open the form right below the field
+ * (`InlineRecordForm`); the full list and bigger forms open the record window, which on a page in a
+ * tab docks as a column beside the page; the field is then ringed and says so below itself. A
+ * configured display of the chosen record shows below the field. A pick, from the suggestions or the
+ * window, fills the configured sibling fields (`fillFields`). The search field resolves the prefix and
+ * suffix (context pills) and names the record by the label override (`template`), else by its own
+ * label.
  */
 
 export interface ReferenceOption {
@@ -62,6 +65,21 @@ function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldRef
     // Which configured action the modal opens on; undefined keeps it closed.
     // Set directly by the per-action buttons so the modal's chooser step is skipped.
     const [openAction, setOpenAction] = React.useState<"selectView" | "createForm" | "editForm" | undefined>(undefined);
+    // The window docks as a column beside the page (RecordWindow): the field then says so while it is open.
+    const recordDock = useRecordDock();
+    const inCentredModal = useInCentredModal();
+    const docked = recordDock !== null && !inCentredModal;
+    // In a list that creates new records itself (its button below the rows), a row does not.
+    const createsHere = !useMultipleList()?.createsNewItems;
+
+    // Creating or editing: the action's form decides where it opens. A small form opens below the
+    // field, a bigger one in the window; while it loads neither shows. A form that cannot be loaded
+    // goes to the window, which says so.
+    const formAction = openAction === "createForm" || openAction === "editForm" ? openAction : undefined;
+    const actionFormId = formAction ? widget?.configuration?.[formAction] : undefined;
+    const placement = useRecordFormPlacement(actionFormId, formAction === "editForm");
+    const inlineOpen = placement.inline;
+    const windowOpen = openAction === "selectView" || placement.window;
 
     // The action buttons name the referenced entity ("Select a Product from the
     // list"), not this field's label — resolve it from `reference.type`. Only
@@ -137,89 +155,81 @@ function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldRef
     });
 
 
-    const { prefix, suffix } = useFieldAffixes(field);
-    let adornments: { startAdornment?: React.ReactNode, endAdornment?: React.ReactNode} = {};
-
-    if (prefix) {
-        adornments.startAdornment = <InputAdornment position="start">{prefix}</InputAdornment>;
-    }
-
-    if (suffix) {
-        adornments.endAdornment = <InputAdornment position="end">{suffix}</InputAdornment>;
-    }
-
     if (!widget?.configuration) {
         return <>Widget configuration is missing</>
     }
 
-    return <>
-        <OutlinedFieldset
-            id={getHid(field._hid)}
-            error={errorShow && error ? true : false}
-            required={!field.optional}
-            label={!widget.configuration.hideLabel ? <T>{field.label}</T> : undefined}
-        >
-            <Box sx={{display: "flex", alignItems: "center"}}>
-                <Box sx={{flexGrow: 1 }}>
-                    <>
-                    {referenceMissing && <Text color="warning"><T>The referenced record no longer exists.</T> ({value})</Text>}
-                    {!referenceMissing && field.defaultInputWidget?.configuration.display &&  fieldValue?.values && <DisplayLoader displayId={ field.defaultInputWidget.configuration.display as string} values={fieldValue.values} />}
-                    {!referenceMissing && !field.defaultInputWidget?.configuration.display && <Text>{fieldValue?.name}</Text>}
-                    </>
-                </Box>
-                {isLoading && value ? <CircularProgress color="inherit" size={20} /> : null}
-                <FieldFocusingUsers focusing={focusingUsers} />
-            </Box>
+    const previewDisplay = field.defaultInputWidget?.configuration.display as string | undefined;
+    const entityName = t(entityLabel);
+    const openWindow = (action: "selectView" | "createForm" | "editForm") => {
+        setOpenAction(action);
+        onFocus();
+    };
+    // A record saved in the window or below the field: it goes into the field and fills the siblings.
+    const takeRecord = (val: string) => {
+        setOpenAction(undefined);
+        onBlur(val ? val : null);
+        pendingFill.current = val && fillMappings.length > 0 ? val : undefined;
+        onChange(val);
+    };
+    const closeWithout = () => {
+        setOpenAction(undefined);
+        onBlur(value);
+    };
+    // The field the docked window works for is ringed, so the way back to it is plain.
+    const ringed = docked && windowOpen;
 
-            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 1 }}>
-                {!disabled && widget.configuration.selectView && <Button
-                    variant="outlined"
-                    size="small"
-                    startIcon={<PlaylistAddCheckIcon />}
-                    onClick={() => {setOpenAction("selectView"); onFocus();}}
-                >
-                    {value
-                        ? <T replace={{"%title%": t(entityLabel)}}>Select another %title% from the list</T>
-                        : <T replace={{"%title%": t(entityLabel)}}>Select %title% from the list</T>}
-                </Button>}
-                {value && widget.configuration.editForm && <Button
-                    variant="outlined"
-                    size="small"
-                    startIcon={<EditIcon />}
-                    onClick={() => {setOpenAction("editForm"); onFocus();}}
-                >
-                    <T replace={{"%title%": t(entityLabel)}}>Edit %title%</T>
-                </Button>}
-                {!disabled && widget.configuration.createForm && <Button
-                    variant="outlined"
-                    size="small"
-                    startIcon={<NoteAddIcon />}
-                    onClick={() => {setOpenAction("createForm"); onFocus();}}
-                >
-                    <T replace={{"%title%": t(entityLabel)}}>Create new %title%</T>
-                </Button>}
-            </Box>
-            <FormGroup aria-label="position" row>
-                {field.description && <FormHelperText><T>{field.description}</T></FormHelperText>}
-                { errorShow && <FormHelperText>{error ? <T>{error}</T> : ""}</FormHelperText>}
-            </FormGroup>
-        </OutlinedFieldset>
-        <FieldEditedUsers editors={editedUsers} />
+    const searchField = <FieldReferenceDefault
+            {...(props as unknown as React.ComponentProps<typeof FieldReferenceDefault>)}
+            hideLabel={!!widget.configuration.hideLabel}
+            dropFallbackConditions
+            onPicked={(picked) => {
+                pendingFill.current = picked && fillMappings.length > 0 ? picked : undefined;
+            }}
+            actions={<span className={styles.actions}>
+                {!disabled && widget.configuration.selectView && <Tooltip title={t("Choose $title from the full list", {"$title": entityName})}>
+                    <IconButton size="small" onClick={() => openWindow("selectView")}><Icon name="manage_search" size="md" /></IconButton>
+                </Tooltip>}
+                {value && widget.configuration.editForm && <Tooltip title={t("Edit $title", {"$title": entityName})}>
+                    <IconButton size="small" onClick={() => openWindow("editForm")}><Icon name="edit" size="md" /></IconButton>
+                </Tooltip>}
+                {!disabled && createsHere && widget.configuration.createForm && <Tooltip title={t("Create new $title", {"$title": entityName})}>
+                    <IconButton size="small" onClick={() => openWindow("createForm")}><Icon name="add" size="md" /></IconButton>
+                </Tooltip>}
+            </span>}
+            below={<>
+                {ringed && <div className={styles.docked}>
+                    <Icon name="vertical_split" size="sm" />
+                    {openAction === "createForm"
+                        ? t("Being created in the column on the right; saving fills this field.")
+                        : openAction === "editForm"
+                            ? t("Being edited in the column on the right.")
+                            : t("Choose in the column on the right.")}
+                </div>}
+                {inlineOpen && actionFormId && <InlineRecordForm
+                    key={formAction}
+                    formId={actionFormId}
+                    contentId={formAction === "editForm" && value ? value : undefined}
+                    recordLabel={entityName}
+                    onSaved={takeRecord}
+                    onCancel={closeWithout}
+                />}
+                {!referenceMissing && previewDisplay && fieldValue?.values
+                    ? <div className={styles.preview}><DisplayLoader displayId={previewDisplay} values={fieldValue.values} /></div>
+                    : null}
+            </>}
+        />;
+
+    return <>
+        {ringed ? <FieldHighlight color="primary">{searchField}</FieldHighlight> : searchField}
         <ReferenceSelectionModal
-            open={openAction !== undefined}
+            open={windowOpen}
             initialAction={openAction}
             title={t(`Select a {{t(${field.label})}}`)}
-            handleClose={() => {
-                setOpenAction(undefined);
-                onBlur(value);
-            }}
+            recordLabel={entityName}
+            handleClose={closeWithout}
             configuration={widget.configuration}
-            onChange={(val) => {
-                setOpenAction(undefined);
-                onBlur(val ? val : null);
-                pendingFill.current = val && fillMappings.length > 0 ? val : undefined;
-                onChange(val);
-            }}
+            onChange={takeRecord}
             value={value ? value : undefined}
             referenceFilter={field.reference?.filter && !referenceFilterError && referenceFilterWaitsFor.length === 0 ? effectiveReferenceFilter : undefined}
             referenceFilterError={referenceFilterError}
@@ -227,5 +237,8 @@ function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldRef
         />
     </>
 }
+
+// Can drop its own label for a left label row, like the search field it builds on.
+FieldReferenceViewForm.labelPlacement = 'inherit' as const;
 
 export default FieldReferenceViewForm;

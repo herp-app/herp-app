@@ -12,7 +12,7 @@ import RecordInfo, { useRecordInfo } from '../recordInfo/RecordInfo';
 import { MenuButtonFullWidthContext } from '../fields/displayWidgets/string/FieldStringMarkdown';
 import { useHostRecordHid, useTimelineCount } from '../timeline/useTimeline';
 import { timelineHighlightAtom, timelineHighlightRecordAtom } from '../timeline/timelineHighlight';
-import useWorkflowActions from '../workflowActions/useWorkflowActions';
+import useWorkflowActions, { filterWorkflowActions } from '../workflowActions/useWorkflowActions';
 import { getHid, isHidOrTempId } from '../../utils/helper';
 import {
     setSidebarRailCollapsedAtom,
@@ -23,6 +23,8 @@ import {
     sidebarRightWidthAtom,
 } from '../../app/AppContext';
 import ResizeHandle from '../../ui/resizeHandle/ResizeHandle';
+import { useElementWidth } from '../../utils/useElementWidth';
+import { useRecordDockOpen } from '../../app/modal/RecordWindow';
 import styles from './LayoutSidebarRail.module.css';
 
 /**
@@ -32,7 +34,8 @@ import styles from './LayoutSidebarRail.module.css';
  * display state and data context reach it — and only where a page host offers the place: the page
  * of a tab and the detail pane of a list + detail view (both sit in the tab panel; in a narrow pane
  * the rail is the strip and opens over it). Layouts nested in a page (embedded, referenced, a record
- * modal) have no rail.
+ * modal) have no rail. While a record column is open beside the page (`RecordWindow`) the rail is its
+ * strip and does not open.
  *
  * Body: the rail's sections as an accordion, one open at a time. A section is a slot; it shows the
  * placements the host mapped to its id (timeline, embedded app widget, fields, …) and is left out
@@ -76,26 +79,6 @@ export function maxSidebarRailWidth(tabWidth: number): number {
 export function clampSidebarRailWidth(width: number, tabWidth: number | undefined): number {
     const max = tabWidth ? maxSidebarRailWidth(tabWidth) : Number.POSITIVE_INFINITY;
     return Math.round(Math.max(MIN_WIDTH, Math.min(width, max)));
-}
-
-/** Tracks the width of `element` (the tab's page row). */
-function useElementWidth(element: HTMLElement | null): number | undefined {
-    const [width, setWidth] = useState<number | undefined>(undefined);
-    useEffect(() => {
-        if (!element) {
-            setWidth(undefined);
-            return undefined;
-        }
-        setWidth(element.getBoundingClientRect().width || undefined);
-        if (typeof ResizeObserver === 'undefined') return undefined;
-        const observer = new ResizeObserver((entries) => {
-            const next = entries[0]?.contentRect.width;
-            if (next) setWidth(next);
-        });
-        observer.observe(element);
-        return () => observer.disconnect();
-    }, [element]);
-    return width;
 }
 
 /** The timeline hids placed in the slot `slotId`, and whether the slot holds nothing else. */
@@ -157,7 +140,11 @@ export function SidebarRailFrame({ storageKey, target, sections, footer, stripOn
     const narrow = tabWidth !== undefined && tabWidth < NARROW_TAB_WIDTH;
     // In a narrow tab the rail is the strip until it is opened there (not remembered).
     const [narrowOpen, setNarrowOpen] = useState(false);
-    const collapsed = stripOnly || (narrow ? !narrowOpen : storedCollapsed);
+    // While a record column is open beside the page, the rail is its strip and does not open (the
+    // column needs the room); it comes back as the person left it once the column closes.
+    const dockOpen = useRecordDockOpen();
+    const stripOnlyNow = stripOnly || dockOpen;
+    const collapsed = stripOnlyNow || (narrow ? !narrowOpen : storedCollapsed);
     const width = clampSidebarRailWidth(storedWidth, tabWidth);
     const onCollapse = useCallback((next: boolean) => {
         if (narrow) setNarrowOpen(!next);
@@ -207,7 +194,7 @@ export function SidebarRailFrame({ storageKey, target, sections, footer, stripOn
                 openSection={openSection}
                 onOpenSectionChange={onOpenSectionChange}
                 collapsed={collapsed}
-                onCollapse={stripOnly ? undefined : onCollapse}
+                onCollapse={stripOnlyNow ? undefined : onCollapse}
                 collapseLabel={t('Collapse sidebar')}
                 expandLabel={t('Expand sidebar')}
                 footer={footer}
@@ -273,8 +260,15 @@ export default function LayoutSidebarRail({ layoutHid, sidebarRail, slots, slotM
         [railSections, slots],
     );
     const { actions } = useWorkflowActions(watchesActions && hasRecord ? recordHid : undefined);
-    // Known to be none: no record, or the list arrived empty. While it loads the section stays.
-    const noActions = !hasRecord || (actions !== undefined && actions.length === 0);
+    // Known to be none in a section: no record, or the list arrived and every element there keeps no
+    // action after its settings (group, excluded workflows). While it loads the section stays.
+    const noActionsIn = useCallback((slotId: string) => {
+        if (!hasRecord) return true;
+        if (actions === undefined) return false;
+        return slots
+            .filter((slot) => slot.slotId === slotId && !!slot.element?.workflowActions)
+            .every((slot) => (filterWorkflowActions(actions, slot.element?.workflowActions ?? {}) ?? []).length === 0);
+    }, [hasRecord, actions, slots]);
     const sections = useMemo<VisibleSection[]>(() => (railSections ?? []).flatMap((section) => {
         if (!section?.id || !slotMap.has(section.id) || emptiedSlots.has(section.id)) return [];
         if (!visibility.isNodeVisible(section.id)) return [];
@@ -282,9 +276,9 @@ export default function LayoutSidebarRail({ layoutHid, sidebarRail, slots, slotM
         // A timeline needs a record: a section of timelines only has nothing to show on a create form.
         if (timelines.only && !hasRecord) return [];
         // Workflow actions need a record too, and at least one action the person can start.
-        if (noActions && onlyWorkflowActions(slots, section.id)) return [];
+        if (onlyWorkflowActions(slots, section.id) && noActionsIn(section.id)) return [];
         return [{ section, timelines, keepMounted: holdsFields(slots, section.id) }];
-    }), [railSections, slotMap, emptiedSlots, visibility, slots, hasRecord, noActions]);
+    }), [railSections, slotMap, emptiedSlots, visibility, slots, hasRecord, noActionsIn]);
 
     // The counts of the sections' timelines: one count hook per section, so each section is an own
     // component reporting its count up.
@@ -293,7 +287,8 @@ export default function LayoutSidebarRail({ layoutHid, sidebarRail, slots, slotM
         setCounts((current) => (current[id] === count ? current : { ...current, [id]: count }));
     }, []);
 
-    if (sections.length === 0 && !pageSection && !recordInfo) return null;
+    // Only sections make the rail: the created / updated footer alone is no reason for one (designer, 2026-11-25).
+    if (sections.length === 0 && !pageSection) return null;
     if (!target) return null;
 
     // A jump to an entry of this record's timeline (a mention in a comment): the section with the

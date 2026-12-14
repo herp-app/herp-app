@@ -1,50 +1,16 @@
 import type { IFormFieldState } from "herp-types";
-import UserAvatar from "../../user/UserAvatar";
-import { Avatar, AvatarGroup } from "@mui/material";
-import EditIcon from '@mui/icons-material/Edit';
-import { useFormCollaborators, useFormCollaborationId } from "../formContext/FormContext";
-import { styled } from '@mui/material/styles';
-import { useAtomValue } from "jotai";
-import { showOnlyHumanUsersAtom } from "../../../app/AppContext";
-import { isHumanUser } from "../../../utils/userTypes";
 
-const AvatarGroupSmall = styled(AvatarGroup)(({theme}) => ({
-    "& > div": {
-        width: theme.spacing(3),
-        height: theme.spacing(3),
-        fontSize: theme.spacing(2),
-        "& > svg" : {
-            fontSize: theme.spacing(2),
-        }
-    }
-}))
+/**
+ * @file Former "edited by" avatar group (a pencil and the editors' avatars). Presence moved to the
+ * field's label line (`FieldPresence`, placed by `Field`, idea A agreed 2026-11-26), where "changed
+ * by" is a dot on the person's avatar, so this renders nothing; widgets drop it in a later sweep.
+ */
 
 type Props = {
     editors?: IFormFieldState["edits"];
 }
 
-export default function FieldEditedUsers (props: Props) {
-    const {editors} = props;
-    const collaborators = useFormCollaborators();
-    const collaborationId = useFormCollaborationId();
-    const showOnlyHumanUsers = useAtomValue(showOnlyHumanUsersAtom);
-
-    if (!editors || editors.length <= 0 || !collaborationId) {
-        return null;
-    }
-
-    return <AvatarGroupSmall max={4}>
-        <Avatar>
-            <EditIcon />
-        </Avatar>
-        {editors.map(({userId}, index) => {
-            const resolvedUser = collaborators.find((presentUser) => presentUser.user._hid === userId);
-            if (resolvedUser) {
-                if (showOnlyHumanUsers && !isHumanUser(resolvedUser.user)) return null;
-                return <UserAvatar key={index} user={resolvedUser.user} />
-            }
-            return null;
-        }).reverse()}
-    </AvatarGroupSmall>
-
+/** @deprecated Presence is drawn by `Field` (FieldPresence); remove from the widgets in the sweep. */
+export default function FieldEditedUsers (_props: Props) {
+    return null;
 }

@@ -1,22 +1,10 @@
 import type { IEntity, IField, IFieldMultiple, IFieldWidget, ILayout, ILayoutRegion, ILayoutSlotMapping, IListResponse, ISchema, IValues } from 'herp-types';
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle, Text } from "herp-ui";
+import { Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Divider, Icon, List, ListItem, ListItemButton, ListItemText, Text } from "herp-ui";
 import { fieldTypeOf, parseContentType } from 'herp-types';
 import type { IFormOverrides } from '../../../../../components/forms/FormInterfaces';
 import { makeItemWidgetChooserButton } from './ItemWidgetChooserButton';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueries, useQueryClient } from '@tanstack/react-query';
-import {
-    Box,
-    Chip,
-    Divider,
-    List,
-    ListItemButton,
-    ListItemText,
-} from '@mui/material';
-import EditIcon from '@mui/icons-material/Edit';
-import ViewQuiltIcon from '@mui/icons-material/ViewQuilt';
-import WidgetsIcon from '@mui/icons-material/Widgets';
-import CheckIcon from '@mui/icons-material/Check';
 import useConfiguration from '../../../../../utils/useConfiguration';
 import { getHid } from '../../../../../utils/helper';
 import { expandReferenceSchema, REFERENCE_EXPAND_DEPTH } from '../../../../../utils/expandReferenceSchema';
@@ -43,12 +31,14 @@ import { usePublishContext } from '../../../../../app/dataContext/usePublishCont
 import { contentId, contentValues, currentUser, documentValues, hostContext, referencedContent, type ContextContract } from 'herp-context';
 import btn from "../../../../../ui/buttons/buttonLayout.module.css";
 import u from "../../../../../ui/layout/utils.module.css";
+import styles from './WidgetConfigurator.module.css';
 
 /**
  * @file `WidgetConfigurator`: chooses and configures the input or display widget of a field in the
  * designers (widget type, configuration form with the pill scope it offers, preview). The
  * `referencedContent` pills offer the fields of the referenced entity, for a referenceMultiple the
- * fields of all its types.
+ * fields of all its types. Built on herp-ui: kit List, Divider, Chip and Icon,
+ * the three columns and boxes in a CSS module.
  */
 
 /**
@@ -735,52 +725,40 @@ export function WidgetConfigurator({
     }, [previewType, previewConfig]);
 
     return (
-        <Box sx={{
-            display: 'grid',
-            // Layout-capable fields put a full FormDesigner-style layout
-            // editor in Col 2; cap the outer columns at 300px so the canvas
-            // gets the bulk of the dialog width.
-            gridTemplateColumns: supportsLayout
-                ? 'minmax(220px, 300px) 1fr minmax(220px, 300px)'
-                : 'minmax(240px, 1fr) 2fr 2fr',
-            gap: 2, minHeight: 400,
-        }}>
+        // Layout-capable fields put a full FormDesigner-style layout editor in Col 2; their outer
+        // columns are capped at 300px so the canvas gets the bulk of the dialog width.
+        <div className={styles.grid} data-layout={supportsLayout ? '' : undefined}>
             {/* Col 1: widget type list */}
-            <Box sx={{ borderRight: 1, borderColor: 'divider', pr: 2 }}>
+            <div className={styles.typeColumn}>
                 <Text className={u.mb1} variant="subtitle2" color="muted">
                     <T>Available Widgets</T>
                 </Text>
 
                 <List dense disablePadding>
-                    <ListItemButton
-                        selected={!currentTypeHid}
-                        onClick={handleSelectDefault}
-                        sx={{ borderRadius: 1, mb: 0.5 }}
-                    >
-                        <ListItemText
-                            primary={<T>Default</T>}
-                            secondary={<T>Use the system default widget for this field type</T>}
-                        />
-                        {!currentTypeHid && (
-                            <Chip label={<T>Active</T>} size="small" color="primary" variant="outlined" />
-                        )}
-                    </ListItemButton>
+                    <ListItem>
+                        <ListItemButton selected={!currentTypeHid} onClick={handleSelectDefault}>
+                            <ListItemText
+                                primary={<T>Default</T>}
+                                secondary={<T>Use the system default widget for this field type</T>}
+                            />
+                            {!currentTypeHid && (
+                                <Chip label={<T>Active</T>} size="small" color="primary" variant="outlined" />
+                            )}
+                        </ListItemButton>
+                    </ListItem>
 
-                    <Divider sx={{ my: 1 }} />
+                    <Divider className={styles.dividerSmall} />
 
                     {widgetTypes.map((wt) => {
                         const wtHid = getHid(wt._hid);
                         const isActive = currentTypeHid === wtHid;
                         return (
-                            <ListItemButton
-                                key={wtHid}
-                                selected={isActive}
-                                onClick={() => handleSelectType(wt)}
-                                sx={{ borderRadius: 1, mb: 0.5 }}
-                            >
-                                <ListItemText primary={wt.label} secondary={wt.description} />
-                                {isActive && <CheckIcon color="primary" fontSize="small" />}
-                            </ListItemButton>
+                            <ListItem key={wtHid}>
+                                <ListItemButton selected={isActive} onClick={() => handleSelectType(wt)}>
+                                    <ListItemText primary={wt.label} secondary={wt.description} />
+                                    {isActive && <Icon name="check" size="md" className={styles.check} />}
+                                </ListItemButton>
+                            </ListItem>
                         );
                     })}
 
@@ -790,26 +768,26 @@ export function WidgetConfigurator({
                         </Text>
                     )}
                 </List>
-            </Box>
+            </div>
 
             {/* Col 2: preview / layout editor (when active widget supports layout) */}
-            <Box sx={{ borderRight: 1, borderColor: 'divider', pr: 2, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+            <div className={styles.previewColumn}>
                 {previewReady && previewType ? (
                     <>
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
+                        <div className={styles.titleRow}>
                             <Text className={u.grow} variant="subtitle2">
                                 {isDefault
                                     ? <><T>Default</T> · {previewType.label}</>
                                     : previewType.label}
                             </Text>
-                        </Box>
+                        </div>
                         {previewType.description && !currentLayoutHid && (
                             <Text className={u.mb2} variant="body2" color="muted">
                                 {previewType.description}
                             </Text>
                         )}
 
-                        <Divider sx={{ my: 2 }} />
+                        <Divider className={styles.divider} />
 
                         <Text className={`${u.block} ${u.mb1}`}
                             variant="label"
@@ -817,7 +795,7 @@ export function WidgetConfigurator({
                         >
                             <T>Preview</T>
                         </Text>
-                        <Box sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 1, bgcolor: 'background.default' }}>
+                        <div className={styles.box}>
                             {field && previewWidget && (
                                 <PreviewSlot
                                     slotKey={`${getHid(previewType._hid)}::${isDefault ? 'default' : 'active'}::${currentLayoutHid ?? 'no-layout'}`}
@@ -828,7 +806,7 @@ export function WidgetConfigurator({
                                     onValueChange={setEditedValue}
                                 />
                             )}
-                        </Box>
+                        </div>
 
                         {/* Display mode only: a stable input below the
                             preview so the user can enter test data. Slot
@@ -842,14 +820,14 @@ export function WidgetConfigurator({
                             wants to see, no manual test-input needed. */}
                         {mode === 'display' && field && previewValue === undefined && (
                             <>
-                                <Divider sx={{ my: 2 }} />
+                                <Divider className={styles.divider} />
                                 <Text className={`${u.block} ${u.mb1}`}
                                     variant="label"
                                     color="muted"
                                 >
                                     <T>Test Value</T>
                                 </Text>
-                                <Box sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 1, bgcolor: 'background.paper' }}>
+                                <div className={`${styles.box} ${styles.boxSurface}`}>
                                     <PreviewSlot
                                         slotKey={`${getHid(field._hid)}::display-test-input`}
                                         field={field}
@@ -858,7 +836,7 @@ export function WidgetConfigurator({
                                         initialValue={editedValue}
                                         onValueChange={setEditedValue}
                                     />
-                                </Box>
+                                </div>
                             </>
                         )}
                     </>
@@ -878,7 +856,7 @@ export function WidgetConfigurator({
                         onApply={() => setLayoutModalOpen(false)}
                         onClose={() => setLayoutModalOpen(false)}
                     >
-                        <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+                        <div className={styles.layoutModalBody}>
                             <DocumentLayoutPreview
                                 parentField={field}
                                 widgetHid={layoutWidgetHid}
@@ -894,7 +872,7 @@ export function WidgetConfigurator({
                                 onCustomPick={handleCustomPick}
                                 mode={mode}
                             />
-                        </Box>
+                        </div>
                     </Modal>
                 )}
 
@@ -919,18 +897,18 @@ export function WidgetConfigurator({
                         </Button>
                     </DialogActions>
                 </Dialog>
-            </Box>
+            </div>
 
             {/* Col 3: settings form (only meaningful for explicit widget pick) */}
-            <Box sx={{ pl: 1 }}>
+            <div className={styles.settingsColumn}>
                 {activeType && (hasConfigSchema || supportsVariants) ? (
                     <>
                         <Text className={u.mb1} variant="subtitle2">
                             <T>Widget Settings</T>
                         </Text>
-                        <Divider sx={{ my: 2 }} />
+                        <Divider className={styles.divider} />
                         {hasConfigSchema && settingsSchema && (
-                            <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1, bgcolor: 'background.default', p: 2 }}>
+                            <div className={styles.box}>
                                 {/* ConfigContext declares — schema-only — exactly the
                                     contracts the designed runtime will have, so the pill
                                     picker offers those and not the config form's own
@@ -967,17 +945,17 @@ export function WidgetConfigurator({
                                     />
                                 </DataContextProvider>
                                 </ConfigContext>
-                            </Box>
+                            </div>
                         )}
                         {supportsVariants && field && (
-                            <Box sx={{ mt: hasConfigSchema ? 2 : 0 }}>
+                            <div className={hasConfigSchema ? styles.section : undefined}>
                                 <Text className={`${u.block} ${u.mb1}`}
                                     variant="label"
                                     color="muted"
                                 >
                                     <T>Block Variants</T>
                                 </Text>
-                                <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1, bgcolor: 'background.default', p: 2 }}>
+                                <div className={styles.box}>
                                     <BlockVariantsSection
                                         field={field}
                                         outerWidgetHid={existingWidgetHid ?? tempHidRef.current ?? ''}
@@ -985,13 +963,13 @@ export function WidgetConfigurator({
                                         onChange={handleVariantsChange}
                                         mode={mode}
                                     />
-                                </Box>
-                            </Box>
+                                </div>
+                            </div>
                         )}
                     </>
                 ) : (
-                    <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'text.secondary', textAlign: 'center', px: 2 }}>
-                        <WidgetsIcon sx={{ fontSize: 32, opacity: 0.3, mb: 1 }} />
+                    <div className={`${styles.empty} ${styles.emptyPadded}`}>
+                        <Icon name="widgets" size="lg" className={styles.emptyIcon} />
                         <Text variant="body2">
                             {!previewType
                                 ? <T>No widgets available for this field type.</T>
@@ -999,22 +977,22 @@ export function WidgetConfigurator({
                                     ? <T>System default — nothing to configure. Pick a widget to override.</T>
                                     : <T>This widget has no configuration.</T>}
                         </Text>
-                    </Box>
+                    </div>
                 )}
                 {/* Layout editor entry — its own section under the widget
                     settings, mirroring the "Widget Settings" header treatment. */}
                 {supportsLayout && activeType && field && (
-                    <Box sx={{ mt: 2 }}>
+                    <div className={styles.section}>
                         <Text className={u.mb1} variant="subtitle2">
                             <T>Layout</T>
                         </Text>
-                        <Divider sx={{ my: 2 }} />
+                        <Divider className={styles.divider} />
                         {currentLayoutHid ? (
-                            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                            <div className={styles.buttons}>
                                 <Button
                                     fullWidth
                                     variant="outlined"
-                                    startIcon={<EditIcon fontSize="small" />}
+                                    startIcon={<Icon name="edit" size="md" />}
                                     onClick={() => setLayoutModalOpen(true)}
                                 >
                                     <T>Edit layout</T>
@@ -1028,32 +1006,32 @@ export function WidgetConfigurator({
                                 >
                                     <T>Use default layout</T>
                                 </Button>
-                            </Box>
+                            </div>
                         ) : (
                             <Button
                                 fullWidth
                                 variant="outlined"
-                                startIcon={<ViewQuiltIcon fontSize="small" />}
+                                startIcon={<Icon name="view_quilt" size="md" />}
                                 onClick={handleCustomizeLayout}
                             >
                                 {mode === 'display' ? <T>Customize Document Display</T> : <T>Customize Document Input</T>}
                             </Button>
                         )}
-                    </Box>
+                    </div>
                 )}
-            </Box>
-        </Box>
+            </div>
+        </div>
     );
 }
 
 function EmptyColumn() {
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'text.secondary' }}>
-            <WidgetsIcon sx={{ fontSize: 48, opacity: 0.3, mb: 1 }} />
+        <div className={styles.empty}>
+            <Icon name="widgets" size="lg" className={`${styles.emptyIcon} ${styles.emptyIconLarge}`} />
             <Text variant="body2">
                 <T>No widgets available for this field type.</T>
             </Text>
-        </Box>
+        </div>
     );
 }
 

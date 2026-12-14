@@ -145,6 +145,7 @@ packages/herp-ui/
 │       ├── Link/          Link.tsx, Link.module.css
 │       ├── Avatar/, Badge/, Breadcrumbs/, Collapse/, Divider/, List/, Menu/, PageHeader/, Popover/, Skeleton/, Switch/
 │       ├── Chip/, SectionCard/, FieldRow/, FieldRowList/, FactStrip/, SidebarRail/, Activity/   the detail page parts
+│       ├── FlowNode/                     the workflow designer's node face
 │       ├── FieldFrame/    internal: label, control box, helper / error shared by the field components
 │       ├── ToggleGroup/   ToggleGroup.tsx, ToggleGroup.module.css, ToggleGroup.spec.tsx
 │       ├── Segmented/     internal: Segmented.module.css, the segment strip look of ToggleGroup and MenuSegmentedItem
@@ -362,13 +363,13 @@ the sweep starts once all of them are covered.
 | Chip | none (Base UI Button when clickable) | **done**: filled (soft) / outlined, palette, semantic and picked colours, clickable with `selected`, removable; StatusChip | yes |
 | Link | none (native `<a>` / `<button>`) | **done**: underline modes, colours, text styles via `variant`, button form | |
 | Field / FormHelper | Base UI Field, Fieldset | internal **FieldFrame** (label, box, helper / error) shared by TextField, Select, Autocomplete; a public Field for other controls is open | yes (FormHelperText) |
-| Select | Base UI Select | **done**: shared field frame, `options` array, `emptyOption`, `multiple`, option icons | |
+| Select | Base UI Select | **done**: shared field frame, `options` array, `emptyOption`, `multiple`, option icons, option `group` headings | |
 | Combobox / Autocomplete | Base UI Combobox / Autocomplete | Autocomplete **done** (Base UI Combobox): objects, server search, loading, multiple as chips | |
 | Checkbox | Base UI Checkbox | **done**: `label`, `indeterminate`, `shape="round"` (single choice look), disabled; CheckboxGroup open | |
 | Table | none (native table elements) | **done**: TableContainer (`outlined`), Table (`size`, `stickyHeader`), TableHead/Body/Row (`hover`, `selected`), TableCell (`align`, `padding`, `sortDirection`), TableSortLabel, TablePagination | |
 | Switch | Base UI Switch | **done**: `onCheckedChange`, `label`, two sizes | |
 | Radio | Base UI Radio, RadioGroup | open | |
-| ToggleGroup | Base UI ToggleGroup, Toggle | **done**: single choice as segments in a toolbar, `options` (label, icon), `iconOnly` (label as name + tooltip), two sizes, disabled; one option always chosen; look shared with MenuSegmentedItem | |
+| ToggleGroup | Base UI ToggleGroup, Toggle | **done**: single choice as segments in a toolbar, `options` (label, icon, tooltip; the label stays the name), `iconOnly` (label as name + tooltip), two sizes, disabled; one option always chosen; look shared with MenuSegmentedItem | |
 | NumberField | Base UI NumberField | open | |
 | Popover | Base UI Popover | **done**: `open` / `anchorEl` / `onClose`, `placement` | |
 | Menu | Base UI Menu | **done**: MUI's `open` / `anchorEl` / `onClose`, MenuItem with icon, selected, link; MenuSwitchItem (on / off setting); MenuSegmentedItem (a few choices as icon segments in one row); MenuGroup (heading over items); `trailingAction` (an icon action at an item's row end) | |
@@ -385,13 +386,15 @@ the sweep starts once all of them are covered.
 | Card / Surface | none | open | |
 | List / ListItem | none (Base UI Button for interactive items) | **done**: List, ListItem (`divider`), ListItemButton (button, link with `href`, or `element="div"`: a `<div>` with button behaviour for rows that hold links or buttons; `variant="result"`: the full-width compact row of a result list, the chosen row only tinted), ListItemIcon, ListItemText, ListSubheader | |
 | Divider | Base UI Separator | **done** | |
-| Avatar | Base UI Avatar | **done**: Avatar (accent colours, three sizes), AvatarGroup | |
+| Avatar | Base UI Avatar | **done**: Avatar (accent colours, four sizes: xsmall 20px for a field's label line), AvatarGroup | |
 | Breadcrumbs | none (`<nav>` + `<ol>`) | **done** | |
 | PageHeader | none | **done**: breadcrumb, media, title, subtitle, meta, actions | |
 | SectionCard | Base UI Collapsible | **done**: icon, title, meta, description, three variants, collapsible, custom toggle icons, title as toggle, `collapseDisabled` (no toggle, content stays mounted); hides the divider under its header | |
-| FieldRow | none | **done**: label | value row, left or top, container-responsive, top-aligned in edit mode; no divider of its own | |
+| FieldHighlight | none (context) | **done (kit)**: ring in an accent colour around every kit field's box inside it (presence, 2026-11-26); own focus wins, a nested one without colour clears it | |
+| FieldRow | none | **done**: label | value row, left or top, container-responsive, top-aligned in edit mode; no divider of its own; `labelEnd` at the end of the label's first line (presence avatars) | |
 | FieldRowList | none | **done**: stacks field rows and draws the lines between read-mode rows (none above the first, none in edit mode) | |
 | FactStrip / FactCell | none | **done**: auto-fitting strip, locked (no changed marker) | |
+| FlowNode | none | **done (kit)**: workflow canvas node as a card: kind icon square in an accent tint, kind as icon tooltip, title, comment, details; selected, error, dimmed | |
 | SidebarRail | Base UI Accordion | **done (kit)**: sections as an accordion (one open), each with icon, title, count, actions; fixed footer; collapsed 48px strip with one icon + count badge per section | |
 | ActivityGroup, ActivityItem | none | **done**: month heading and events (icon circle, text, meta) for an activity section | |
 | DatePicker / DateField | React Aria Components | **done**: DatePicker (typed segments by locale + calendar popup, ISO date value, `minDate` / `maxDate`, all field states); range open | |

@@ -1,0 +1,109 @@
+/**
+ * @file Styles of the structure editor (herp-ui): the two panes (previews with the
+ * "Add field" bar below, the selected field's settings), the centred preview list at most 560px wide,
+ * the field type picker's body, and a preview slot: a bordered box (selected: primary border and the
+ * selected tint) with its key flag across the top (selected: primary fill) and the preview below.
+ */
+
+.editor {
+    display: flex;
+    flex: 1;
+    width: 100%;
+    height: 100%;
+    min-height: 480px;
+}
+
+.previewColumn {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-width: 0;
+    border-right: 1px solid var(--herp-color-divider);
+}
+
+.previewScroll {
+    flex-grow: 1;
+    overflow: auto;
+    padding: var(--herp-space-2);
+}
+
+.previewList {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-2);
+    max-width: 560px;
+    margin-inline: auto;
+}
+
+.noFields {
+    display: block;
+    margin-top: var(--herp-space-4);
+    text-align: center;
+}
+
+.addBar {
+    padding: var(--herp-space-1);
+    border-top: 1px solid var(--herp-color-divider);
+}
+
+.editColumn {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: auto;
+    padding: var(--herp-space-2);
+}
+
+.pickerBody {
+    padding: var(--herp-space-2);
+}
+
+.slot {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--herp-color-divider);
+    border-radius: var(--herp-radius-sm);
+    background-color: var(--herp-color-surface);
+    cursor: pointer;
+    transition: border-color 0.15s, background-color 0.15s;
+}
+
+.slot:hover {
+    border-color: var(--herp-color-primary);
+}
+
+.slot[data-selected] {
+    border-color: var(--herp-color-primary);
+    background-color: var(--herp-color-selected-tint);
+}
+
+.slotFlag {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--herp-space-1);
+    padding: calc(var(--herp-space-0-5) / 2) var(--herp-space-1);
+    background-color: var(--herp-color-hover);
+    color: var(--herp-color-text-muted);
+}
+
+.slot[data-selected] .slotFlag {
+    background-color: var(--herp-color-primary);
+    color: var(--herp-color-on-primary);
+}
+
+.slotKey {
+    overflow: hidden;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: var(--herp-text-caption-size);
+    line-height: var(--herp-text-caption-line-height);
+    letter-spacing: var(--herp-text-label-letter-spacing);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.slotBody {
+    flex-grow: 1;
+    min-width: 0;
+    padding: var(--herp-space-1);
+}

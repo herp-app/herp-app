@@ -215,7 +215,9 @@ describe("FieldDateDefault", () => {
     it("has no segment that can be edited when the field is read only", () => {
         const field = { ...FIELD, options: { disabled: true } } as unknown as IFieldDate;
         const { segments } = renderWidget("2026-11-26T07:30:00Z", { field });
-        expect(segments().map((segment) => segment.getAttribute("aria-disabled"))).toEqual(["true", "true", "true"]);
+        // Locked like every config-locked field (read only, not disabled): no segment takes input.
+        expect(segments().map((segment) => segment.getAttribute("aria-readonly"))).toEqual(["true", "true", "true"]);
+        expect(segments().some((segment) => segment.getAttribute("contenteditable") === "true")).toBe(false);
     });
 
     it("shows the prefix and the suffix of the field", () => {
@@ -318,7 +320,8 @@ describe("FieldDateDefault with time", () => {
         const field = { ...FIELD, options: { disabled: true } } as unknown as IFieldDate;
         const { shownDay, segments } = renderWidget("2026-11-26T07:30:00Z", { configuration: WITH_TIME, field });
         expect(shownDay()).toEqual(["26", "11", "2026", "08", "30"]);
-        expect(segments().map((segment) => segment.getAttribute("aria-disabled"))).toEqual(["true", "true", "true", "true", "true"]);
+        expect(segments().map((segment) => segment.getAttribute("aria-readonly"))).toEqual(["true", "true", "true", "true", "true"]);
+        expect(segments().some((segment) => segment.getAttribute("contenteditable") === "true")).toBe(false);
     });
 
     it("stays day only in a search form and starts at 00:00 in the display zone", async () => {

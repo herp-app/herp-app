@@ -1,7 +1,6 @@
 import type { IMenu } from 'herp-types';
-import { Text } from "herp-ui";
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Box, List } from '@mui/material';
+import { List, Text } from "herp-ui";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     SortableContext,
     verticalListSortingStrategy,
@@ -11,6 +10,12 @@ import { useMenuDesignerState } from './MenuDesignerContext';
 import { type IMenuTreeNode, getMenuTree, getDescendantIds, flattenTree } from './menuTreeUtils';
 import MenuDesignerTreeItem from './MenuDesignerTreeItem';
 import T from '../../../../components/translation/Translation';
+import styles from './MenuDesignerLists.module.css';
+
+/**
+ * @file The menu tree of the selected persona in the menu designer: a flat kit List whose rows are
+ * indented by depth, sortable by drag and drop, with expandable branches.
+ */
 
 type Props = {
     personaPrimaryMenu: string;
@@ -109,7 +114,7 @@ export default function MenuDesignerTree({ personaPrimaryMenu }: Props) {
                 const isExpanded = expandedIds.has(node.menu._hid);
 
                 return (
-                    <Box key={node.menu._hid}>
+                    <Fragment key={node.menu._hid}>
                         <MenuDesignerTreeItem
                             menu={node.menu}
                             depth={depth}
@@ -118,18 +123,18 @@ export default function MenuDesignerTree({ personaPrimaryMenu }: Props) {
                             onToggleExpand={() => toggleExpanded(node.menu._hid)}
                         />
                         {hasChildren && isExpanded && renderItems(node.children, depth + 1)}
-                    </Box>
+                    </Fragment>
                 );
             });
     };
 
     if (flatMenus.length === 0) {
         return (
-            <Box sx={{ p: 3, color: 'text.secondary', textAlign: 'center' }}>
-                <Text variant="body2">
+            <div className={styles.treeEmpty}>
+                <Text variant="body2" color="muted">
                     <T>No menu items. Drag a new item from the bottom bar to add one.</T>
                 </Text>
-            </Box>
+            </div>
         );
     }
 

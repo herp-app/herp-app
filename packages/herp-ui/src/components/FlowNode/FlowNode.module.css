@@ -1,0 +1,141 @@
+/**
+ * @file Styles of the herp-ui FlowNode: a card on the surface colour (1px divider border, 4px corners),
+ * between the flow node min and max width; the icon square in the accent tint with the icon in the
+ * accent colour (`data-accent` sets `--flow-node-fill` / `--flow-node-tint`), the title in bodyStrong, the comment in italic caption, the details as a wrapping row; selected draws a
+ * 2px primary outline, invalid a red border with the message under the card, dimmed fades the node.
+ */
+@layer herp.components {
+    .root {
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        gap: var(--herp-space-0-5);
+        min-width: var(--herp-size-flow-node-min-width);
+        max-width: var(--herp-size-flow-node-max-width);
+        color: var(--herp-color-text);
+        font-family: var(--herp-font-sans);
+    }
+
+    .root[data-accent="primary"] {
+        --flow-node-fill: var(--herp-color-accent-primary-fill);
+        --flow-node-tint: var(--herp-color-accent-primary-tint);
+    }
+
+    .root[data-accent="secondary"] {
+        --flow-node-fill: var(--herp-color-accent-secondary-fill);
+        --flow-node-tint: var(--herp-color-accent-secondary-tint);
+    }
+
+    .root[data-accent="indigo"] {
+        --flow-node-fill: var(--herp-color-accent-indigo-fill);
+        --flow-node-tint: var(--herp-color-accent-indigo-tint);
+    }
+
+    .root[data-accent="teal"] {
+        --flow-node-fill: var(--herp-color-accent-teal-fill);
+        --flow-node-tint: var(--herp-color-accent-teal-tint);
+    }
+
+    .root[data-accent="green"] {
+        --flow-node-fill: var(--herp-color-accent-green-fill);
+        --flow-node-tint: var(--herp-color-accent-green-tint);
+    }
+
+    .root[data-accent="amber"] {
+        --flow-node-fill: var(--herp-color-accent-amber-fill);
+        --flow-node-tint: var(--herp-color-accent-amber-tint);
+    }
+
+    .root[data-accent="red"] {
+        --flow-node-fill: var(--herp-color-accent-red-fill);
+        --flow-node-tint: var(--herp-color-accent-red-tint);
+    }
+
+    .root[data-accent="pink"] {
+        --flow-node-fill: var(--herp-color-accent-pink-fill);
+        --flow-node-tint: var(--herp-color-accent-pink-tint);
+    }
+
+    .root[data-accent="brown"] {
+        --flow-node-fill: var(--herp-color-accent-brown-fill);
+        --flow-node-tint: var(--herp-color-accent-brown-tint);
+    }
+
+    .root[data-accent="grey"] {
+        --flow-node-fill: var(--herp-color-accent-grey-fill);
+        --flow-node-tint: var(--herp-color-accent-grey-tint);
+    }
+
+    .card {
+        display: flex;
+        align-items: center;
+        gap: var(--herp-space-1);
+        padding: var(--herp-space-1) var(--herp-space-1-5) var(--herp-space-1) var(--herp-space-1);
+        border: 1px solid var(--herp-color-divider);
+        border-radius: var(--herp-radius-sm);
+        background-color: var(--herp-color-surface);
+        box-shadow: var(--herp-elevation-1);
+    }
+
+    .root[data-selected] .card {
+        outline: 2px solid var(--herp-color-primary);
+        outline-offset: 1px;
+    }
+
+    .root[data-invalid] .card {
+        border-color: var(--herp-color-error);
+    }
+
+    .root[data-dimmed] {
+        opacity: 0.35;
+    }
+
+    .icon {
+        display: inline-flex;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+        width: var(--herp-size-flow-node-icon);
+        height: var(--herp-size-flow-node-icon);
+        border-radius: var(--herp-radius-sm);
+        background-color: var(--flow-node-tint);
+        color: var(--flow-node-fill);
+    }
+
+    .body {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+
+    .title {
+        overflow-wrap: anywhere;
+        font-size: var(--herp-text-body-strong-size);
+        line-height: var(--herp-text-body-strong-line-height);
+        font-weight: var(--herp-text-body-strong-weight);
+        letter-spacing: var(--herp-text-body-strong-letter-spacing);
+    }
+
+    .comment {
+        color: var(--herp-color-text-muted);
+        font-style: italic;
+        font-size: var(--herp-text-caption-size);
+        line-height: var(--herp-text-caption-line-height);
+        letter-spacing: var(--herp-text-caption-letter-spacing);
+    }
+
+    .details {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--herp-space-0-5);
+        margin-top: var(--herp-space-0-5);
+    }
+
+    .error {
+        color: var(--herp-color-error-text);
+        font-size: var(--herp-text-caption-size);
+        line-height: var(--herp-text-caption-line-height);
+        letter-spacing: var(--herp-text-caption-letter-spacing);
+    }
+}

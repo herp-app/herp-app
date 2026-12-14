@@ -1,7 +1,6 @@
 import type { IMenu, ISchema, IValues } from 'herp-types';
-import { Text } from "herp-ui";
+import { Divider, Text } from "herp-ui";
 import { useRef } from 'react';
-import { Box, Divider } from '@mui/material';
 import type { FormActionRef } from '../../../../components/forms/FormAction';
 import Form from '../../../../components/forms/Form';
 import { useMenuDesignerDispatch, useMenuDesignerState } from './MenuDesignerContext';
@@ -9,11 +8,12 @@ import T from '../../../../components/translation/Translation';
 import { getHid } from '../../../../utils/helper';
 import schemaWithoutFeature from '../../../../utils/schemaWithoutFeature';
 import u from "../../../../ui/layout/utils.module.css";
+import styles from './MenuDesignerSidebar.module.css';
 
 /**
  * @file Menu designer sidebar that edits the selected persona and its root menu. The persona form
  * shows every field of the persona schema, but not the ones the designer keeps itself and not
- * `feature`.
+ * `feature`. Built on herp-ui.
  */
 
 export default function MenuDesignerSidebarPersonaEdit() {
@@ -64,7 +64,7 @@ export default function MenuDesignerSidebarPersonaEdit() {
     };
 
     return (
-        <Box>
+        <div>
             <Text className={u.mb1} variant="subtitle2">
                 <T>Persona Settings</T>
             </Text>
@@ -80,7 +80,7 @@ export default function MenuDesignerSidebarPersonaEdit() {
 
             {rootMenu && actionSchema && (
                 <>
-                    <Divider sx={{ my: 2 }} />
+                    <Divider className={styles.sectionDivider} />
                     <Text className={u.mb1} variant="subtitle2">
                         <T>Default Action</T>
                     </Text>
@@ -95,6 +95,6 @@ export default function MenuDesignerSidebarPersonaEdit() {
                     />
                 </>
             )}
-        </Box>
+        </div>
     );
 }

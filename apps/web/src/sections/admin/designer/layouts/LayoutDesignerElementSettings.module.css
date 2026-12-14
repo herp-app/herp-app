@@ -1,0 +1,60 @@
+/**
+ * @file Styles of the layout designer's element settings (herp-ui): the column of a
+ * region's or slot's settings, a plain column, the header line and list of grid columns, a row with
+ * an input and its button, the narrow column span input, the padded box of a settings form, the
+ * element chip at its own width and the visibility section set apart by a line.
+ */
+
+.settings {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-1-5);
+}
+
+.column {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-1);
+}
+
+.columnsHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: var(--herp-space-0-5);
+}
+
+.columnList {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-0-5);
+    margin-top: var(--herp-space-0-5);
+}
+
+.row {
+    display: flex;
+    align-items: center;
+    gap: var(--herp-space-0-5);
+}
+
+.grow {
+    flex-grow: 1;
+}
+
+.spanInput {
+    width: 64px;
+}
+
+.formBox {
+    padding: var(--herp-space-0-5);
+}
+
+.chip {
+    align-self: flex-start;
+}
+
+.visibility {
+    margin-top: var(--herp-space-1);
+    padding-top: var(--herp-space-1);
+    border-top: 1px solid var(--herp-color-divider);
+}

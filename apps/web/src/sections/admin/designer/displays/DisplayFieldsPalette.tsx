@@ -1,7 +1,5 @@
 import type { IField } from 'herp-types';
-import { Text } from "herp-ui";
-import { Box, InputAdornment, TextField } from '@mui/material';
-import SearchIcon from '@mui/icons-material/Search';
+import { Icon, Text, TextField } from "herp-ui";
 import { useMemo, useState } from 'react';
 import { useElementPlacer } from '../_shared/layout/ElementPlacer';
 import { FieldDraggable } from '../_shared/field/FieldDraggables';
@@ -9,6 +7,9 @@ import { StandaloneElementPalette } from '../_shared/layout/standaloneElements';
 import { matchesSearch, sortByLabel } from '../_shared/field/paletteHelpers';
 import { placedReferenceHid, type PlacedField } from '../_shared/layout/placedField';
 import u from "../../../../ui/layout/utils.module.css";
+import palette from '../_shared/palette/PaletteLists.module.css';
+
+/** @file Left-sidebar palette of the display designer, built on herp-ui. */
 
 /** Left-sidebar palette for the DisplayDesigner. Only existing entity fields —
  *  displays don't create new fields. Filters out fields already placed in the
@@ -34,33 +35,26 @@ export function DisplayFieldsPalette({ fields }: { fields: IField[] }) {
     );
 
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
-            <Box sx={{ p: 1, pb: 0, flexShrink: 0, bgcolor: 'background.paper' }}>
+        <div className={palette.root}>
+            <div className={palette.head}>
                 <TextField
                     size="small"
+                    className={palette.search}
                     placeholder="Search fields…"
+                    aria-label="Search fields"
                     value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    fullWidth
-                    InputProps={{
-                        startAdornment: (
-                            <InputAdornment position="start">
-                                <SearchIcon sx={{ fontSize: 16, color: 'text.disabled' }} />
-                            </InputAdornment>
-                        ),
-                        sx: { fontSize: '0.8rem', py: 0 },
-                    }}
-                    sx={{ mb: 1 }}
+                    onValueChange={setSearch}
+                    startAdornment={<Icon name="search" size="sm" className={palette.searchIcon} />}
                 />
-            </Box>
-            <Box sx={{ flexGrow: 1, overflow: 'auto', minHeight: 0, p: 1, pt: 0 }}>
+            </div>
+            <div className={palette.scroll}>
                 <Text className={`${u.px05} ${u.block}`} variant="overline">
                     Entity Fields
                 </Text>
                 {visible.length === 0 && (
-                    <Box sx={{ p: 1, color: 'text.secondary', fontSize: '0.8rem' }}>
+                    <Text className={palette.note} variant="caption" color="muted">
                         {search ? 'No matching fields.' : 'No fields available.'}
-                    </Box>
+                    </Text>
                 )}
                 {visible.map((field) => {
                     const fHid = String(field._hid);
@@ -69,7 +63,7 @@ export function DisplayFieldsPalette({ fields }: { fields: IField[] }) {
 
                 {/* Standalone layout elements — centralised in standaloneElements.tsx. */}
                 <StandaloneElementPalette />
-            </Box>
-        </Box>
+            </div>
+        </div>
     );
 }

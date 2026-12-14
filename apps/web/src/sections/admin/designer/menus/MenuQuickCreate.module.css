@@ -1,0 +1,50 @@
+/**
+ * @file Styles of the quick menu dialog: the padded body, the column of its fields, a caption above a
+ * field, the picked text inside a picker button, the action kind above the target row, the target
+ * type and target side by side, and the submit button on the right.
+ */
+
+.body {
+    padding: var(--herp-space-2);
+}
+
+.fields {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-2);
+}
+
+.caption {
+    display: block;
+    margin-bottom: var(--herp-space-0-5);
+}
+
+.pickText {
+    flex-grow: 1;
+    text-align: left;
+}
+
+.actionKind {
+    margin-bottom: var(--herp-space-1);
+}
+
+.targetRow {
+    display: flex;
+    gap: var(--herp-space-1);
+}
+
+.targetType {
+    width: 160px;
+    flex-shrink: 0;
+}
+
+.target {
+    flex-grow: 1;
+    min-width: 0;
+}
+
+.actions {
+    display: flex;
+    justify-content: flex-end;
+    padding-top: var(--herp-space-1);
+}
