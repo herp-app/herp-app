@@ -7,6 +7,11 @@ import FirebirdAdapter from "../adapter/FirebirdAdapter.js";
 import AdapterTable, { type AdapterTableOptions } from "./AdapterTable.js";
 
 /**
+ * @file Builds the AdapterTable of one sync table and installs its Firebird change trigger when the
+ * source uses the change feed.
+ */
+
+/**
  * Wire a parsed ISyncTable into the engine. Firebird needs an extra per-table
  * trigger installation step which we do here; everything else is uniform.
  */
@@ -25,7 +30,8 @@ export default function adapterTableFactory(
         );
     }
 
-    if (adapter instanceof FirebirdAdapter) {
+    // The trigger feeds the change feed: none for a source without one.
+    if (adapter instanceof FirebirdAdapter && adapter.capabilities.changeFeed) {
         adapter
             .installTrigger(table.table)
             .catch((e) =>
