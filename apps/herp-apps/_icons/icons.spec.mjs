@@ -1,14 +1,14 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { APPS, CATEGORIES, STYLE, buildIconSvg, glyphPathsOf } from "./icons.mjs";
 
 /**
  * @file Tests for the app icon generator: the tile (category colour, outline glyph in
- * white), the glyph read from a Material Symbols svg, and the app list that maps every app in
- * apps/herp-apps to a glyph and a category. Run with `node --test apps/herp-apps/_icons/icons.spec.mjs`.
+ * white), the glyph read from a Material Symbols svg, and the app list that maps every app folder
+ * in apps/herp-apps (read from the disk) to its own glyph and a category. Run with `node --test apps/herp-apps/_icons/icons.spec.mjs`.
  */
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -53,9 +53,18 @@ describe("the app list", () => {
         }
     });
 
-    it("covers every app folder in apps/herp-apps", () => {
+    it("covers every app folder in apps/herp-apps, so a new app does not go without an icon", () => {
+        const folders = readdirSync(join(HERE, ".."), { withFileTypes: true })
+            .filter((entry) => entry.isDirectory() && !entry.name.startsWith("_"))
+            .map((entry) => entry.name)
+            .sort();
         const dirs = APPS.map((app) => app.dir.split("/")[0]).sort();
-        assert.deepEqual(dirs, ["ai", "backup", "email", "gateway", "integrator", "masterdata", "mcp", "ordermanagement", "pdf", "shipping", "webdav", "website"]);
+        assert.deepEqual(dirs, folders);
+    });
+
+    it("gives every app its own glyph", () => {
+        const glyphs = APPS.map((app) => app.glyph);
+        assert.equal(new Set(glyphs).size, glyphs.length);
     });
 
     it("keeps the unfinished apps out of the marketplace", () => {
