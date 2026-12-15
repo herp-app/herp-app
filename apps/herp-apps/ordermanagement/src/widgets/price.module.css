@@ -89,9 +89,9 @@
     align-self: flex-start;
 }
 
-/* A tier that follows the provided price. */
+/* A tier that follows the provided price: teal, the dark green of the palette, apart from the green of a margin. */
 .linked {
-    color: var(--herp-color-success);
+    color: var(--herp-color-accent-teal-fill);
 }
 
 /* The tiers of the price table display: quantity left, price right, as narrow as their texts. */

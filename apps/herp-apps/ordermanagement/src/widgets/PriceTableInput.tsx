@@ -274,7 +274,7 @@ export default function PriceTableInput(props: Props) {
                                         value={String(tier.qty)} onValueChange={(next) => updateTier(index, { qty: Number(next) })} onBlur={() => write({ tiers: cleanTiers(tiers) })} />
                                 )}
                                 {byProduct ? <Text variant="body" color="muted">{formatMoney(tier.price)}</Text> : linked ? (
-                                    <Text variant="body" color={following ? "success" : "muted"}>
+                                    <Text variant="body" color={following ? undefined : "muted"} className={following ? styles.linked : undefined}>
                                         {formatMoney(tier.price)}
                                         {following && comparison && !comparison.exact ? ` (≥ ${comparison.tier.qty})` : ""}
                                     </Text>

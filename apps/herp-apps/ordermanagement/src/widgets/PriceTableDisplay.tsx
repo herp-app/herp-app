@@ -3,6 +3,7 @@ import { Chip, Icon, IconButton, Stack, Text, Tooltip } from "herp-ui";
 import { T, useMergedDataContext, useOpenRecord, type DisplayWidgetProps } from "herp-widget";
 import { entryTiers, followedEntry, linkableEntries, linkedEntry, pricelessEntries, providedPricesOf, resolveTiers, tableDeviation } from "../pricing/providedPrices.js";
 import type { PriceTable } from "../pricing/types.js";
+import { LINKED_COLOR } from "../pricing/deviationColor.js";
 import DeviationChip from "./DeviationChip.js";
 import { TierView, recordOf, useUnitSymbol } from "./TierView.js";
 import { useComparisonProvided } from "./useComparisonProvided.js";
@@ -76,7 +77,7 @@ export default function PriceTableDisplay(props: DisplayWidgetProps<PriceTable |
             <Stack direction="row" spacing={0.5} flexWrap="wrap">
                 {fromProvided && <Chip size="small" variant="outlined" label={<T>Priced by a provided price</T>} />}
                 {linkedCount > 0 && !gone && followed && (
-                    <Chip size="small" color="success" variant="outlined" icon={<Icon name="link" size="md" />}
+                    <Chip size="small" color={LINKED_COLOR} variant="outlined" icon={<Icon name="link" size="md" />}
                         label={<>{linkedCount < tiers.length ? `${linkedCount}/${tiers.length} ` : ""}<T>follows</T> {followed.label ?? followed.key}</>} />
                 )}
                 {gone && <Chip size="small" color="warning" icon={<Icon name="link_off" size="md" />} label={<T>The linked provided price is gone</T>} />}
