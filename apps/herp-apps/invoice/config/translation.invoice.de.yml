@@ -1,0 +1,346 @@
+# The German texts of the invoice app: its entities, fields, forms, displays, widgets, layouts, menus,
+# workflows, workflow nodes and tasks. herp merges them with the other translations of the bundle on
+# install; the app wins for the keys it ships.
+_hid: Translation.6b1fe334dff28f0f9c7036bf
+type: translation
+language: de
+bundle: Bundle.6b166fc79df068864b25f42b
+strings:
+  # App, bundle and permissions
+  Invoices: Rechnungen
+  Invoices and credit notes with their positions, the e-invoice (ZUGFeRD / XRechnung) inside the invoice PDF, and the delivery of the invoice by mail.: Rechnungen und Gutschriften mit ihren Positionen, die E-Rechnung (ZUGFeRD / XRechnung) im Rechnungs-PDF und der Versand der Rechnung per Mail.
+  Masterdata: Stammdaten
+  Masterdata › Customers: Stammdaten › Kunden
+  Masterdata › Articles: Stammdaten › Artikel
+  Ordermanagement: Bestellmanagement
+  PDF Documents: PDF-Dokumente
+  E-Mail: E-Mail
+  PDF templates: PDF-Vorlagen
+  Invoices until they are sent: Rechnungen, bis sie gesendet sind
+
+  # The invoice: entity, list, menus and timeline
+  Invoice: Rechnung
+  Invoice number: Rechnungsnummer
+  'An invoice or credit note: who it is for and what it bills, the document as it is issued (buyer, lines, VAT and totals), its PDF and e-invoice, and its course. An imported invoice keeps the numbers and amounts of the system it came from.': 'Eine Rechnung oder Gutschrift: für wen sie ist und was sie abrechnet, das Dokument, wie es ausgestellt wird (Käufer, Positionen, Umsatzsteuer und Summen), ihr PDF und ihre E-Rechnung sowie ihr Verlauf. Eine importierte Rechnung behält die Nummern und Beträge des Systems, aus dem sie kommt.'
+  '{{context(contentValues:/invoiceNumber;defaultValue:Invoice)}}': '{{context(contentValues:/invoiceNumber;defaultValue:Rechnung)}}'
+  '{{context(formValues:/invoiceNumber;defaultValue:Invoice)}}': '{{context(formValues:/invoiceNumber;defaultValue:Rechnung)}}'
+  Add: Hinzufügen
+  Edit: Bearbeiten
+  View: Ansicht
+  All invoices and credit notes: Alle Rechnungen und Gutschriften
+  All invoices and credit notes, the newest first: Alle Rechnungen und Gutschriften, die neuesten zuerst
+  Version history and comments of an invoice: Versionsverlauf und Kommentare einer Rechnung
+  Invoice date: Rechnungsdatum
+  Customer: Kunde
+  Billing address: Rechnungsadresse
+  'One of the customer''s addresses. Empty: the customer''s default billing address.': 'Eine der Adressen des Kunden. Leer: die Standard-Rechnungsadresse des Kunden.'
+  Payment condition: Zahlungsbedingung
+  Its text, due days and cash discounts become the payment terms of the invoice.: Ihr Text, ihre Zahlungsfrist und ihre Skonti werden zu den Zahlungsbedingungen der Rechnung.
+  Internal note: Interne Notiz
+  Internal note input: Interne Notiz (Eingabe)
+  Invoice PDF: Rechnungs-PDF
+  E-invoice XML: E-Rechnungs-XML
+  The XML of an e-invoice (XRechnung or the factur-x.xml of a ZUGFeRD invoice).: Das XML einer E-Rechnung (XRechnung oder die factur-x.xml einer ZUGFeRD-Rechnung).
+  Status: Status
+  Draft: Entwurf
+  Imported: Importiert
+  Ready: Bereit
+  Blocked: Gesperrt
+  Sent: Gesendet
+  Paid: Bezahlt
+  Cancelled: Storniert
+  Type: Typ
+  Credit note: Gutschrift
+  Corrected invoice: Rechnungskorrektur
+  Prepayment invoice: Anzahlungsrechnung
+  Partial invoice: Teilrechnung
+  Source: Quelle
+  Made in herp, or imported from another system that keeps the numbers and amounts. An imported invoice is never recalculated.: In herp erstellt oder aus einem anderen System importiert, das die Nummern und Beträge führt. Eine importierte Rechnung wird nie neu berechnet.
+  herp: herp
+  External id: Externe ID
+  The id of the record in the system the invoice was imported from. Empty for invoices made in herp.: Die ID des Datensatzes im System, aus dem die Rechnung importiert wurde. Leer bei Rechnungen aus herp.
+  Sent at: Gesendet am
+  Sent to: Gesendet an
+  Paid at: Bezahlt am
+  Open amount: Offener Betrag
+  Finding: Prüfergebnis
+  Findings: Prüfergebnisse
+  What the last check found. An error blocks the invoice.: Was die letzte Prüfung gefunden hat. Ein Fehler sperrt die Rechnung.
+  Rule: Regel
+  Severity: Schweregrad
+  Error: Fehler
+  Warning: Warnung
+  Message: Nachricht
+  Accounting export: Buchhaltungsexport
+  Exported to accounting: An die Buchhaltung exportiert
+  Set by an accounting export app (for example DATEV) when it passed the invoice on.: Wird von einer Export-App für die Buchhaltung (zum Beispiel DATEV) gesetzt, sobald sie die Rechnung weitergegeben hat.
+
+  # The invoice document: dates, references, parties and texts
+  Invoice document: Rechnungsdokument
+  'The invoice as it is issued: dates, seller, buyer, references, payment terms, lines, charges, VAT breakdown and totals.': 'Die Rechnung, wie sie ausgestellt wird: Daten, Verkäufer, Käufer, Referenzen, Zahlungsbedingungen, Positionen, Zuschläge, Umsatzsteuer-Aufschlüsselung und Summen.'
+  Due date: Fälligkeitsdatum
+  Delivery date: Lieferdatum
+  The actual delivery or service date (BT-72).: Das tatsächliche Liefer- oder Leistungsdatum (BT-72).
+  Service period from: Leistungszeitraum von
+  Service period to: Leistungszeitraum bis
+  Customer order number: Bestellnummer des Kunden
+  The buyer's order number (BT-13).: Die Bestellnummer des Käufers (BT-13).
+  Delivery notes: Lieferscheine
+  Preceding invoice: Vorausgegangene Rechnung
+  The invoice a credit note or a corrected invoice refers to (BG-3).: Die Rechnung, auf die sich eine Gutschrift oder eine Rechnungskorrektur bezieht (BG-3).
+  Date: Datum
+  Number: Nummer
+  Currency: Währung
+  Prices: Preise
+  Whether the unit prices exclude or include VAT. The e-invoice always states net amounts.: Ob die Stückpreise ohne oder mit Umsatzsteuer gelten. Die E-Rechnung nennt immer Nettobeträge.
+  Net prices: Nettopreise
+  Gross prices: Bruttopreise
+  Intro text: Einleitungstext
+  Intro text input: Einleitungstext (Eingabe)
+  The text above the lines. The invoice preview starts with it, there the intro and the closing text can be changed.: Der Text über den Positionen. Die Rechnungsvorschau beginnt damit, dort lassen sich Einleitungs- und Schlusstext ändern.
+  Note on the invoice: Hinweis auf der Rechnung
+  Note on the invoice input: Hinweis auf der Rechnung (Eingabe)
+  Printed on the invoice and carried in the e-invoice (BT-22).: Steht auf der Rechnung und wird in der E-Rechnung mitgeführt (BT-22).
+  Seller: Verkäufer
+  Buyer: Käufer
+  'The buyer as printed on the invoice, frozen when the invoice is made: a later change of the customer does not change it.': 'Der Käufer, wie er auf der Rechnung steht, eingefroren beim Erstellen der Rechnung: Eine spätere Änderung am Kunden ändert ihn nicht.'
+  Deliver to: Lieferung an
+  Where the goods went, if not to the buyer's address. The country is needed for an intra-community supply.: Wohin die Ware ging, wenn nicht an die Adresse des Käufers. Das Land wird für eine innergemeinschaftliche Lieferung gebraucht.
+  Buyer reference: Käuferreferenz
+  The reference the buyer asks for (BT-10). For public buyers the Leitweg-ID, which makes the e-invoice an XRechnung.: Die Referenz, die der Käufer verlangt (BT-10). Bei öffentlichen Auftraggebern die Leitweg-ID, die die E-Rechnung zur XRechnung macht.
+  Name: Name
+  Street: Straße
+  Address line 2: Adresszeile 2
+  Postal code: Postleitzahl
+  City: Ort
+  Country: Land
+  ISO 3166-1 alpha-2 code, for example DE.: ISO-3166-1-alpha-2-Code, zum Beispiel DE.
+  Contact: Kontakt
+  Phone: Telefon
+  Email: E-Mail
+  VAT id: USt-IdNr.
+  Customer number: Kundennummer
+
+  # Payment terms
+  Payment terms: Zahlungsbedingungen
+  The payment terms as agreed for this invoice, frozen when it is made.: Die für diese Rechnung vereinbarten Zahlungsbedingungen, eingefroren beim Erstellen.
+  Due in days: Fällig in Tagen
+  Cash discount: Skonto
+  Cash discounts: Skonti
+  Days: Tage
+  Discount: Ermäßigung
+  Payment means: Zahlungsart
+  SEPA credit transfer: SEPA-Überweisung
+  SEPA direct debit: SEPA-Lastschrift
+  Credit transfer: Überweisung
+  Cash: Bar
+  Bank card: Bankkarte
+  Credit card: Kreditkarte
+  Mandate reference: Mandatsreferenz
+  The SEPA mandate for a direct debit (BT-89).: Das SEPA-Mandat für eine Lastschrift (BT-89).
+  Debited account: Belastetes Konto
+  The IBAN that is debited (BT-91).: Die IBAN, die belastet wird (BT-91).
+
+  # Lines
+  Lines: Positionen
+  'The lines of the invoice (BG-25): article, quantity, unit price, discounts, net amount and VAT.': 'Die Positionen der Rechnung (BG-25): Artikel, Anzahl, Stückpreis, Ermäßigungen, Nettobetrag und Umsatzsteuer.'
+  Line: Position
+  Pos.: Pos.
+  Article: Artikel
+  The article the line bills, when herp knows it.: Der Artikel, den die Position abrechnet, wenn herp ihn kennt.
+  Article number: Artikelnummer
+  Buyer's article number: Artikelnummer des Käufers
+  Order position: Bestellposition
+  The order position the line bills, when herp knows it.: Die Bestellposition, die die Position abrechnet, wenn herp sie kennt.
+  Delivery note: Lieferschein
+  Description: Beschreibung
+  Description input: Beschreibung (Eingabe)
+  Quantity: Anzahl
+  Unit: Einheit
+  The herp unit key, for example piece or m2.: Der herp-Einheitenschlüssel, zum Beispiel piece oder m2.
+  Unit code: Einheitencode
+  The UN/ECE unit code of the e-invoice (BT-130), for example C62. When empty it is derived from the unit.: Der UN/ECE-Einheitencode der E-Rechnung (BT-130), zum Beispiel C62. Leer wird er aus der Einheit abgeleitet.
+  Unit price: Stückpreis
+  The net price (or gross price in gross mode) per price base, up to four decimals.: Der Nettopreis (im Bruttomodus der Bruttopreis) je Preisbasis, mit bis zu vier Nachkommastellen.
+  Price per: Preis je
+  The quantity the unit price is for, for example 1000.: Die Menge, für die der Stückpreis gilt, zum Beispiel 1000.
+  Discounts: Ermäßigungen
+  Net amount: Nettobetrag
+  The line amount after discounts, without VAT (BT-131).: Der Positionsbetrag nach Ermäßigungen, ohne Umsatzsteuer (BT-131).
+
+  # Charges and allowances
+  Charges and allowances: Zuschläge und Nachlässe
+  Charges (postage, packaging) and allowances on the whole invoice, each with its VAT category and rate (BG-20, BG-21).: Zuschläge (Porto, Verpackung) und Nachlässe auf die ganze Rechnung, jeweils mit Steuerkategorie und Steuersatz (BG-20, BG-21).
+  Charge or allowance: Zuschlag oder Nachlass
+  Kind: Art
+  Charge: Zuschlag
+  Allowance: Nachlass
+  Charges: Zuschläge
+  Allowances: Nachlässe
+  Amount: Betrag
+  'The net amount, always positive: the kind says whether it is added or taken off.': 'Der Nettobetrag, immer positiv: Die Art sagt, ob er hinzukommt oder abgezogen wird.'
+  Base amount: Basisbetrag
+  Percent: Prozent
+  Reason: Grund
+  Reason code: Grundcode
+  UNTDID 7161 for charges, UNTDID 5189 for allowances.: UNTDID 7161 für Zuschläge, UNTDID 5189 für Nachlässe.
+
+  # VAT
+  VAT: USt.
+  VAT category: Steuerkategorie
+  'The EN 16931 VAT category (BT-118/151): why the rate applies. It decides which notes and data the e-invoice needs.': 'Die Steuerkategorie nach EN 16931 (BT-118/151): warum der Satz gilt. Sie entscheidet, welche Hinweise und Angaben die E-Rechnung braucht.'
+  Standard rate: Normalsatz
+  Zero rated: Nullsatz
+  Exempt: Steuerbefreit
+  Reverse charge: Reverse Charge
+  Intra-community supply: Innergemeinschaftliche Lieferung
+  Export outside the EU: Ausfuhr außerhalb der EU
+  Not subject to VAT: Nicht steuerbar
+  VAT rate: Steuersatz
+  Tax key: Steuerschlüssel
+  The short key printed on the document, for example 19% or EU0.: Der kurze Schlüssel, der auf dem Beleg steht, zum Beispiel 19% oder EU0.
+  Exemption reason: Befreiungsgrund
+  Why no VAT is charged (BT-120), printed on the invoice. Needed for the categories E, AE, K, G and O.: Warum keine Umsatzsteuer berechnet wird (BT-120), steht auf der Rechnung. Nötig für die Kategorien E, AE, K, G und O.
+  Exemption code: Befreiungscode
+  The VATEX code of the exemption (BT-121), for example VATEX-EU-IC.: Der VATEX-Code der Befreiung (BT-121), zum Beispiel VATEX-EU-IC.
+  VAT breakdown: Umsatzsteuer-Aufschlüsselung
+  VAT per category and rate: Umsatzsteuer je Kategorie und Satz
+  The VAT per category and rate (BG-23).: Die Umsatzsteuer je Kategorie und Satz (BG-23).
+  Taxable amount: Bemessungsgrundlage
+
+  # Totals
+  Totals: Summen
+  'The document totals (BG-22) as the invoice states them: never recalculated once the invoice is issued.': 'Die Belegsummen (BG-22), wie die Rechnung sie nennt: Nach dem Ausstellen nie neu berechnet.'
+  Sum of positions: Summe der Positionen
+  Net total: Nettosumme
+  Gross total: Bruttosumme
+  Paid in advance: Bereits gezahlt
+  Rounding: Rundung
+  Amount due: Zahlbetrag
+
+  # The customer (docked into masterdata)
+  Invoice email: Rechnungs-E-Mail
+  Where the invoices of this customer are sent. Copied into the buyer of each new invoice.: Wohin die Rechnungen dieses Kunden gehen. Wird in den Käufer jeder neuen Rechnung übernommen.
+  The reference the customer wants on every invoice (BT-10). For public buyers the Leitweg-ID, which makes the e-invoice an XRechnung.: Die Referenz, die der Kunde auf jeder Rechnung haben möchte (BT-10). Bei öffentlichen Auftraggebern die Leitweg-ID, die die E-Rechnung zur XRechnung macht.
+
+  # The seller (docked into the tenant)
+  'The company that issues the invoices of this tenant: name, address, tax ids, register, contact and bank. The e-invoice and the invoice template read it.': 'Das Unternehmen, das die Rechnungen dieses Mandanten ausstellt: Name, Anschrift, Steuernummern, Register, Kontakt und Bank. Die E-Rechnung und die Rechnungsvorlage lesen es.'
+  'The company that issues the invoices: the seller data of each tenant': 'Das Unternehmen, das die Rechnungen ausstellt: die Verkäuferdaten jedes Mandanten'
+  The tenants with the company that issues their invoices: Die Mandanten mit dem Unternehmen, das ihre Rechnungen ausstellt
+  '{{context(formValues:/title;defaultValue:Seller)}}': '{{context(formValues:/title;defaultValue:Verkäufer)}}'
+  '{{context(contentValues:/seller.partyName;defaultValue:Seller)}}': '{{context(contentValues:/seller.partyName;defaultValue:Verkäufer)}}'
+  Tax number: Steuernummer
+  The German tax number (Steuernummer), needed when there is no VAT id.: Die deutsche Steuernummer, nötig, wenn es keine USt-IdNr. gibt.
+  Register entry: Registereintrag
+  For example HRB 12345, Amtsgericht Memmingen (BT-30).: Zum Beispiel HRB 12345, Amtsgericht Memmingen (BT-30).
+  Legal information: Rechtliche Angaben
+  Legal information input: Rechtliche Angaben (Eingabe)
+  Seat, register court, managing directors (BT-33).: Sitz, Registergericht, Geschäftsführer (BT-33).
+  Electronic address: Elektronische Adresse
+  Where buyers send e-invoice replies (BT-34), usually the invoice email address.: Wohin Käufer Antworten zu E-Rechnungen schicken (BT-34), meist die Rechnungs-E-Mail-Adresse.
+  SEPA creditor id: SEPA-Gläubiger-ID
+  Needed for invoices paid by SEPA direct debit (BT-90).: Nötig für Rechnungen, die per SEPA-Lastschrift bezahlt werden (BT-90).
+  Bank: Bank
+  IBAN: IBAN
+  BIC: BIC
+  Account holder: Kontoinhaber
+  Only when it differs from the seller's name.: Nur wenn er vom Namen des Verkäufers abweicht.
+
+  # Invoice page: widgets and layouts
+  'Invoice document: details, lines and charges': 'Rechnungsdokument: Angaben, Positionen und Zuschläge'
+  'Invoice document: totals': 'Rechnungsdokument: Summen'
+  'Invoice document: parties': 'Rechnungsdokument: Beteiligte'
+  'Invoice document: texts': 'Rechnungsdokument: Texte'
+  Invoice totals: Rechnungssummen
+  Invoice lines: Rechnungspositionen
+  Invoice line row: Zeile einer Rechnungsposition
+  Invoice charges: Zuschläge und Nachlässe der Rechnung
+  Invoice charge row: Zeile eines Zuschlags oder Nachlasses
+  VAT breakdown row: Zeile der Umsatzsteuer-Aufschlüsselung
+  Party in one line: Beteiligter in einer Zeile
+  Payment terms in one line: Zahlungsbedingungen in einer Zeile
+  Preceding invoice in one line: Vorausgegangene Rechnung in einer Zeile
+  Invoice Document Layout: Layout Rechnungsdokument
+  Invoice Totals Layout: Layout Rechnungssummen
+
+  # Workflow: Create invoice documents
+  Create invoice documents: Rechnungsdokumente erstellen
+  Checks the invoice, builds the e-invoice and renders the invoice PDF: Prüft die Rechnung, baut die E-Rechnung und erzeugt das Rechnungs-PDF
+  Menu action on an invoice. An invoice made in herp that has no number yet gets the next one of the counter "invoiceNumber" first. The seller data of the tenant is frozen into the invoice's document. Then the workflow builds the e-invoice from that document and checks it against the EN 16931 rules. An invoice with errors is blocked and gets the findings. Otherwise a preview shows the invoice, where the intro and the closing text can be typed. Then the invoice PDF is rendered as PDF/A-3 with the e-invoice XML inside and the payment QR code, both files are filed on the invoice, and the invoice is ready to send. A sent, paid or cancelled invoice is never rendered again.: Menüaktion an einer Rechnung. Eine in herp erstellte Rechnung ohne Nummer bekommt zuerst die nächste aus dem Zähler „invoiceNumber“. Die Verkäuferdaten des Mandanten werden in das Dokument der Rechnung eingefroren. Dann baut der Workflow aus diesem Dokument die E-Rechnung und prüft sie gegen die Regeln der EN 16931. Eine Rechnung mit Fehlern wird gesperrt und bekommt die Prüfergebnisse. Sonst zeigt eine Vorschau die Rechnung, dort lassen sich Einleitungs- und Schlusstext schreiben. Danach wird das Rechnungs-PDF als PDF/A-3 mit dem E-Rechnungs-XML und dem Zahlungs-QR-Code erzeugt, beide Dateien werden an der Rechnung abgelegt, und die Rechnung ist versandbereit. Eine gesendete, bezahlte oder stornierte Rechnung wird nie neu erzeugt.
+  Look at the invoice: Rechnung ansehen
+  Not sent yet?: Noch nicht gesendet?
+  Made in herp, without a number?: In herp erstellt, ohne Nummer?
+  Next invoice number: Nächste Rechnungsnummer
+  Number the invoice: Rechnung nummerieren
+  Already sent: Bereits gesendet
+  Invoice already sent: Rechnung bereits gesendet
+  A sent, paid or cancelled invoice keeps its documents. Correct it with a credit note.: Eine gesendete, bezahlte oder stornierte Rechnung behält ihre Dokumente. Korrigiere sie mit einer Gutschrift.
+  Load seller of the tenant: Verkäufer des Mandanten laden
+  Freeze the seller: Verkäufer einfrieren
+  Load invoice: Rechnung laden
+  Build e-invoice: E-Rechnung bauen
+  Without errors?: Ohne Fehler?
+  Block invoice: Rechnung sperren
+  Tell why: Grund nennen
+  Invoice blocked: Rechnung gesperrt
+  The e-invoice breaks rules that a receiver would reject. The findings are on the invoice.: Die E-Rechnung verletzt Regeln, wegen derer ein Empfänger sie ablehnen würde. Die Prüfergebnisse stehen an der Rechnung.
+  Payment QR code: Zahlungs-QR-Code
+  Review the invoice: Rechnung prüfen
+  Review invoice: Rechnung prüfen
+  Form fields: Formularfelder
+  One Column: Einspaltig
+  Invoice preview: Rechnungsvorschau
+  Cancel: Abbrechen
+  Invoice {{context(nodes:/load/content/invoiceNumber;defaultValue:-)}}: Rechnung {{context(nodes:/load/content/invoiceNumber;defaultValue:-)}}
+  Check the invoice and type the intro and the closing text before the PDF is created.: Prüfe die Rechnung und schreibe Einleitungs- und Schlusstext, bevor das PDF erstellt wird.
+  Render invoice: Rechnung erzeugen
+  File the PDF: PDF ablegen
+  File the XML: XML ablegen
+  Ready to send: Versandbereit
+
+  # Workflow: Send invoice
+  Send invoice: Rechnung senden
+  Sends the invoice PDF to the buyer and marks the invoice as sent: Sendet das Rechnungs-PDF an den Käufer und markiert die Rechnung als gesendet
+  'Menu action on an invoice that is ready: shows the mail to the buyer with its recipient and text, which can be changed, then sends the invoice PDF (with the e-invoice inside) through the email app and marks the invoice as sent. An XRechnung (an invoice to a public buyer) also carries the XML file, because the XML is the invoice there. The mailbox is the email app''s mailbox with the key "invoices", the mail template the one with the key "invoice".': 'Menüaktion an einer versandbereiten Rechnung: Zeigt die Mail an den Käufer mit Empfänger und Text, die sich ändern lassen, sendet dann das Rechnungs-PDF (mit der E-Rechnung darin) über die E-Mail-App und markiert die Rechnung als gesendet. Eine XRechnung (eine Rechnung an einen öffentlichen Auftraggeber) bekommt zusätzlich die XML-Datei, denn dort ist das XML die Rechnung. Das Postfach ist das Postfach der E-Mail-App mit dem Schlüssel „invoices“, die Mailvorlage die mit dem Schlüssel „invoice“.'
+  Ready, with PDF?: Bereit, mit PDF?
+  Not sendable: Nicht versendbar
+  Invoice not sent: Rechnung nicht gesendet
+  Only an invoice in the status "Ready" with its PDF is sent. Create the invoice documents first.: Nur eine Rechnung im Status „Bereit“ mit PDF wird gesendet. Erstelle zuerst die Rechnungsdokumente.
+  Review the mail: Mail prüfen
+  To: An
+  Cc: Cc
+  Addresses, separated by commas: Adressen, durch Kommas getrennt
+  Mail: Mail
+  Invoice mail preview: Vorschau der Rechnungsmail
+  Send: Senden
+  Send invoice {{context(nodes:/load/content/invoiceNumber;defaultValue:-)}}: Rechnung {{context(nodes:/load/content/invoiceNumber;defaultValue:-)}} senden
+  Check the recipient and the mail. The invoice PDF is attached, for an XRechnung the XML file too.: Prüfe Empfänger und Mail. Das Rechnungs-PDF hängt an, bei einer XRechnung auch die XML-Datei.
+  XRechnung?: XRechnung?
+  Send PDF: PDF senden
+  Send PDF and XML: PDF und XML senden
+  Mark as sent: Als gesendet markieren
+
+  # Workflow nodes and tasks
+  E-invoice (ZUGFeRD / XRechnung): E-Rechnung (ZUGFeRD / XRechnung)
+  'Checks an invoice against the EN 16931 rules and builds its e-invoice: CII XML, profile EN 16931 (ZUGFeRD / Factur-X) or XRechnung, with the XMP and the attachment for the PDF/A-3 invoice of the pdf app': 'Prüft eine Rechnung gegen die Regeln der EN 16931 und baut ihre E-Rechnung: CII-XML, Profil EN 16931 (ZUGFeRD / Factur-X) oder XRechnung, mit dem XMP und dem Anhang für die PDF/A-3-Rechnung der PDF-App'
+  Profile: Profil
+  'Automatic: XRechnung when the buyer reference is a Leitweg-ID, EN 16931 otherwise': 'Automatisch: XRechnung, wenn die Käuferreferenz eine Leitweg-ID ist, sonst EN 16931'
+  Automatic: Automatisch
+  EN 16931 (ZUGFeRD / Factur-X): EN 16931 (ZUGFeRD / Factur-X)
+  XRechnung: XRechnung
+  XML: XML
+  XMP: XMP
+  Without errors: Ohne Fehler
+  XML file: XML-Datei
+  File name: Dateiname
+  Attachments for the PDF: Anhänge für das PDF
+  The GiroCode text of an invoice (EPC QR code for a SEPA credit transfer), for the qrCode block of the invoice template. Empty for a credit note, a direct debit or nothing to pay, with the reason: Der GiroCode-Text einer Rechnung (EPC-QR-Code für eine SEPA-Überweisung), für den qrCode-Block der Rechnungsvorlage. Leer bei einer Gutschrift, einer Lastschrift oder wenn nichts zu zahlen ist, mit dem Grund
+  Remittance text: Verwendungszweck
+  What the payer's transfer says. Empty means the invoice number: 'Was in der Überweisung des Zahlers steht. Leer heißt: die Rechnungsnummer'
+  Code text: Code-Text
+  Why there is no code: Warum es keinen Code gibt
+  Create default PDF template: Standard-PDF-Vorlage erstellen
+  Create default PDF template?: Standard-PDF-Vorlage erstellen?
+  Create German PDF template: Deutsche PDF-Vorlage erstellen
+  Create German PDF template?: Deutsche PDF-Vorlage erstellen?
+  Create: Erstellen
