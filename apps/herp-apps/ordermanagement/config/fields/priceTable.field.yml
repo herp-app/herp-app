@@ -21,6 +21,10 @@ bundle: Bundle.6179165c20b32aa362bfba11
 name: priceTableTiers
 label: Tiers
 optional: true
+options:
+  # The tiers are sorted by quantity, so a save sends the whole list. Paired by index, a tier
+  # would keep what the tier at its index had (a manual tier would stay linked).
+  updateItems: replace
 items: Field__document.6a9017b379ff0846d0b6b177
 ---
 _hid: Field__enumeration.6aa547f0898d92dc125c9932

@@ -7,7 +7,8 @@ import { join } from "node:path";
  * documents. herp reads every hid-shaped value outside a `_hid` key as a reference and refuses the
  * delivery when no document carries that hid. What a workflow defines inside itself, the field and
  * the widget of an ask-user form, is no document, so it carries a plain name. A field of masterdata
- * that a form embeds is a document, and the core's one-column layout is known by its hid.
+ * that a form embeds is a document, and the core's one-column layout is known by its hid. The
+ * tiers of a price table replace the stored ones on a save.
  */
 
 const CONFIG = "config";
@@ -44,5 +45,15 @@ describe("config", () => {
         }));
 
         expect(dangling).toEqual([]);
+    });
+
+    // The widget sorts the tiers by quantity, so a new tier can land at the index an older one had.
+    // Paired by index, the saved tier would keep a key it leaves out (a manual tier would stay linked).
+    it("lets a saved price table replace its tiers instead of pairing them by index", () => {
+        const tiers = documentsOf(join(CONFIG, "fields", "priceTable.field.yml"))
+            .find((document) => /^_hid:\s*Field__multiple\.6a8ff6ec9f11adaea473c891\s*$/m.test(document));
+
+        expect(tiers).toBeDefined();
+        expect(tiers).toMatch(/^options:\s*\n(?:\s+.*\n)*?\s+updateItems:\s*replace\s*$/m);
     });
 });
