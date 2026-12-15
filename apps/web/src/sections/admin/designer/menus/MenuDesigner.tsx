@@ -312,6 +312,10 @@ function MenuDesignerUi({
                     onDragEnd={handleDragEnd}
                     onDragCancel={() => { setActiveId(null); setDropIndicator(null); lastIndicatorRef.current = ''; }}
                 >
+                    {/* The shared designer frame: the work area and the sidebar reach the header and the
+                        page edges, like in the form, display and dashboard designers. */}
+                    <div className={frame.body}>
+                    <div className={frame.main}>
                     <SidebarRight
                         id="menuDesignerSidebar"
                         open={true}
@@ -338,6 +342,8 @@ function MenuDesignerUi({
                             <MenuDesignerBottomBar />
                         </div>
                     </SidebarRight>
+                    </div>
+                    </div>
                     <DragOverlay>
                         {(activeMenu || activePersona) && (
                             <div className={frame.dragOverlay}>
