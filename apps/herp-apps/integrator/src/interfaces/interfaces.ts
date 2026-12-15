@@ -196,6 +196,13 @@ export interface ISyncTableToHerp {
              * without it.
              */
             byKey?: string;
+            /**
+             * `deleteMissing` only: every row still in the source, read in one go (no paging). The
+             * records of the rows it lists stay even when `all` does not read them, so `all` can sync
+             * a window (orders saved since a date) while only records whose row is really gone are
+             * deleted. It needs the columns the `keys.herp` mapping entries read.
+             */
+            present?: string;
         };
         [key: string]: {
             all?: string;
@@ -203,6 +210,7 @@ export interface ISyncTableToHerp {
             count?: string;
             byGroup?: string;
             byKey?: string;
+            present?: string;
         };
     };
     keys: {
@@ -249,8 +257,25 @@ export interface ISyncTableToHerp {
      * through the run's writer (quiet in a run without workflows), are counted as `deletes` and
      * reported per record (kind `deleteMissing`). Row tables only: incompatible with `aggregate`
      * and `createOnly`. The table must be the only source of records with this key in the entity.
+     * With `sources.main.present` the rows that query lists keep their records as well, so a window
+     * in `all` does not delete the records outside it.
      */
     deleteMissing?: boolean;
+    /**
+     * The table only updates records another table creates (the status of an order the orders table
+     * brings in). A row without its record is skipped: no create, no row error and no hash baseline,
+     * so it syncs as soon as the record exists. Counted as `missingSkips` and reported per row (kind
+     * `recordMissing`). Needs `keys.herp`, so incompatible with `createOnly`; incompatible with
+     * `aggregate` and `deleteMissing`, as the records belong to another table.
+     */
+    updateOnly?: boolean;
+    /**
+     * Delays in seconds after which a change event is synced again when its row missed a mandatory
+     * field, one entry per try. For a row that links a record another table brings in live at the
+     * same moment (an order position and its new order): the first try can come before that record.
+     * Other errors are not tried again. Default: no second try.
+     */
+    retryLive?: number[];
     /**
      * The table writes side data onto records another table owns (price tiers, texts), which is no
      * edit of the record: every update asks herp to leave `updatedBy` and `updatedAt` as they are, so

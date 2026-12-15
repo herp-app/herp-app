@@ -15,7 +15,8 @@ import { ValueFunctions } from "../transformers/valueFnc.js";
  * records that carry the sync key but whose source row the run did not keep. Records without the key
  * stay, and so do records of rows that were unchanged, filter-skipped, in conflict or in error. A row a
  * hook drops counts as missing. Dry runs, probes, single-row syncs, failed runs, runs without rows and
- * runs with a row whose key cannot be read delete nothing.
+ * runs with a row whose key cannot be read delete nothing. With a present query (every row still in the
+ * source) the records of rows outside the run's window stay as well.
  */
 
 const QUIET = { skipWorkflowTriggering: true };
@@ -313,6 +314,85 @@ describe("AdapterTable sync.toHerp.deleteMissing", () => {
         expect(status.deletes).toBe(1200);
         expect(remove.mock.calls.some((call) => call[0] === softDeleted)).toBe(false);
         expect(names(herp)).toEqual(["1", "1203", "5000", "600"]);
+    });
+
+    describe("with sources.main.present (the rows still in the source, beyond the run's window)", () => {
+        const PRESENT = "SELECT ID FROM THINGS_EVER";
+        const presentDefinition = (): ISyncTable =>
+            definition({
+                sources: {
+                    main: {
+                        all: "SELECT * FROM THINGS",
+                        count: "SELECT COUNT(*) FROM THINGS",
+                        id: "SELECT * FROM THINGS WHERE id = %id%",
+                        present: PRESENT,
+                    },
+                },
+            });
+
+        it("keeps the records of rows the present query lists outside the window and deletes the others", async () => {
+            const { adapter, herp, table } = build(presentDefinition(), [{ ID: 1, NAME: "one" }], [
+                { externalId: 2, name: "older than the window" },
+                { externalId: 3, name: "gone" },
+            ]);
+            const lookup = jest.fn((query: string, _params: Record<string, unknown>) => (query === PRESENT ? [{ ID: 1 }, { ID: 2 }] : []));
+            adapter.lookupImpl = lookup;
+            await table.init();
+
+            const status = await table.syncAllToHerpStart();
+
+            expect(lookup).toHaveBeenCalledWith(PRESENT, {});
+            expect(status.deletes).toBe(1);
+            expect(names(herp)).toEqual(["1", "2"]);
+        });
+
+        it("still deletes the record of a row a hook drops in the window, though the present query lists it", async () => {
+            const hooks: ITableHooksModule = {
+                deriveValues: async ({ row }) => (row.MOVED ? { skip: true } : undefined),
+            };
+            const { adapter, herp, table } = build(presentDefinition(), [{ ID: 1, NAME: "one" }, { ID: 2, NAME: "two", MOVED: true }], [
+                { externalId: 2, name: "moved away" },
+            ], hooks);
+            adapter.lookupImpl = () => [{ ID: 1 }, { ID: 2 }];
+            await table.init();
+
+            const status = await table.syncAllToHerpStart();
+
+            expect(status.deletes).toBe(1);
+            expect(names(herp)).toEqual(["1"]);
+        });
+
+        it("deletes nothing when the present query lists no row, and reports why", async () => {
+            const { adapter, herp, table } = build(presentDefinition(), [{ ID: 1, NAME: "one" }], [{ externalId: 3, name: "kept" }]);
+            adapter.lookupImpl = () => [];
+            await table.init();
+            const report = new RunReport();
+            const add = jest.spyOn(report, "add");
+
+            const status = await table.syncAllToHerpStart({ report });
+
+            expect(status.deletes ?? 0).toBe(0);
+            expect(names(herp)).toEqual(["1", "3"]);
+            expect(entriesOf(add, "deleteMissingSkipped")).toEqual([
+                expect.objectContaining({ message: expect.stringContaining("present query") }),
+            ]);
+        });
+
+        it("deletes nothing when a row of the present query has no readable key, and reports why", async () => {
+            const { adapter, herp, table } = build(presentDefinition(), [{ ID: 1, NAME: "one" }], [{ externalId: 3, name: "kept" }]);
+            adapter.lookupImpl = () => [{ ID: 1 }, { NAME: "no id" }];
+            await table.init();
+            const report = new RunReport();
+            const add = jest.spyOn(report, "add");
+
+            const status = await table.syncAllToHerpStart({ report });
+
+            expect(status.deletes ?? 0).toBe(0);
+            expect(names(herp)).toEqual(["1", "3"]);
+            expect(entriesOf(add, "deleteMissingSkipped")).toEqual([
+                expect.objectContaining({ message: expect.stringContaining("1 row") }),
+            ]);
+        });
     });
 
     it("deletes nothing when the table does not set deleteMissing", async () => {

@@ -24,7 +24,10 @@ import transform, { type TransformContext } from "../transformers/index.js";
  * @file One sync table: reads rows from an adapter and writes them into herp (and back), with hash
  * baselines, conflict handling, skip filters and the child-table aggregation into a parent field.
  * A bulk run may write without starting workflows in herp (`skipWorkflowTriggering`, the night sync).
- * After a complete bulk run a table with `deleteMissing` deletes the herp records whose row is gone.
+ * After a complete bulk run a table with `deleteMissing` deletes the herp records whose row is gone
+ * (with a present query: whose row is gone from the whole source, not only from the run's window).
+ * An `updateOnly` table only updates records another table made, and a live change that missed a
+ * mandatory field is tried again after the delays of `retryLive`.
  * A single row that synced hands its key to the aggregate tables that follow it (`followParent`).
  * A side-data table (`keepAuditFields`) updates its records without changing their editor and save time.
  */
@@ -55,6 +58,8 @@ export interface ISyncTableStatus {
     hookSkips?: number;
     /** rows / groups left untouched because their herp record matched `sync.toHerp.skip.filter` */
     filterSkips?: number;
+    /** rows of an `updateOnly` table skipped because their herp record does not exist (yet) */
+    missingSkips?: number;
     /** herp records deleted by `sync.toHerp.deleteMissing` after the last run */
     deletes?: number;
     /** path of the run-report CSV, when the last run produced report rows */
@@ -147,12 +152,14 @@ export type SyncItemToTableOutcome = "written" | "unchanged" | "conflict" | "ski
 
 /**
  * What a bulk run with `deleteMissing` saw of its source: how many rows it read, the herp keys those
- * rows keep, and how many rows had no readable key (which makes the run delete nothing).
+ * rows keep, how many rows had no readable key (which makes the run delete nothing), and the keys of
+ * the rows the hooks dropped (a present query must not keep them).
  */
 interface IRunPresence {
     rows: number;
     kept: Set<string>;
     unreadableKeys: number;
+    dropped: Set<string>;
 }
 
 /**
@@ -182,6 +189,9 @@ export default class AdapterTable {
     private _changeUnsubscribe?: () => void;
     private _pendingChanges: Array<Promise<unknown>> = [];
     private readonly _changeRuns: ChangeRuns;
+    /** The waiting tries of `retryLive`, each with the release of its pending entry. */
+    private readonly _retryTimers = new Map<NodeJS.Timeout, () => void>();
+    private _disposed = false;
     private _installFailed = false;
     /** Hook state: whatever prepareRun returned, valid for the current run. */
     private _hookState: unknown;
@@ -251,20 +261,48 @@ export default class AdapterTable {
         // An adapter whose install() failed at boot gets no subscription —
         // its change feed would only poll a dead source into console spam.
         if (this.adapter.capabilities.changeFeed && this.definition.sync.toHerp && !this._installFailed) {
-            this._changeUnsubscribe = this.adapter.onChange(this.tableName, (ev) => {
-                // One record at a time: several events of a new source record must not each create it.
-                const scheduled = this._changeRuns.schedule(this._changeLockKey(ev.id), `${this.name}:${ev.id}`, async () => {
-                    await this.syncItemToHerp(ev.id);
-                });
-                if (!scheduled) return;
-                const p = scheduled.catch((e) => console.error(`syncItemToHerp(${ev.id}) failed`, e));
-                this._pendingChanges.push(p);
-                p.finally(() => {
-                    const i = this._pendingChanges.indexOf(p);
-                    if (i >= 0) this._pendingChanges.splice(i, 1);
-                });
-            });
+            this._changeUnsubscribe = this.adapter.onChange(this.tableName, (ev) => this._runChange(ev.id, 0));
         }
+    }
+
+    /**
+     * Run one change event. One record at a time: several events of a new source record must not
+     * each create it. A row that missed a mandatory field is tried again after the next delay of
+     * `retryLive` (try `attempt` + 1); a waiting try counts as pending, so a drain waits for it.
+     */
+    private _runChange(id: string, attempt: number): void {
+        const scheduled = this._changeRuns.schedule(this._changeLockKey(id), `${this.name}:${id}`, async () => {
+            await this.syncItemToHerp(id);
+        });
+        if (!scheduled) return;
+        this._trackPending(
+            scheduled.catch(async (e) => {
+                const delay = this.definition.sync.toHerp?.retryLive?.[attempt];
+                if (!(e instanceof MandatoryFieldMissingError) || delay === undefined || this._disposed) {
+                    console.error(`syncItemToHerp(${id}) failed`, e);
+                    return;
+                }
+                console.warn(`[${this.name}] ${id}: ${e.message}, trying again in ${delay} s`);
+                await new Promise<void>((resolve) => {
+                    const timer = setTimeout(() => {
+                        this._retryTimers.delete(timer);
+                        // The next try is pending before this one settles, so a drain keeps waiting.
+                        if (!this._disposed) this._runChange(id, attempt + 1);
+                        resolve();
+                    }, delay * 1000);
+                    this._retryTimers.set(timer, resolve);
+                });
+            }),
+        );
+    }
+
+    /** Keep a change run in the pending list until it settled. */
+    private _trackPending(p: Promise<unknown>): void {
+        this._pendingChanges.push(p);
+        p.finally(() => {
+            const i = this._pendingChanges.indexOf(p);
+            if (i >= 0) this._pendingChanges.splice(i, 1);
+        });
     }
 
     /**
@@ -288,6 +326,13 @@ export default class AdapterTable {
 
     public async dispose(): Promise<void> {
         this._changeUnsubscribe?.();
+        // Waiting tries of `retryLive` are dropped.
+        this._disposed = true;
+        for (const [timer, release] of this._retryTimers) {
+            clearTimeout(timer);
+            release();
+        }
+        this._retryTimers.clear();
     }
 
     public status(): ISyncTableStatus {
@@ -328,6 +373,7 @@ export default class AdapterTable {
             skips: 0,
             hookSkips: 0,
             filterSkips: 0,
+            missingSkips: 0,
             deletes: 0,
             reportPath: undefined,
             reportRows: undefined,
@@ -763,6 +809,23 @@ export default class AdapterTable {
                 return undefined;
             }
 
+            // updateOnly: another table creates the records. A row without one is skipped with NO
+            // hash baseline, so it syncs as soon as the record exists.
+            let doc: HerpContent | undefined;
+            if (toHerp.updateOnly === true && herpKeyField) {
+                doc = await this._findHerpDoc(herpKeyField, keyValue);
+                if (!doc) {
+                    this._status.missingSkips = (this._status.missingSkips ?? 0) + 1;
+                    sink?.add({
+                        kind: "recordMissing",
+                        field: herpKeyField,
+                        value: keyValue,
+                        message: `no record with ${herpKeyField} ${String(keyValue)} yet, row skipped (updateOnly)`,
+                    });
+                    return undefined;
+                }
+            }
+
             // Table hooks: deriveValues runs AFTER the yml mapping, sees the
             // raw row, the mapped values and the existing raw herp doc, and
             // its returned values are merged over the mapped ones (top-level
@@ -772,10 +835,9 @@ export default class AdapterTable {
             // row (e.g. usage windows) only refresh after clearing the hash
             // table (or when the row itself changed), unless the run sets
             // `skipHashShortcut` (probe runs).
-            let doc: HerpContent | undefined;
             if (this.hooks?.deriveValues) {
                 const state = await this._ensureHookState(opts);
-                if (!createOnly && herpKeyField) doc = await this._findHerpDoc(herpKeyField, keyValue);
+                if (!createOnly && herpKeyField && !doc) doc = await this._findHerpDoc(herpKeyField, keyValue);
                 const derived = await this.hooks.deriveValues({
                     row,
                     mapped,
@@ -918,7 +980,7 @@ export default class AdapterTable {
             // lookup per row / group).
             this._docsByKey = await this._collectDocsByKey(toHerp);
             const presence: IRunPresence | undefined = this._deletesMissing(toHerp, opts)
-                ? { rows: 0, kept: new Set(), unreadableKeys: 0 }
+                ? { rows: 0, kept: new Set(), unreadableKeys: 0, dropped: new Set() }
                 : undefined;
             if (toHerp.aggregate) {
                 await this._syncAggregatedBulk(toHerp, toHerp.aggregate, opts);
@@ -1066,7 +1128,8 @@ export default class AdapterTable {
      * Note one source row read by a `deleteMissing` run. The row keeps its herp key whatever its sync
      * did (written, unchanged, filter-skipped, in conflict, in error), because its source row is
      * there. A row the hooks dropped (`skip: true`) keeps nothing: its record counts as missing.
-     * A row dropped with `keep: true` as well keeps its key like any other row.
+     * A row dropped with `keep: true` as well keeps its key like any other row. With a present query
+     * the key of a dropped row is noted, so the present query does not keep it either.
      */
     private async _notePresence(
         toHerp: ISyncTableToHerp,
@@ -1075,7 +1138,12 @@ export default class AdapterTable {
         hookDropped: boolean,
     ): Promise<void> {
         presence.rows++;
-        if (hookDropped) return;
+        if (hookDropped) {
+            if (toHerp.sources.main.present === undefined) return;
+            const dropped = await this._herpKeyOfRow(toHerp, row);
+            if (dropped !== undefined) presence.dropped.add(dropped);
+            return;
+        }
         const key = await this._herpKeyOfRow(toHerp, row);
         if (key === undefined) presence.unreadableKeys++;
         else presence.kept.add(key);
@@ -1102,8 +1170,10 @@ export default class AdapterTable {
      * The `deleteMissing` step after a complete bulk run: delete every active record of the entity
      * that carries the sync key when no row of the run kept that key. Records without the key and
      * records matching `skip.filter` stay. A run that read no row, or a row whose key could not be
-     * read, deletes nothing and says why in the run report. The deletes go through the run's writer,
-     * so a run without workflows deletes without them too. Each one is counted and reported.
+     * read, deletes nothing and says why in the run report. With a present query the rows it lists
+     * keep their records too (except rows the hooks dropped in the run); a present query that lists
+     * no row, or a row without a readable key, deletes nothing. The deletes go through the run's
+     * writer, so a run without workflows deletes without them too. Each one is counted and reported.
      */
     private async _deleteMissing(toHerp: ISyncTableToHerp, presence: IRunPresence, opts: SyncRunOptions): Promise<void> {
         const keyField = toHerp.keys.herp;
@@ -1120,6 +1190,23 @@ export default class AdapterTable {
             const count = presence.unreadableKeys;
             refuse(`${count} row${count === 1 ? "" : "s"} without a readable ${keyField}, nothing deleted`);
             return;
+        }
+        if (toHerp.sources.main.present !== undefined) {
+            const rows = await this.adapter.lookup(toHerp.sources.main.present, {});
+            if (rows.length === 0) {
+                refuse("the present query listed no rows, nothing deleted");
+                return;
+            }
+            let unreadable = 0;
+            for (const row of rows) {
+                const key = await this._herpKeyOfRow(toHerp, row);
+                if (key === undefined) unreadable++;
+                else if (!presence.dropped.has(key)) presence.kept.add(key);
+            }
+            if (unreadable > 0) {
+                refuse(`${unreadable} row${unreadable === 1 ? "" : "s"} of the present query without a readable ${keyField}, nothing deleted`);
+                return;
+            }
         }
 
         // Collect first, delete afterwards: deleting while paging would shift the pages.
