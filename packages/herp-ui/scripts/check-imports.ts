@@ -68,12 +68,14 @@ export const MUI_FREE_PATHS: ReadonlyArray<string> = [
     "apps/web/src/sections/admin/designer/_shared/toolbar",
     "apps/web/src/sections/admin/designer/_shared/field",
     "apps/web/src/sections/admin/designer/_shared/structure",
+    "apps/web/src/sections/admin/designer/_shared/save",
     "apps/web/src/sections/admin/designer/_shared/widget",
     "apps/web/src/sections/admin/designer/menus",
     "apps/web/src/sections/admin/designer/_shared/list",
     "apps/web/src/sections/admin/designer/layouts",
     "apps/web/src/sections/admin/designer/views",
     "apps/web/src/sections/admin/designer/timelines",
+    "apps/web/src/components/timeline",
 ];
 
 /** Packages only herp-ui may import (the package itself and its subpaths). */

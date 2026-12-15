@@ -107,7 +107,7 @@ describe("timeline plug-in entry actions", () => {
         expect(screen.getByText("Reply")).toBeDefined();
         expect(screen.getByText("Forward")).toBeDefined();
         expect(actingRecords()).toEqual({ [REPLY._hid]: MAIL_HID, [FORWARD._hid]: MAIL_HID });
-        expect(screen.queryByLabelText("More actions")).toBeNull();
+        expect(screen.queryByLabelText("Actions")).toBeNull();
     });
 
     it("resolves actions that arrive as hids against the app's menus", async () => {
@@ -120,7 +120,7 @@ describe("timeline plug-in entry actions", () => {
         renderEntry([REPLY, FORWARD, ARCHIVE]);
         await screen.findByText("Offer 4711");
         expect(screen.queryAllByTestId("menu-action")).toHaveLength(0);
-        fireEvent.click(screen.getByLabelText("More actions"));
+        fireEvent.click(screen.getByLabelText("Actions"));
         await waitFor(() => expect(screen.queryAllByTestId("menu-action")).toHaveLength(3));
         expect(actingRecords()).toEqual({ [REPLY._hid]: MAIL_HID, [FORWARD._hid]: MAIL_HID, [ARCHIVE._hid]: MAIL_HID });
     });
@@ -129,13 +129,13 @@ describe("timeline plug-in entry actions", () => {
         renderEntry([REPLY, FORWARD, ARCHIVE], { forbiddenWorkflows: [FORWARD_WORKFLOW, ARCHIVE_WORKFLOW] });
         await screen.findByText("Offer 4711");
         await waitFor(() => expect(actingRecords()).toEqual({ [REPLY._hid]: MAIL_HID }));
-        expect(screen.queryByLabelText("More actions")).toBeNull();
+        expect(screen.queryByLabelText("Actions")).toBeNull();
     });
 
     it("shows no overflow button when the user may execute none of the actions", async () => {
         renderEntry([REPLY, FORWARD, ARCHIVE], { forbiddenWorkflows: [REPLY_WORKFLOW, FORWARD_WORKFLOW, ARCHIVE_WORKFLOW] });
         await screen.findByText("Offer 4711");
-        await waitFor(() => expect(screen.queryByLabelText("More actions")).toBeNull());
+        await waitFor(() => expect(screen.queryByLabelText("Actions")).toBeNull());
         expect(screen.queryAllByTestId("menu-action")).toHaveLength(0);
     });
 

@@ -1,0 +1,8 @@
+/**
+ * @file Styles of the timeline settings panel: its padding and least width.
+ */
+
+.panel {
+    padding: var(--herp-space-2);
+    min-width: 220px;
+}

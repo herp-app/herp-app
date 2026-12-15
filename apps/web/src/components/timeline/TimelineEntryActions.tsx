@@ -1,9 +1,6 @@
 import type { IMenu, ISchema, IValues } from "herp-types";
 import type { SyntheticEvent } from "react";
-import { useState } from "react";
-import { Box, Button, IconButton, ListItemIcon, ListItemText, Menu, MenuItem } from "@mui/material";
-import MoreVert from "@mui/icons-material/MoreVert";
-import Icon from "../../ui/Icon";
+import { Button, Icon } from "herp-ui";
 import { DataContextProvider } from "../../app/dataContext/DataContext";
 import RecordContextPublisher from "../records/RecordContextPublisher";
 import MenuAction from "../menus/MenuAction";
@@ -11,13 +8,17 @@ import useResolvedMenus, { type MenuReference } from "../menus/useResolvedMenus"
 import useVisibleMenus from "../menus/useVisibleMenus";
 import { useT } from "../translation/Translation";
 import { getHid } from "../../utils/helper";
+import ViewKanbanItemActions from "../views/kanban/ViewKanbanItemActions";
+import styles from "./TimelineEntryActions.module.css";
 
 /**
  * @file The actions of a timeline entry: the menus of the display the entry is drawn with, each
  * acting on the entry's own record — a workflow arm receives it as `contentId`, a navigation arm
  * opens it, and a create form's prefill resolves `{{context(contentId:…)}}` / `contentValues` to it,
  * because the actions publish the entry record in a data context of their own. Up to two usable
- * actions sit as compact buttons in the entry's header, more behind an overflow menu.
+ * actions sit as small herp-ui buttons in the entry's header; more sit behind the ⋮ menu every
+ * entry of the app uses (ViewKanbanItemActions): a delete closes it and shows its confirmation
+ * beside it, a workflow item keeps it open, a page action offers a new tab and a split.
  */
 
 /** More actions than this fold into the overflow menu. */
@@ -45,63 +46,33 @@ export default function TimelineEntryActions({ actions, item, schema }: Props) {
     );
 }
 
-/** The usable actions laid out: inline buttons, or an overflow menu when there are more than
- *  {@link INLINE_LIMIT}. Counts only what the user can use, so no empty or needless overflow. */
+/** The usable actions laid out: inline buttons, or the ⋮ menu when there are more than
+ *  {@link INLINE_LIMIT}. Counts only what the user can use, so no empty or needless menu. */
 function EntryActionBar({ menus, item }: { menus: ReadonlyArray<IMenu>; item: IValues }) {
     const t = useT();
     const visible = useVisibleMenus(menus, item._hid ? getHid(item) : undefined);
-    const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
 
     if (visible.length === 0) return null;
 
     // A click or key on an action stays with it: the card, or a list entry the timeline sits in,
-    // must not react as well. The overflow menu is portaled, but React events still bubble here.
+    // must not react as well. The menu is portaled, but React events still bubble here.
     const stop = (event: SyntheticEvent) => event.stopPropagation();
 
     return (
-        <Box onClick={stop} onKeyDown={stop} sx={{ display: "flex", alignItems: "center", gap: 0.25, flexShrink: 0 }}>
+        <div className={styles.bar} onClick={stop} onKeyDown={stop}>
             {visible.length <= INLINE_LIMIT
                 ? visible.map((menu) => (
                     <MenuAction key={String(menu._hid)} menu={menu} item={item}>
                         <Button
                             size="small"
                             variant="text"
-                            startIcon={menu.icon ? <Icon sx={{ fontSize: 18 }}>{menu.icon}</Icon> : undefined}
-                            sx={{ py: 0, minWidth: 0, textTransform: "none" }}
+                            startIcon={menu.icon ? <Icon name={menu.icon} size="md" /> : undefined}
                         >
                             {t(menu.label)}
                         </Button>
                     </MenuAction>
                 ))
-                : <>
-                    <IconButton
-                        size="small"
-                        aria-label={t("More actions")}
-                        aria-haspopup="true"
-                        aria-expanded={anchorEl ? "true" : undefined}
-                        onClick={(event) => setAnchorEl(event.currentTarget)}
-                    >
-                        <MoreVert fontSize="small" />
-                    </IconButton>
-                    <Menu anchorEl={anchorEl} open={Boolean(anchorEl)} onClose={() => setAnchorEl(null)}>
-                        {visible.map((menu) => <OverflowItem key={String(menu._hid)} menu={menu} item={item} onNavigate={() => setAnchorEl(null)} />)}
-                    </Menu>
-                </>}
-        </Box>
-    );
-}
-
-/** One action in the overflow menu. A navigation closes the menu; a workflow arm keeps it open,
- *  so its live run status stays in view (like a kanban card's menu), and so does a delete arm —
- *  its confirmation dialog is rendered by this entry, so closing the menu would unmount it. */
-function OverflowItem({ menu, item, onNavigate }: { menu: IMenu; item: IValues; onNavigate: () => void }) {
-    const t = useT();
-    return (
-        <MenuAction menu={menu} item={item} beforeOnClick={menu.action?.delete ? undefined : onNavigate}>
-            <MenuItem dense>
-                <ListItemIcon>{menu.icon && <Icon>{menu.icon}</Icon>}</ListItemIcon>
-                <ListItemText>{t(menu.label)}</ListItemText>
-            </MenuItem>
-        </MenuAction>
+                : <ViewKanbanItemActions actions={[...visible]} item={item} size="small" />}
+        </div>
     );
 }

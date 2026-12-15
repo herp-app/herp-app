@@ -6,12 +6,13 @@ import { useState } from "react";
 import { EntryActionItem, useDeleteRequest } from "../entryActions";
 
 /**
- * @file The ⋮ menu of an entry's actions on herp-ui (kanban card, list + detail entry, table row, and
- * the chosen kanban card's section in the sidebar rail): an
+ * @file The ⋮ menu of an entry's actions on herp-ui (kanban card, list + detail entry, table row,
+ * the chosen kanban card's section in the sidebar rail, and a timeline entry with more than two
+ * actions): an
  * icon button opening a Menu with one item per action (`EntryActionItem`, shared with the entry's
  * right-click menu in entryActions.tsx). Choosing an item closes
  * the menu (so it never stays open behind the delete confirmation), but a workflow item keeps it
- * open, so its run status stays in view (as in the timeline's menu); the delete confirmation of this
+ * open, so its run status stays in view; the delete confirmation of this
  * entry's menu is rendered beside the menu (the delete context is shared by the whole view). Clicks,
  * double-clicks and middle clicks inside never reach the card or row underneath (the menu's portal
  * still bubbles in React). An action that opens a page offers a new tab and a split at the end of its

@@ -8,8 +8,8 @@ import { Provider, createStore } from "jotai";
 /**
  * @file Unit tests of a timeline entry's actions with the real MenuAction: under a host record, a
  * create form's prefill pill resolves to the entry's record (the entry publishes its own data
- * context), a navigation in the overflow menu closes it, and a delete arm keeps it open so its
- * confirmation dialog stays.
+ * context), a navigation in the overflow menu closes it, a delete arm closes it too while its
+ * confirmation stays (rendered beside the menu), and a page action offers a new tab and a split.
  */
 
 vi.mock("../../utils/useSharedDocument", () => ({
@@ -89,21 +89,29 @@ describe("timeline entry actions with the real MenuAction", () => {
     it("closes the overflow menu on a navigation", async () => {
         go.mockClear();
         renderUnderHost([REPLY, FORWARD, DELETE]);
-        fireEvent.click(await screen.findByLabelText("More actions"));
+        fireEvent.click(await screen.findByLabelText("Actions"));
         fireEvent.click(await screen.findByText("Forward"));
         expect(go).toHaveBeenLastCalledWith(FORWARD, MAIL, { prefill: { _hid: "" } });
         await waitFor(() => expect(screen.queryByText("Forward")).toBeNull());
     });
 
-    it("keeps the overflow menu, and with it a delete arm's confirmation, open", async () => {
+    it("closes the overflow menu on a delete arm and keeps its confirmation", async () => {
         go.mockClear();
         renderUnderHost([REPLY, FORWARD, DELETE]);
-        fireEvent.click(await screen.findByLabelText("More actions"));
+        fireEvent.click(await screen.findByLabelText("Actions"));
         fireEvent.click(await screen.findByText("Delete mail"));
         expect(go).toHaveBeenLastCalledWith(DELETE, MAIL, { prefill: { _hid: "" } });
-        // Past the menu's exit transition: a closed menu would have unmounted the dialog by now.
+        // Past the menu's exit transition: the confirmation sits beside the menu, not inside it.
         await act(async () => { await new Promise((resolve) => setTimeout(resolve, 500)); });
         expect(screen.getByText("Delete entry?")).toBeDefined();
-        expect(screen.getByText("Delete mail")).toBeDefined();
+        expect(screen.queryByText("Delete mail")).toBeNull();
+    });
+
+    it("offers a new tab and a split behind a page action in the overflow menu", async () => {
+        renderUnderHost([REPLY, FORWARD, DELETE]);
+        fireEvent.click(await screen.findByLabelText("Actions"));
+        await screen.findByText("Forward");
+        expect(screen.getAllByLabelText("Open in new tab").length).toBeGreaterThan(0);
+        expect(screen.getAllByLabelText("Open in split").length).toBeGreaterThan(0);
     });
 });

@@ -1,0 +1,11 @@
+/**
+ * @file Styles of a timeline entry's actions: the inline buttons or the ⋮ menu in one row that does
+ * not shrink beside the entry's headline.
+ */
+
+.bar {
+    display: flex;
+    align-items: center;
+    gap: var(--herp-space-0-5);
+    flex-shrink: 0;
+}
