@@ -492,6 +492,21 @@ describe("provided prices of a position", () => {
         });
     });
 
+    it("lets a customer's price table with provided prices of its own follow those, one without follow its article's", async () => {
+        const article = provided(SUPPLIER, "k1", 4);
+        const own = provided(SUPPLIER, "k1", 5.5);
+        const linked = { tiers: [{ qty: 1, price: eur(9), linked: true }] };
+        const infos = [
+            { _hid: "cai-variant", product: PRODUCT, variant: VARIANT, customer: CUSTOMER, priceTable: linked, providedPrices: [own] },
+            { _hid: "cai-product", product: PRODUCT, customer: CUSTOMER, priceTable: linked, providedPrices: [] },
+        ];
+        await withRecords({ [VARIANT]: { providedPrices: [article] }, [PRODUCT]: { providedPrices: [provided(SUPPLIER, "k1", 6)] } }, async () => {
+            const context = await loadContext(fakeClient({ lists: { "ordermanagement/customerArticleInfo": infos } }), { position: { order: ORDER, variant: VARIANT, qty: 5 } }, NOW, BOTH);
+            expect(context.levels.find((level) => level.source === "customerVariantTable")?.table?.tiers).toEqual([{ qty: 1, price: eur(5.5), linked: true }]);
+            expect(context.levels.find((level) => level.source === "customerProductTable")?.table?.tiers).toEqual([{ qty: 1, price: eur(6), linked: true }]);
+        });
+    });
+
     it("ignores an empty list, a cleared one (null) and the calculated price an older version stored", async () => {
         await withRecords({ [POSITION]: { providedPrices: [provided(SUPPLIER, "k1", 9.9)], calculatedPrice: { tiers: [{ qty: 1, price: eur(8.8) }], provider: "old" } } }, async () => {
             const client = fakeClient();

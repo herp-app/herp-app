@@ -284,6 +284,12 @@ export async function loadContext(client: PricingClient, request: ResolveRequest
             .map((entry) => providedLevel(entry, !conditionMatches(entry, filterContext)));
     };
 
+    // A customer's table follows its own provided prices while it has any (see `keepsProvidedPrices`),
+    // else those of its article.
+    const ownOr = (list: unknown, article: Array<ProvidedPrice>): Array<ProvidedPrice> => {
+        const own = providedPricesOf(list);
+        return own.length > 0 ? own : article;
+    };
     // A linked tier follows the provided price of the article (`entries`): it sells at the provided
     // tier that applies at its quantity, and keeps the price it was linked with while that entry is
     // gone. A table linked as a whole (an older version) follows the tiers of its entry.
@@ -323,9 +329,9 @@ export async function loadContext(client: PricingClient, request: ResolveRequest
         const variantInfo = forCustomer.find((info) => variantHid && hidOf(info.variant) === variantHid);
         const productInfo = forCustomer.find((info) => !hidOf(info.variant));
         // A customer's table follows the provided prices of its article: the variant's, or the product's.
-        levels.push({ source: "customerVariantTable", ref: hidOf(variantInfo) ?? "", table: linkedTable(variantInfo?.priceTable, variantEntries, hidOf(variantInfo)) });
+        levels.push({ source: "customerVariantTable", ref: hidOf(variantInfo) ?? "", table: linkedTable(variantInfo?.priceTable, ownOr(variantInfo?.providedPrices, variantEntries), hidOf(variantInfo)) });
         levels.push(...providedAt("variant", true));
-        levels.push({ source: "customerProductTable", ref: hidOf(productInfo) ?? "", table: linkedTable(productInfo?.priceTable, productEntries, hidOf(productInfo)) });
+        levels.push({ source: "customerProductTable", ref: hidOf(productInfo) ?? "", table: linkedTable(productInfo?.priceTable, ownOr(productInfo?.providedPrices, productEntries), hidOf(productInfo)) });
         levels.push(...providedAt("product", true));
     } else {
         levels.push(...providedAt("variant", true), ...providedAt("product", true));

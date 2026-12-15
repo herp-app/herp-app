@@ -29,7 +29,8 @@ import styles from "./price.module.css";
  * The tiers are a grid, not a table: in a narrow container the provided price of a tier moves to a
  * line of its own below the tier, so nothing is cut off.
  * The provided prices are the record's own, or
- * those of its variant, else its product, for a record that keeps none. A provider that could not
+ * those of its variant, else its product, for a record that keeps none. A customer price keeps its
+ * own while it has entries (another app's price for its customer, with surcharges, say). A provider that could not
  * price the article says why, and a spinner shows while one computes in the form. A table an older
  * version linked as a whole is shown linked tier by tier. The table's `deviationPercent` is no
  * longer written: the widgets compute the deviation from the provided prices, and a save drops what
@@ -88,6 +89,8 @@ export default function PriceTableInput(props: Props) {
     const initialValues = useFormInitialValues();
     const product = useFormField("product");
     const variant = useFormField("variant");
+    // A customer price (a customer article info, a contract price) names a customer.
+    const customerField = useFormField("customer");
     const schema = useFormSchema() as unknown as Record<string, unknown>;
     const unitField = useFormField("unit");
     const unit = articleUnit(schema, { unit: unitField?.value, variant: variant?.value, product: product?.value });
@@ -103,7 +106,7 @@ export default function PriceTableInput(props: Props) {
     // its article when the record keeps none. The record's type tells for a table of the record
     // itself; a table inside a row has provided prices next to it only when the form places them.
     const ownSchema = providedField ? { [PROVIDED_FIELD]: providedField } : path.length === 1 ? schema : undefined;
-    const articleProvided = useComparisonProvided(providedValue, ownSchema, { variant: variant?.value, product: product?.value });
+    const articleProvided = useComparisonProvided(providedValue, ownSchema, { variant: variant?.value, product: product?.value, customer: customerField?.value });
     const entries = useMemo(() => providedPricesOf(articleProvided), [articleProvided]);
     const { ranking, stateOf } = useProviderStates(entries);
 

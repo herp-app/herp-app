@@ -266,10 +266,16 @@ export const PROVIDED_FIELD = "providedPrices";
 
 /**
  * Whether a record keeps provided prices of its own: its type has the field (`schema`, by field
- * key), or the record carries the list. A variant, a product and a position do. A record that only
- * names an article (a customer article info, a contract price of another app) does not.
+ * key), or the record carries the list. A variant, a product and a position do. A customer price
+ * (a record that names a customer: a customer article info, a contract price of another app) keeps
+ * its own only while it has entries (another app's price for its customer, with surcharges, say); without
+ * any it is compared with, and linked to, the provided prices of its article. The customer is told
+ * by the schema or by the record (`record.customer`), for a form whose schema at hand has no customer.
  */
-export function keepsProvidedPrices(schema: unknown, own: unknown): boolean {
+export function keepsProvidedPrices(schema: unknown, own: unknown, record?: { customer?: unknown }): boolean {
+    if (Array.isArray(own) && own.length > 0) return true;
+    const customerPrice = (isRecord(schema) && "customer" in schema) || (record?.customer !== undefined && record.customer !== null && record.customer !== "");
+    if (customerPrice) return false;
     return (isRecord(schema) && PROVIDED_FIELD in schema) || Array.isArray(own);
 }
 

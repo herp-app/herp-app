@@ -262,6 +262,18 @@ describe("the provided prices a table is compared with", () => {
         expect(keepsProvidedPrices(undefined, [calculated])).toBe(true);
     });
 
+    it("are a customer price's own when it has entries, else those of its article", () => {
+        const customerPrice = { variant: {}, customer: {}, priceTable: {}, providedPrices: {} };
+        expect(keepsProvidedPrices(customerPrice, [calculated])).toBe(true);
+        expect(keepsProvidedPrices(customerPrice, [])).toBe(false);
+        expect(keepsProvidedPrices(customerPrice, undefined)).toBe(false);
+        // Told by the record's customer when the schema at hand does not name it (a form that places the list).
+        expect(keepsProvidedPrices({ providedPrices: {} }, [], { customer: "Content__masterdata__customers.1" })).toBe(false);
+        expect(keepsProvidedPrices({ providedPrices: {} }, [calculated], { customer: "Content__masterdata__customers.1" })).toBe(true);
+        // An article and a position stay with their own list, also an empty one.
+        expect(keepsProvidedPrices({ product: {}, priceTable: {}, providedPrices: {} }, [])).toBe(true);
+    });
+
     it("are not the record's own when its type has no such field and the record carries no list", () => {
         expect(keepsProvidedPrices({ variant: {}, prices: {}, customers: {} }, undefined)).toBe(false);
         expect(keepsProvidedPrices({ variant: {}, prices: {} }, null)).toBe(false);
