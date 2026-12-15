@@ -184,14 +184,18 @@ describe("the migration of 0.3.0", () => {
         .filter((name) => name.endsWith(".migration.yml"))
         .map((name) => ({ name, content: readFileSync(join(APP_ROOT, "migrations", name), "utf8") })));
 
-    it("belongs to the version the manifest raises to", () => {
-        expect(migrations().map((migration) => [migration.bundle, migration.version])).toEqual([["ai", manifest.version]]);
-        expect(manifest.version).toBe("0.3.0");
+    // The migration stays at 0.3.0, the version whose change it carries, while the manifest moves
+    // on with every later release: the core applies what lies above the installed version up to
+    // the new one, so an installation of 0.2.x still runs it on its way to any 0.3.x.
+    it("stays at the version whose change it carries, at or below the one the manifest raises to", () => {
+        expect(migrations().map((migration) => [migration.bundle, migration.version])).toEqual([["ai", "0.3.0"]]);
+        expect(manifest.version).toBe("0.3.1");
     });
 
-    it("removes the plain text keys and the providers' tenant, so the secret field and one set of providers follow", () => {
+    it("renames the plain text key out of the way before it removes it, so the secret field can take its name", () => {
         expect(migrations()[0].operations).toEqual([
-            { action: "removeField", params: { entity: "aiProvider", bundle: "ai", name: "providerApiKey" } },
+            { action: "renameField", params: { entity: "aiProvider", bundle: "ai", from: "providerApiKey", to: "providerApiKeyPlain" } },
+            { action: "removeField", params: { entity: "aiProvider", bundle: "ai", name: "providerApiKeyPlain" } },
             { action: "removeField", params: { entity: "aiProvider", bundle: "ai", name: "tenant" } },
         ]);
     });

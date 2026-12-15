@@ -1,12 +1,29 @@
+# App-provided widget type: the web app loads the component from this app's bundle (see
+# packages/herp-widget). The setting `layout` chooses between the small tier table (pages, cards) and
+# one line (table cells, search results).
 _hid: FieldWidgetType.6aa7e870d280a91b8ec00213
 type: fieldWidgetType
 bundle: Bundle.6179165c20b32aa362bfba11
 name: priceTableDisplay
 label: Price table
-description: "Shows a price table in one line: the tiers, the origin and the deviation from the calculated tiers."
+description: "Shows a price table: the tiers with the unit of the article as a small table or in one line, the origin or the linked provided price, and the deviation from the provided price."
 widgetType: display
 forFieldsOf: Field__document
 source:
   app: App.6aa547fa7394c45746b951f4
   entry: widgets/widgets.js
   export: priceTableDisplay
+configurationSchema:
+  layout:
+    _hid: Field__enumeration.6b1ac52239769a8fd5cb82a9
+    type: field
+    fieldType: enumeration
+    bundle: Bundle.6179165c20b32aa362bfba11
+    name: layout
+    label: Tiers as
+    description: How several tiers are shown. One price from the first unit on is always one line.
+    optional: true
+    defaultValue: table
+    items:
+      table: Small table
+      line: One line

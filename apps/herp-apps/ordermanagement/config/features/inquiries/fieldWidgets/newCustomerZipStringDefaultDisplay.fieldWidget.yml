@@ -1,0 +1,9 @@
+_hid: FieldWidget.6a3ce898d324010af17c579e
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: newCustomerZipStringDefaultDisplay
+label: String Default Display
+widgetType: FieldWidgetType.6278f377f8755779ff3fbb85
+configuration:
+  displayLabel: aboveHide

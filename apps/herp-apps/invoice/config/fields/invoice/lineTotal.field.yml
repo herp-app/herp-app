@@ -1,0 +1,12 @@
+_hid: Field__measure.6b1670c4898aec67fdec666f
+type: field
+fieldType: measure
+bundle: Bundle.6b166fc79df068864b25f42b
+name: lineTotal
+label: Sum of positions
+optional: true
+options:
+  disabled: true
+  dimension: "currency"
+  units:
+    - EUR

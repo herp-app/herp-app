@@ -17,7 +17,7 @@ import { ConfigContext } from '../../../../../app/dataContext/ConfigContext';
 import styles from './ReferenceChooserButton.module.css';
 /**
  * @file Form-widget override for the `reference` schema-path of a FieldReference (on herp-ui's
- * Autocomplete and TextField, handover 10.10).
+ * Autocomplete and TextField).
  *
  * The default form rendering exposes the inner `{ type, filter }` document
  * with naive widgets — `type` is declared with `meta: reference: Entity`,

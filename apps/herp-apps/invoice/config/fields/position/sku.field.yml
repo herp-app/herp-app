@@ -1,0 +1,7 @@
+_hid: Field__string.6b1670ccfcbd0cc0118af665
+type: field
+fieldType: string
+bundle: Bundle.6b166fc79df068864b25f42b
+name: sku
+label: Article number
+optional: true

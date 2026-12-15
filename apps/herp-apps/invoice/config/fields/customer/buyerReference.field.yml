@@ -1,0 +1,10 @@
+_hid: Field__string.6b1673093b7d5985b4b20fda
+type: field
+fieldType: string
+bundle: Bundle.6b166fc79df068864b25f42b
+name: buyerReference
+label: Buyer reference
+optional: true
+description: >-
+  The reference the customer wants on every invoice (BT-10). For public buyers
+  the Leitweg-ID, which makes the e-invoice an XRechnung.

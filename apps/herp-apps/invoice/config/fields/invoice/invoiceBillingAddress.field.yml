@@ -1,0 +1,11 @@
+_hid: Field__reference.6b1670be42f34b63177c7210
+type: field
+fieldType: reference
+bundle: Bundle.6b166fc79df068864b25f42b
+name: invoiceBillingAddress
+label: Billing address
+description: "One of the customer's addresses. Empty: the customer's default billing address."
+optional: true
+reference:
+  type: Content__masterdata__addresses
+  filter: "{\"fields\": {\"customers\": {\"$in\": [\"{{context(formValues:/invoiceCustomer;error:Please select a customer first)}}\"]}}}"

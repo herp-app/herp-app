@@ -10,6 +10,12 @@ import JobStore from "./JobStore.js";
 import WorkflowResolver from "../../../resolvers/WorkflowResolver.js";
 import type { IUser } from "herp-types";
 
+/**
+ * @file Specs of WorkflowTriggerService: content events start the jobs of matching content triggers
+ * (not for a write that asked for no workflow triggers), the concurrency policies, disabled
+ * workflows and the manual starts with their permission gates.
+ */
+
 const ACTOR = "Content__system__users.60225da27a5b7d4bff0bf776";
 
 /** The trigger handler runs detached from the emit call stack — give the
@@ -99,6 +105,24 @@ describe("WorkflowTriggerService (content events → jobs)", () => {
         await settle();
 
         expect(await JobStore.getInstance().list({ workflowHid: workflow._hid.toString() })).toHaveLength(0);
+    });
+
+    it("starts no job for a write that asked for no workflow triggers", async () => {
+        const workflow = await createWorkflow({});
+        EventLogService.getInstance().emit({
+            source: ["content", "trg", "orders", "Content__trg__orders.3"],
+            action: "create",
+            name: "content:create",
+            payload: {
+                content: "Content__trg__orders.3",
+                data: { after: { _hid: "Content__trg__orders.3", amount: 5 }, actor: ACTOR, skipWorkflowTriggering: true },
+            },
+        });
+        emitContentCreate("orders", "Content__trg__orders.4");
+        await settle();
+
+        const jobs = await JobStore.getInstance().list({ workflowHid: workflow._hid.toString() });
+        expect(jobs.map((job) => job.context.trigger.contentHid)).toEqual(["Content__trg__orders.4"]);
     });
 
     it("drop policy discards new triggers while a job is active", async () => {

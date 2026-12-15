@@ -1,0 +1,12 @@
+# Adds the customer article infos of a product to the product.
+_hid: Entity.61f13521b1c698658e08a3ff
+type: entity
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a077a7a6cc90c1e87e74
+name: product
+fields:
+  customerArticleInfos: Field__multiple.6a8ff8f751f82b1842d273ad
+search:
+  fields:
+    - path: customerArticleInfos
+      indexed: false

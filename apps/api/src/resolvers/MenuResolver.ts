@@ -25,11 +25,14 @@ import Resolver from "../system/resolver/Resolver.js";
 import { ADMIN_DASHBOARD_HID, SYSTEM_DASHBOARD_HID, contentTypeOf, isHidOfType, typeOfHidOrType } from "herp-types";
 import { mapWithConcurrency } from "../system/utils/concurrency.js";
 import { mayOpenAdminArea } from "./PersonaResolver.js";
+import type { IView } from "../system/views/View.js";
+import { userHasEntityContentAccess } from "../system/permissions/entityConfigAccess.js";
 
 /**
  * @file The menu resolver. It lists, reads, creates, updates and deletes menus for a user and serves
  * their schema. It hides the menus the user may not use, such as a form menu without the right on its
- * entity. What a user reads, its `_label` included, goes through the user's read mask. The menu's
+ * entity, or a view menu without read on the view's records (a group of entries keeps showing,
+ * only without its link). What a user reads, its `_label` included, goes through the user's read mask. The menu's
  * workflow arm keeps its target as a bare hid (MENU_POPULATE_EXCLUSIONS, shared with every resolver
  * that populates menus), so a role with Workflow execute but no read keeps its trigger button.
  * The admin root menu follows the admin area switch (see mayOpenAdminArea in PersonaResolver),
@@ -124,14 +127,37 @@ class MenuResolver {
     }
 
     /**
-     * Whether the user may actually use a menu whose action opens a create/edit
-     * FORM: `link -> Form` needs the `create` permission on the form's entity,
-     * `edit -> Form` needs `update`. Being able to read the form config is not
-     * the same as being allowed to create/update the record behind it.
-     *
-     * Returns true for anything that is not a form action (views/dashboards are
-     * read-gated elsewhere) or that cannot be resolved — this only narrows.
+     * Whether the user may read the records behind the view a menu links to. It is the gate of the
+     * view read itself (ViewResolver.getViewById), so a menu never offers a view whose read is
+     * refused. Hovering an entry already loads its view, so the refusal came up as a permission
+     * message without a click. It reads the view _populateAction put into the link: a link the
+     * Resolver left a hid (not resolvable, or a type only server code may resolve) passes, as does
+     * anything that is not a view. This only narrows.
      */
+    private _mayReadLinkedView(action: IMenu["action"] | undefined, roles: Array<Role>, subject: IPermissionSubject): boolean {
+        const link = action?.link;
+        if (typeof link !== "object" || link === null || !isHidOfType(getHid(link), "View")) { return true; }
+        return userHasEntityContentAccess((link as IView).entity, roles, ["read"], subject);
+    }
+
+    /**
+     * Whether the left menu shows an entry below this menu. A child hidden in the sidebar is only a
+     * route (like the "show" of a list), so it does not make the menu a group.
+     */
+    private _hasSidebarEntries(menuHid: string): boolean {
+        return MenuService.getInstance().getMenus().data.some((menu) =>
+            menu.parent?.toString() === menuHid && menu.values.hiddenInLeftSidebar !== true);
+    }
+
+    /**
+     * What is left of a menu whose linked view the user may not read: a group without its link, so
+     * the entries below it stay reachable, or nothing for a plain entry.
+     */
+    private _withoutUnreadableView<M extends Partial<IMenu>>(menu: M): M | undefined {
+        if (!this._hasSidebarEntries(String(menu._hid))) { return undefined; }
+        return { ...menu, action: _.omit(menu.action, "link") };
+    }
+
     /**
      * Whether the user may open a menu that links to one of the core's own
      * dashboards. The Admin Overview needs the admin area switch (administrator
@@ -244,11 +270,17 @@ class MenuResolver {
 
         // Filter out menus whose action.link was stripped by permissions —
         // the menu is unusable if the user cannot read the linked entity.
-        const filtered = menusWithPermission.filter(menu => {
+        const subject = subjectOf(user);
+        const filtered = menusWithPermission.flatMap(menu => {
             const originalAction = actionByHid.get(menu._hid);
-            if (originalAction?.link && !menu.action?.link) { return false; }
-            if (droppedByFormPermission.has(String(menu._hid))) { return false; }
-            return true;
+            if (originalAction?.link && !menu.action?.link) { return []; }
+            if (droppedByFormPermission.has(String(menu._hid))) { return []; }
+            // A view whose records the user may not read: a group stays without its link.
+            if (!this._mayReadLinkedView(originalAction, roles, subject)) {
+                const group = this._withoutUnreadableView(menu);
+                return group ? [group] : [];
+            }
+            return [menu];
         });
 
         return {
@@ -286,6 +318,8 @@ class MenuResolver {
         // and the core's own dashboards from anyone who may not open them.
         if (!this._mayUseSystemDashboardLink(populated.action, roles)) { return undefined; }
         if (!(await this._mayUseActionForm(populated.action, roles, subjectOf(user)))) { return undefined; }
+        // A view whose records the user may not read: a group stays without its link.
+        if (!this._mayReadLinkedView(populated.action, roles, subjectOf(user))) { return this._withoutUnreadableView(result); }
 
         return result;
     }

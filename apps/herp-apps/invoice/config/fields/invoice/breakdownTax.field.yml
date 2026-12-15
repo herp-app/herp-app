@@ -1,0 +1,11 @@
+_hid: Field__measure.6b1670c6f4386bf8099e723c
+type: field
+fieldType: measure
+bundle: Bundle.6b166fc79df068864b25f42b
+name: breakdownTax
+label: VAT
+optional: false
+options:
+  dimension: "currency"
+  units:
+    - EUR

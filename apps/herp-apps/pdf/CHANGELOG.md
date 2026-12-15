@@ -1,5 +1,68 @@
 # herp-app-pdf
 
+## 0.6.1
+
+### Patch Changes
+
+- Updated dependencies [ebe0118]
+  - herp-connect@1.3.1
+  - herp-app@1.4.1
+
+## 0.6.0
+
+### Minor Changes
+
+- f205a3b: 📅 Dates in PDF documents and e-mails now read like on herp's screens. They follow the date format of the template's language, the translation key `dateInputFormat` (for German `dd.MM.yyyy`, so 03.12.2026). A language without that key prints `dd.MM.yyyy`, the built-in reply in English too.
+  📅 A date-only value, such as an invoice date, always prints as that day. It no longer moves to the day before on a server west of Greenwich.
+  📅 herp-blocks: `IFormatting` takes `datePattern` (date-fns tokens, as `formatInZone` of herp-times reads them) and `timeZone` for instants. `formatValue` takes them as a fifth argument. The format `date` uses the pattern, `dateLong` stays with the locale. A pattern with a token herp-times does not know falls back to the locale's short date. herp-blocks now depends on herp-times.
+  📅 PDF and e-mail app: the document service reads `GET /translations/:language` for the template's language and hands `datePattern` to the renderer (`IRenderOptions.datePattern`, `IMailRenderOptions.datePattern`).
+- cfb4710: 🗄️ A document can be an archivable PDF/A-3b file, and it can carry files inside it, for example the XML of an e-invoice.
+  🗄️ The node "Create PDF" has a new choice **PDF/A**. With `PDF/A-3b` the document is written as PDF/A-3b: an sRGB output intent, XMP metadata and an info dictionary that agree, and a file identifier. The pages stay as Chromium printed them, also with a letterhead.
+  📎 New input `attachments`: files embedded into the PDF, each with `filename`, `content` (text) or `contentBase64`, `mimeType`, and optionally `description`, `relationship` (`Data`, `Source`, `Alternative`, `Supplement`, `Unspecified`) and `modDate`. They are listed in the catalog's `/AF` array, as PDF/A-3 wants. They also work without PDF/A.
+  🏷️ New input `xmp`: `rdf:Description` elements that go unchanged into the XMP metadata, for example the Factur-X schema with its PDF/A extension schema. The app writes the PDF/A identification, title, dates and producer itself.
+  🛑 A wrong input fails the node with a message that names it, before anything is printed. A stationery PDF with a font it does not embed fails a PDF/A document with the font's name.
+  ✅ Without PDF/A, attachments and XMP a document is the same as before.
+  🗄️ The app adds what Chromium's PDF lacks for PDF/A-3b with pdf-lib after the letterhead: an sRGB output intent (an ICC v2 profile built in code), an uncompressed XMP packet (pdfaid part 3 and conformance B, dc:title, xmp:CreateDate, ModifyDate and MetadataDate, pdf:Producer), an info dictionary with the same values, a file identifier and a PDF 1.7 header. The pages are not printed again. Gotenberg's PDF/A conversion runs through LibreOffice, which loses transparency and makes the file bigger, so it is not used.
+  📎 Attachments are embedded as files with `/Subtype` (mime type), `/Params` (`ModDate`, `Size`), `/F`, `/UF`, `/Desc` and `/AFRelationship`. The name tree is sorted.
+  🏷️ The `xmp` input is checked first: well-formed XML, only descriptions with `rdf:about=""`, no doctype or processing instruction, and none of the properties the app writes itself.
+  🧪 `scripts/check-pdfa.sh` (dev only) starts Gotenberg in Docker, renders a sample invoice with a letterhead, a factur-x.xml and the Factur-X XMP through the node, and validates it with veraPDF (PDF/A-3b) and Mustangproject (ZUGFeRD / Factur-X). The downloads stay in the git-ignored `.validators/`, and the Docker build drops that folder.
+
+### Patch Changes
+
+- 97b79a2: 🧩 A block no longer names the targets that draw it. An app declares a document type with `defineDocumentType` and lists there the blocks its renderer draws. `TARGETS`, `Target` and `targets` are gone.
+  🧩 An app can list blocks of its own in its document type. They are named with the app's name, like `website.herp.app/hero`, and described with the same property kinds as the blocks of the package. The shared fragments `blockBase`, `valueFormat` and `align` are exported for that.
+  🧩 A property that not every renderer can read names a capability with `requires` (`stylesheet` for class names, `roundImage` for a round image). A document type lists the capabilities of its renderer.
+  🧩 `BlockRenderers`, `BlockFor`, `BlockOf`, `BlockNameOf`, `renderBlock` and `isBlockOf` take the document type instead of a target name. `validateBlocks` takes `documentType` instead of `target` and `registry`, and its issue code `notForTarget` is now `notInDocumentType`.
+  🧩 A document type is named `<app name>/<name>` and carries a hid `BlockDocumentType.<hid>`. The PDF app declares `pdf.herp.app/document`, the e-mail app `email.herp.app/template`. What they draw is unchanged. Their messages name the document type now, for example "is not read by email.herp.app/template".
+- 1a6e4a2: 🧩 New `app.documentType(...)`: an app declares the document types it renders with herp-blocks, and the SDK sends them with the registration. A document type is defined with `defineDocumentType` and named `<app name>/<name>`. An app with several renderers declares one for each.
+  🧩 `app.documentType` fails when the app starts for what the core would refuse: a name that is not of this app, a name or a hid used twice, one block name for two different blocks.
+  🧩 The SDK always sends the block registration, also an empty one. So the core takes back the document types an earlier version of the app registered. An older core ignores the new field.
+  🧩 The PDF app registers `pdf.herp.app/document` and the e-mail app `email.herp.app/template`. After the next start of the apps they are listed under `GET /api/blocks/documentTypes`.
+  📦 `herp-app` depends on `herp-blocks` now.
+- Updated dependencies [3a647fd]
+- Updated dependencies [a0aa87c]
+- Updated dependencies [13489d2]
+- Updated dependencies [f205a3b]
+- Updated dependencies [97b79a2]
+- Updated dependencies [f205a3b]
+- Updated dependencies [21a928d]
+- Updated dependencies [1a6e4a2]
+- Updated dependencies [f57bceb]
+- Updated dependencies [716faa0]
+- Updated dependencies [b9940c2]
+- Updated dependencies [96e148c]
+- Updated dependencies [a681616]
+- Updated dependencies [13489d2]
+- Updated dependencies [3e52184]
+- Updated dependencies [36fde33]
+- Updated dependencies [1c7de18]
+- Updated dependencies [89c0f20]
+  - herp-types@0.4.0
+  - herp-app@1.4.0
+  - herp-widget@2.0.0
+  - herp-blocks@0.2.0
+  - herp-connect@1.3.0
+
 ## 0.5.0
 
 ### Minor Changes

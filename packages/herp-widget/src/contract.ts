@@ -154,6 +154,15 @@ export interface HerpWidgetRuntime {
     /** The merged data context chain (currentUser, contentId, …) the widget renders in. */
     useMergedDataContext(): IDataContextState;
     /**
+     * The entries of a widget channel (since 1.7.0): a namespaced key in the data context through
+     * which widgets, also of different apps, share a passing state, e.g. "a price provider is
+     * computing". Inside a form the channel belongs to that form. It is never saved and never
+     * synced. The app that names the namespace documents the shape of its entries.
+     */
+    useContextChannel<T = unknown>(namespace: string): Readonly<Record<string, T>>;
+    /** Sets one entry of a widget channel, or removes it with `null` (since 1.7.0). Write only your own entry. */
+    useSetContextChannel<T = unknown>(namespace: string): (entry: string, value: T | null) => void;
+    /**
      * The display zone as an IANA name (since 1.5.0): the zone of the user, else of the tenant,
      * else "UTC". Pass it to the herp-times functions. Never show a date in the browser zone.
      */

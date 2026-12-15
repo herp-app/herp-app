@@ -15,7 +15,7 @@ import { dataPillExpression } from "./dataPillTransform";
 
 /**
  * @file Serializes a DataInput editor state into a herp-expressions template string: each pill node
- * becomes its expression, text stays text.
+ * becomes its expression (an index with its scope), text stays text.
  */
 
 export type SerializedNodes = SerializedLexicalNode | SerializedElementNode<SerializedLexicalNode | SerializedDataNode | SerializedTextNode> | SerializedDataNode | SerializedTextNode;
@@ -28,7 +28,7 @@ function lexicalNodeToExpression(node: SerializedNodes): Expression | null {
         return { type: 'date', dateType: node.dateType };
     }
     if (isOfType<SerializedIndexNode>(node, "type", "index")) {
-        return { type: 'index', indexName: node.indexName, length: node.length };
+        return { type: 'index', indexName: node.indexName, length: node.length, ...(node.scope?.length ? { scope: node.scope } : {}) };
     }
     if (isOfType<SerializedConfigNode>(node, "type", "config")) {
         return { type: 'config', path: node.path };

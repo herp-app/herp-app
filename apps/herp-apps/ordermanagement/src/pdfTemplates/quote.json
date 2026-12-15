@@ -1,0 +1,307 @@
+{
+    "locale": "en-GB",
+    "currency": "EUR",
+    "data": {
+        "record": {
+            "label": "Inquiry, fetched with populate level 2",
+            "required": true
+        },
+        "totals": {
+            "label": "Positions with their display prices and the totals",
+            "required": true,
+            "node": "ordermanagement.herp.app/documentTotals"
+        }
+    },
+    "page": {
+        "size": "A4",
+        "margin": [20, 20, 25, 20],
+        "firstPage": {
+            "marginTop": 48
+        },
+        "footer": [
+            {
+                "text": "Page {{page}} / {{pages}}",
+                "align": "right",
+                "size": 7
+            }
+        ]
+    },
+    "styles": {
+        "title": {
+            "size": 14,
+            "bold": true,
+            "spacing": 3
+        },
+        "meta": {
+            "size": 9
+        },
+        "label": {
+            "size": 9,
+            "bold": true,
+            "spacing": 0.5
+        },
+        "small": {
+            "size": 7,
+            "color": "#222"
+        }
+    },
+    "blocks": [
+        {
+            "type": "spacer",
+            "height": 12
+        },
+        {
+            "type": "address",
+            "lines": [
+                "{{context(record:/customer/existingCustomer/name;)}}",
+                "{{context(record:/customer/existingCustomer/defaultBillingAddress/addition;)}}",
+                [
+                    { "text": "{{context(record:/customer/existingCustomer/defaultBillingAddress/street;)}}" },
+                    { "text": " " },
+                    { "text": "{{context(record:/customer/existingCustomer/defaultBillingAddress/streetNumber;)}}" }
+                ],
+                [
+                    { "text": "{{context(record:/customer/existingCustomer/defaultBillingAddress/zip;)}}" },
+                    { "text": " " },
+                    { "text": "{{context(record:/customer/existingCustomer/defaultBillingAddress/city;)}}" }
+                ],
+                "{{context(record:/customer/customerDetails/name;)}}",
+                "{{context(record:/customer/customerDetails/addition;)}}",
+                [
+                    { "text": "{{context(record:/customer/customerDetails/street;)}}" },
+                    { "text": " " },
+                    { "text": "{{context(record:/customer/customerDetails/streetNumber;)}}" }
+                ],
+                [
+                    { "text": "{{context(record:/customer/customerDetails/zip;)}}" },
+                    { "text": " " },
+                    { "text": "{{context(record:/customer/customerDetails/city;)}}" }
+                ]
+            ]
+        },
+        {
+            "type": "spacer",
+            "height": 18
+        },
+        {
+            "type": "text",
+            "style": "title",
+            "value": "Quote"
+        },
+        {
+            "type": "text",
+            "style": "meta",
+            "className": "meta-line",
+            "value": [
+                { "text": "Quote no.: " },
+                { "text": "{{context(record:/inquiryNumber;)}}" }
+            ]
+        },
+        {
+            "type": "text",
+            "style": "meta",
+            "className": "meta-line",
+            "value": [
+                { "text": "Date: " },
+                { "text": "{{date(now)}}", "format": "date" }
+            ]
+        },
+        {
+            "type": "text",
+            "style": "meta",
+            "className": "meta-line",
+            "value": [
+                { "text": "Customer no.: " },
+                { "text": "{{context(record:/customer/existingCustomer/customerNumber;)}}" }
+            ]
+        },
+        {
+            "type": "text",
+            "style": "meta",
+            "className": "meta-line",
+            "value": [
+                { "text": "Subject: " },
+                { "text": "{{context(record:/title;)}}" }
+            ]
+        },
+        {
+            "type": "text",
+            "style": "meta",
+            "className": "meta-line",
+            "value": [
+                { "text": "Requested delivery date: " },
+                { "text": "{{context(record:/deliveryDate;)}}", "format": "date" }
+            ]
+        },
+        {
+            "type": "spacer",
+            "height": 8
+        },
+        {
+            "type": "text",
+            "slot": "intro",
+            "value": "Thank you for your inquiry. We are pleased to quote as follows."
+        },
+        {
+            "type": "table",
+            "repeat": "{{context(totals:/positions;)}}",
+            "rowClass": "{{context(item:/type;)}}",
+            "columns": [
+                {
+                    "label": "Pos.",
+                    "width": 1.1,
+                    "cell": [
+                        { "text": "{{context(item:/position;)}}" }
+                    ]
+                },
+                {
+                    "label": "Article",
+                    "width": 6,
+                    "cell": [
+                        {
+                            "text": "{{context(item:/type;)}}",
+                            "labels": { "alternate": "Alternative position", "optional": "Optional position", "primary": "" },
+                            "className": "position-type"
+                        },
+                        {
+                            "text": "{{context(item:/variant/title;)}}",
+                            "fallback": ["{{context(item:/product/title;)}}"],
+                            "bold": true,
+                            "slot": "title"
+                        },
+                        {
+                            "text": "{{context(item:/notes;)}}",
+                            "slot": "notes"
+                        },
+                        {
+                            "image": "{{context(item:/positionImage;)}}",
+                            "fallback": [
+                                "{{context(item:/variant/previewImage;)}}",
+                                "{{context(item:/product/previewImage;)}}"
+                            ],
+                            "width": 35,
+                            "preview": true
+                        }
+                    ]
+                },
+                {
+                    "label": "Unit price",
+                    "width": 1.6,
+                    "align": "right",
+                    "cell": [
+                        { "text": "{{context(item:/display/unitPrice;)}}", "format": "currency" },
+                        {
+                            "text": "{{context(item:/display/priceMode;)}}",
+                            "labels": { "gross": "incl. VAT", "net": "excl. VAT" },
+                            "className": "price-mode"
+                        }
+                    ]
+                },
+                {
+                    "label": "Quantity",
+                    "width": 1.4,
+                    "align": "right",
+                    "cell": [
+                        { "text": "{{context(item:/qty;)}}", "format": "number" }
+                    ]
+                },
+                {
+                    "label": "Total",
+                    "width": 1.6,
+                    "align": "right",
+                    "cell": [
+                        { "text": "{{context(item:/display/totalPrice;)}}", "format": "currency" },
+                        {
+                            "text": "{{context(item:/display/priceMode;)}}",
+                            "labels": { "gross": "incl. VAT", "net": "excl. VAT" },
+                            "className": "price-mode"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "totals",
+            "rows": [
+                {
+                    "label": "Net total",
+                    "value": "{{context(totals:/netTotal;)}}",
+                    "format": "currency"
+                },
+                {
+                    "repeat": "{{context(totals:/taxTotals;)}}",
+                    "label": [
+                        { "text": "VAT " },
+                        { "text": "{{context(item:/rate;)}}", "format": "percent" }
+                    ],
+                    "value": "{{context(item:/tax;)}}",
+                    "format": "currency"
+                },
+                {
+                    "label": "Total",
+                    "value": "{{context(totals:/grossTotal;)}}",
+                    "format": "currency",
+                    "strong": true
+                }
+            ]
+        },
+        {
+            "type": "columns",
+            "className": "terms",
+            "columns": [
+                {
+                    "blocks": [
+                        { "type": "text", "style": "label", "value": "This quote is valid until:" },
+                        { "type": "text", "value": "{{date(now+30d)}}", "format": "dateLong" }
+                    ]
+                },
+                {
+                    "blocks": [
+                        { "type": "text", "style": "label", "value": "Delivery terms:" },
+                        { "type": "text", "value": "{{context(record:/deliveryCondition/title;defaultValue:Ex works)}}" }
+                    ]
+                },
+                {
+                    "blocks": [
+                        { "type": "text", "style": "label", "value": "Payment terms:" },
+                        { "type": "text", "value": "{{context(record:/paymentCondition/title;defaultValue:Due immediately without deduction)}}" }
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "text",
+            "slot": "closing",
+            "className": "closing",
+            "value": "We look forward to your order."
+        },
+        {
+            "type": "columns",
+            "className": "contact",
+            "columns": [
+                {
+                    "width": 0.12,
+                    "blocks": [
+                        {
+                            "type": "image",
+                            "asset": "{{context(record:/responsible/avatar;)}}",
+                            "preview": true,
+                            "width": 14,
+                            "height": 14,
+                            "className": "avatar"
+                        }
+                    ]
+                },
+                {
+                    "width": 1,
+                    "blocks": [
+                        { "type": "text", "style": "small", "value": "Your contact for this quote:" },
+                        { "type": "text", "value": "{{context(record:/responsible/realName;)}}" },
+                        { "type": "text", "value": "{{context(record:/responsible/email;)}}" }
+                    ]
+                }
+            ]
+        }
+    ],
+    "css": "table.positions th { font-weight: 400; border-bottom: 0.3mm solid #111; padding-bottom: 3mm; } table.positions td { border-bottom: none; padding-top: 4mm; padding-bottom: 4mm; } table.positions tbody tr:not(:last-child) td { border-bottom: 0.2mm solid #999; } table.positions tbody tr:last-child td { border-bottom: 0.3mm solid #111; } table.positions tr.row-alternate td { color: #555; } table.positions tr.row-alternate td:nth-child(n+3) { font-style: italic; } table.positions .position-type { font-size: 7.5pt; font-style: italic; color: #555; } table.positions .price-mode { font-size: 7pt; color: #555; } table.totals { width: 42%; margin-top: 2mm; } table.totals td { padding: 1.6mm 2mm; } table.totals tr.strong td { border-top: 0.3mm solid #111; } .block-text.meta-line { margin-bottom: 0.5mm; } .terms { margin-top: 6mm; } .terms .block { margin-bottom: 0.5mm; } .terms .columns > div:last-child { text-align: right; } .closing { margin-top: 8mm; } .contact { margin-top: 10mm; } .contact .columns { align-items: center; gap: 3mm; } .contact .block { margin-bottom: 0.5mm; } .avatar img { border-radius: 50%; object-fit: cover; }"
+}

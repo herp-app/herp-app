@@ -1,0 +1,36 @@
+---
+_hid: Field__multiple.65d31a4fcdcd808f4b067ac1
+type: field
+fieldType: multiple
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a0776092132a80f3ed3e
+name: 1dTeam
+label: 1D - Team
+description: Needed participants and their skills to manage the complaint
+defaultDisplayWidget: FieldWidget.65d31b837a31088202bad1e7
+items: Field__reference.65d31b730d577ff0ad25b70e
+optional: true
+
+---
+_hid: Field__reference.65d31b730d577ff0ad25b70e
+type: field
+fieldType: reference
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a0776092132a80f3ed3e
+name: 1dTeamUser
+label: Responsible
+reference:
+  type: Content__system__users
+
+---
+_hid: FieldWidget.65d31b837a31088202bad1e7
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a0776092132a80f3ed3e
+name: 1dTeamUserDisplay
+label: Team
+forField: Field__multiple.65d31a4fcdcd808f4b067ac1
+widgetType: FieldWidgetType.627a29a49352b91ce12e6258
+configuration:
+  # The label shows (it follows the page), so the avatars read as the team.
+  maxAvatars: 5

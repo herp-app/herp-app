@@ -699,6 +699,46 @@ importers:
         specifier: ~5.9.2
         version: 5.9.3
 
+  apps/herp-apps/invoice:
+    dependencies:
+      fastify:
+        specifier: ^5.5.0
+        version: 5.7.1
+      herp-app:
+        specifier: workspace:*
+        version: link:../../../packages/herp-app
+      herp-connect:
+        specifier: workspace:*
+        version: link:../../../packages/herp-connect
+      herp-types:
+        specifier: workspace:*
+        version: link:../../../packages/herp-types
+    devDependencies:
+      '@jest/globals':
+        specifier: ^30.4.1
+        version: 30.4.1
+      '@types/jest':
+        specifier: ^30.0.0
+        version: 30.0.0
+      '@types/node':
+        specifier: ^24.1.0
+        version: 24.10.9
+      herp-blocks:
+        specifier: workspace:*
+        version: link:../../../packages/herp-blocks
+      jest:
+        specifier: ^30.2.0
+        version: 30.2.0(@types/node@24.10.9)(babel-plugin-macros@3.1.0)(ts-node@10.9.2(@types/node@24.10.9)(typescript@5.9.3))
+      ts-jest:
+        specifier: ^29.4.0
+        version: 29.4.6(@babel/core@7.28.6)(@jest/transform@30.4.1)(@jest/types@30.4.1)(babel-jest@30.2.0(@babel/core@7.28.6))(jest-util@30.4.1)(jest@30.2.0(@types/node@24.10.9)(babel-plugin-macros@3.1.0)(ts-node@10.9.2(@types/node@24.10.9)(typescript@5.9.3)))(typescript@5.9.3)
+      tsx:
+        specifier: ^4.21.0
+        version: 4.21.0
+      typescript:
+        specifier: ~5.9.2
+        version: 5.9.3
+
   apps/herp-apps/masterdata:
     dependencies:
       herp-app:
@@ -993,24 +1033,57 @@ importers:
         specifier: workspace:*
         version: link:../../../packages/herp-expressions
     devDependencies:
+      '@jest/globals':
+        specifier: ^30.4.1
+        version: 30.4.1
+      '@tanstack/react-query':
+        specifier: ^4.41.0
+        version: 4.42.2(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@types/jest':
-        specifier: ^29.5.12
-        version: 29.5.14
+        specifier: ^30.0.0
+        version: 30.0.0
       '@types/node':
         specifier: ^24.1.0
         version: 24.10.9
+      '@types/react':
+        specifier: 18.3.1
+        version: 18.3.1
+      '@types/react-dom':
+        specifier: 18.0.6
+        version: 18.0.6
+      '@vitejs/plugin-react':
+        specifier: ^5.0.4
+        version: 5.1.2(vite@7.3.1(@types/node@24.10.9)(jiti@2.6.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.8.2))
+      herp-ui:
+        specifier: workspace:*
+        version: link:../../../packages/herp-ui
+      herp-widget:
+        specifier: workspace:*
+        version: link:../../../packages/herp-widget
       jest:
-        specifier: ^29.7.0
-        version: 29.7.0(@types/node@24.10.9)(babel-plugin-macros@3.1.0)(ts-node@10.9.2(@types/node@24.10.9)(typescript@5.9.3))
+        specifier: ^30.2.0
+        version: 30.2.0(@types/node@24.10.9)(babel-plugin-macros@3.1.0)(ts-node@10.9.2(@types/node@24.10.9)(typescript@5.9.3))
+      jest-environment-jsdom:
+        specifier: 30.2.0
+        version: 30.2.0
+      react:
+        specifier: 18.3.1
+        version: 18.3.1
+      react-dom:
+        specifier: 18.3.1
+        version: 18.3.1(react@18.3.1)
       ts-jest:
-        specifier: ^29.1.2
-        version: 29.4.6(@babel/core@7.28.6)(@jest/transform@30.4.1)(@jest/types@30.4.1)(babel-jest@30.2.0(@babel/core@7.28.6))(jest-util@30.4.1)(jest@29.7.0(@types/node@24.10.9)(babel-plugin-macros@3.1.0)(ts-node@10.9.2(@types/node@24.10.9)(typescript@5.9.3)))(typescript@5.9.3)
+        specifier: ^29.4.0
+        version: 29.4.6(@babel/core@7.28.6)(@jest/transform@30.4.1)(@jest/types@30.4.1)(babel-jest@30.2.0(@babel/core@7.28.6))(jest-util@30.4.1)(jest@30.2.0(@types/node@24.10.9)(babel-plugin-macros@3.1.0)(ts-node@10.9.2(@types/node@24.10.9)(typescript@5.9.3)))(typescript@5.9.3)
       tsx:
         specifier: ^4.20.6
         version: 4.21.0
       typescript:
         specifier: ~5.9.2
         version: 5.9.3
+      vite:
+        specifier: ^7.1.11
+        version: 7.3.1(@types/node@24.10.9)(jiti@2.6.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.8.2)
 
   apps/herp-apps/website:
     dependencies:
@@ -1374,6 +1447,9 @@ importers:
       herp-expressions:
         specifier: workspace:*
         version: link:../herp-expressions
+      herp-times:
+        specifier: workspace:*
+        version: link:../herp-times
     devDependencies:
       '@types/node':
         specifier: ^24.1.0

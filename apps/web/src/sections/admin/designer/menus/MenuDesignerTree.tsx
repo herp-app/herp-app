@@ -14,7 +14,7 @@ import styles from './MenuDesignerLists.module.css';
 
 /**
  * @file The menu tree of the selected persona in the menu designer: a flat kit List whose rows are
- * indented by depth (handover 10.10), sortable by drag and drop, with expandable branches.
+ * indented by depth, sortable by drag and drop, with expandable branches.
  */
 
 type Props = {

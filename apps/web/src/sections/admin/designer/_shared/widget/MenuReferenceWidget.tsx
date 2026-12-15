@@ -11,7 +11,7 @@ import { isFieldInputDisabled } from '../../../../../components/fields/FieldUtil
  * @file Admin input widget for a Menu reference: the selected menu's label plus a "Choose" button
  * opening the MenuChooser tree. Not a generically registered input widget — wired only as a
  * `componentByPath` override (EntityForm's `defaultMenu`, the workflow navigate node's `menu`).
- * Built on herp-ui (handover 10.10): a read-only kit TextField with clear and choose at its end.
+ * Built on herp-ui: a read-only kit TextField with clear and choose at its end.
  */
 
 /**

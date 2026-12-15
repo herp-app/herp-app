@@ -1,0 +1,24 @@
+_hid: Field__enumeration.6b1670bdfd1d7d6f00398df5
+type: field
+fieldType: enumeration
+bundle: Bundle.6b166fc79df068864b25f42b
+name: invoiceType
+label: Type
+optional: false
+items:
+  invoice:
+    label: Invoice
+    color: primary
+  creditNote:
+    label: Credit note
+    color: amber
+  correction:
+    label: Corrected invoice
+    color: amber
+  prepayment:
+    label: Prepayment invoice
+    color: secondary
+  partial:
+    label: Partial invoice
+    color: secondary
+defaultValue: invoice

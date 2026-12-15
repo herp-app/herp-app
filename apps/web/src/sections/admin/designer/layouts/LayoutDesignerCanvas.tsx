@@ -39,7 +39,7 @@ import styles from './LayoutDesignerCanvas.module.css';
  * placeholder in place and portals their frame into a page preview (header media and meta line
  * at the top). Drop zones, drag handles and selection on every element; grid regions use the same
  * column shares as the live layout, and tabs show their icons and open the default tab like the
- * live layout does. Built on herp-ui (handover 10.10): boxes, drop lines and resize handles are
+ * live layout does. Built on herp-ui: boxes, drop lines and resize handles are
  * CSS-module classes with data attributes; region gaps use the live layout's gap classes.
  */
 

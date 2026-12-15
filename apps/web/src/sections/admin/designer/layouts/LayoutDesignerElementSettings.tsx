@@ -37,7 +37,7 @@ import styles from './LayoutDesignerElementSettings.module.css';
  * the inline layout, the auto-fit minimum column width and the presentation proposal for its
  * fields), heading, tabs, fieldset (whose optional icon and description leave the props when
  * cleared), wrapper or page area, and a node's visibility condition. The condition uses the host
- * entity's content type with the bundle name. Built on herp-ui (handover 10.10): the layout, gap and
+ * entity's content type with the bundle name. Built on herp-ui: the layout, gap and
  * align choices are kit ToggleGroups, the heading level a kit Select.
  */
 

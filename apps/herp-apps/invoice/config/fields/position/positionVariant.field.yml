@@ -1,0 +1,10 @@
+_hid: Field__reference.6b1670cc9150c707213bbade
+type: field
+fieldType: reference
+bundle: Bundle.6b166fc79df068864b25f42b
+name: positionVariant
+label: Article
+description: The article the line bills, when herp knows it.
+optional: true
+reference:
+  type: Content__masterdata__productVariant

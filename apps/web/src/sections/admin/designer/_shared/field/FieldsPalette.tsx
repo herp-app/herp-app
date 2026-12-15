@@ -14,7 +14,7 @@ import palette from '../palette/PaletteLists.module.css';
 /**
  * @file Left-sidebar palette of the form designer and the document layout
  * editor. It lists the existing fields, new field types, embedded layouts and
- * standalone layout elements as drag cards. Built on herp-ui (handover 10.10).
+ * standalone layout elements as drag cards. Built on herp-ui.
  */
 
 /** Left-sidebar palette: search + Existing/New tabs over draggable cards.

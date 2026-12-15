@@ -1,0 +1,44 @@
+---
+_hid: Menu.617947060afa0cb46c9e6eda
+type: menu
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: inquiries
+label: Inquiries Board
+tooltip: List of all open inquiries in a kanban
+icon: insert_drive_file
+parent: Menu.617927fb173a3eabb6550fb8
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.69c10bb7d9ff4e00d3453824
+  link: View.626bf75382d7e2c52d3d92ea
+weight: 2
+
+---
+_hid: Menu.69b037e37493fec7ed6fb639
+type: menu
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: inquiries_general
+label: Inquiries Board
+tooltip: List of all open inquiries in a kanban
+icon: insert_drive_file
+parent: Menu.63977d9fe753952c83d8a19e
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.69c10bb7d9ff4e00d3453855
+  link: View.626bf75382d7e2c52d3d92ea
+weight: 2
+
+---
+_hid: Menu.627241319009e3555afdc392
+type: menu
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: inquiriesTable
+label: Table View
+tooltip: List of all open inquiries in a table
+icon: table_rows
+parent: Menu.617947060afa0cb46c9e6eda
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.69c10bb7d9ff4e00d3453886
+  link: View.6179473a394ad3b49c94745b

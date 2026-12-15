@@ -1,0 +1,21 @@
+_hid: Field__string.6b1670d0f03f178256ea8ff3
+type: field
+fieldType: string
+bundle: Bundle.6b166fc79df068864b25f42b
+name: sellerLegalInfo
+label: Legal information
+description: Seat, register court, managing directors (BT-33).
+optional: true
+defaultInputWidget: FieldWidget.6b1670d0fd6e3c6161fa1797
+
+---
+_hid: FieldWidget.6b1670d0fd6e3c6161fa1797
+type: fieldWidget
+bundle: Bundle.6b166fc79df068864b25f42b
+name: sellerLegalInfoInput
+label: Legal information input
+forField: Field__string.6b1670d0f03f178256ea8ff3
+widgetType: FieldWidgetType.61b9e2a62bc24cb4aa9440e7
+configuration:
+  autoResize: true
+  minRows: 3

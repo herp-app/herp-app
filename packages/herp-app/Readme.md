@@ -191,6 +191,62 @@ holds and never creates or changes the object itself. The install is refused wit
 the other app is not installed. A menu, a workflow or a widget type has no list to add to: deliver
 those in your own bundle (a menu names its `parent` itself, so it can hang below a menu of another app).
 
+**Features — parts the operator switches on.** A feature is an optional part of your bundle.
+Everything without a `feature` key is the core of your bundle: always delivered, never off. A
+feature is one yml:
+
+```yaml
+# config/features/billing/billing.feature.yml
+_hid: Feature.<herp-cli hid>
+type: feature
+bundle: Bundle.<your bundle>
+name: billing                  # letters, digits, _ and -; it becomes a folder on the instance
+label: Billing
+description: Invoices for the orders.   # optional, the review shows it
+enabledByDefault: true         # optional: checked when the operator reviews an install
+requires: []                   # optional, see below
+```
+
+A document joins the feature with the top-level key `feature`, right after `bundle`:
+
+```yaml
+_hid: Form.<hid>
+type: form
+bundle: Bundle.<your bundle>
+feature: Feature.<billing>
+name: invoiceForm
+```
+
+- The key works on entity, field, menu, persona, layout, layoutEmbedded, form, view, display,
+  dashboard, assetType, fieldWidgetType, fieldWidget, timeline, workflow and counter. A bundle yml
+  and a feature yml never carry it. A `feature` inside an inner block means nothing.
+- The folder `config/features/<name>/` is only a convention. The key decides, wherever the file
+  lies. On the instance a new document of a feature is filed under
+  `<bundle>/features/<name>/<type folder>/`. A file that is already there never moves.
+- A dock carries `feature` when a feature delivers it. Its fields and entries then arrive with that
+  feature only, e.g. `config/features/billing/docks/order.form.yml` places the billing fields in a
+  form of your core.
+- A feature may ship its own translation yml for the bundle and a language, with `feature` as a
+  marker. The instance keeps one translation per bundle and language: the delivery merges the
+  translations of the units that are on. A key with two different texts in two units of one bundle
+  and language refuses the package.
+- Use `.yml`. A `.yaml` file is read from the package, but no writer on the instance finds it.
+
+Which features an instance gets:
+
+- The install review lists the features with a checkbox each, checked by `enabledByDefault`. An
+  install without a choice takes the features with `enabledByDefault: true`.
+- An update keeps the installed features and updates them. A feature that is new in the version is
+  offered switched off. An update never takes `enabledByDefault`.
+- The app page switches on more features later (Features tab), with the same review.
+- Nothing switches a feature off.
+- What a chosen feature needs (`requires`, below) is switched on with it.
+
+A document changes its unit only through a delivery: set, change or remove `feature` in `config/`
+and ship a version. A document without the key belongs to the core. A migration cannot move a
+document into or out of a feature, and your delivery overwrites a `feature` key the operator set
+by hand on one of your documents.
+
 **What your app builds on (`requires`).** A dock, and every hid in your ymls that names an object of
 another app (a field in a form, the `parent` of a menu, a widget), needs the unit of that object in
 `requires`: the core of its bundle, or the feature it belongs to. The core of your bundle declares
@@ -291,6 +347,17 @@ Rules, all enforced at your startup or at the operator's review — never silent
 - `renameEntity` and `renameField` go together with the new name in `config/`, under the same hid.
   The update checks your `config/` against the instance as the renames of its range leave it, so
   the rename must lie between the installed and the new version.
+- `feature: Feature.<hid>` next to `bundle` makes it a migration of that feature. The hid must name
+  a feature yml of your package, and `bundle` must be the bundle of that feature. Your startup
+  stops on a wrong one.
+- A migration of a feature runs in an update only where the feature is installed, or its documents
+  already lie on the instance, when the update starts. Everywhere else it is marked as applied and
+  never runs: switching the feature on later, in the same update or on the app page, delivers its
+  current state and runs no migrations.
+- An operation never carries `feature`, not even `null`, and `ensureFeature` / `removeFeature` are
+  refused. The operator's choice installs a feature, and your `config/` says what a document
+  belongs to. So the output of `export-bundle-migration`, which copies `feature` from the
+  documents, is no app migration: copy the files the designer writes.
 
 ### releases/ — one note per version
 

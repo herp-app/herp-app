@@ -3,7 +3,8 @@ import { createContext, useContext } from "react";
 /**
  * @file Per-layout slot state the dispatcher (`Layout`) hands to its structural elements: which
  * slots lost every placement because their fields are empty and hidden (such a slot renders no
- * wrapper box), and whether this layout hides empty fields at all (fieldsets show "+N empty" then).
+ * wrapper box), whether this layout hides empty fields at all (fieldsets show "+N empty" then), and
+ * which slots have a placement at all (a card whose slots have none is left out).
  */
 
 export interface ILayoutSlotState {
@@ -12,6 +13,10 @@ export interface ILayoutSlotState {
     emptiedSlots: ReadonlySet<string>;
     /** True while this layout hides empty fields (host hides them and the viewer did not ask to see them). */
     hidingEmpty: boolean;
+    /** Slots with at least one placement in the layout's slot list or a code override, whatever
+     *  their conditions say. A fieldset or collapse none of whose slots is listed renders nothing.
+     *  Absent outside a layout dispatcher: nothing is known, so nothing is left out. */
+    placedSlots?: ReadonlySet<string>;
 }
 
 const NO_SLOTS: ReadonlySet<string> = new Set<string>();

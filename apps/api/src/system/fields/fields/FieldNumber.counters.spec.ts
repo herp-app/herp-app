@@ -5,7 +5,8 @@ import type { IFieldNumber } from "./FieldNumber.js";
 
 /**
  * @file Tests of a number field whose default draws from a counter (`{{index(name)}}`, the kanban
- * weights): the number is drawn in a write's preparation pass only, never by a read.
+ * weights): the number is drawn in a write's preparation pass only, never by a read. A counter
+ * default has no scope: the configuration refuses one.
  */
 
 const next = jest.fn<(name: string) => Promise<ICounterDraw>>();
@@ -62,6 +63,13 @@ describe("FieldNumber counter defaults", () => {
         expect(await field.prepare({ values: { statusWeight: 7 }, path: field.path, allocateCounters: true })).toBeUndefined();
         expect(await field.prepare({ values: {}, valuesBefore: { statusWeight: 7 }, path: field.path, allocateCounters: true })).toBeUndefined();
         expect(next).not.toHaveBeenCalled();
+    });
+
+    it("refuses a counter default with a scope, or with a colon in the counter name", () => {
+        for (const defaultValue of ["{{index(inquiryStatusWeight;1;scope:record:/status)}}", "{{index(inquiry:StatusWeight)}}"]) {
+            expect(() => new FieldNumber({ ...configuration, defaultValue })).toThrow();
+        }
+        expect(() => new FieldNumber({ ...configuration, defaultValue: "{{index(inquiryStatusWeight)}}" })).not.toThrow();
     });
 
     it("keeps resolving a default without counters as before", () => {

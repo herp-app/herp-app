@@ -1,0 +1,30 @@
+_hid: Field__enumeration.6b1670b9f4df1dc775aef9fb
+type: field
+fieldType: enumeration
+bundle: Bundle.6b166fc79df068864b25f42b
+name: vatCategory
+label: VAT category
+description: "The EN 16931 VAT category (BT-118/151): why the rate applies. It decides which notes and data the e-invoice needs."
+optional: true
+items:
+  S:
+    label: Standard rate
+    color: primary
+  Z:
+    label: Zero rated
+    color: teal
+  E:
+    label: Exempt
+    color: amber
+  AE:
+    label: Reverse charge
+    color: secondary
+  K:
+    label: Intra-community supply
+    color: green
+  G:
+    label: Export outside the EU
+    color: green
+  O:
+    label: Not subject to VAT
+    color: grey

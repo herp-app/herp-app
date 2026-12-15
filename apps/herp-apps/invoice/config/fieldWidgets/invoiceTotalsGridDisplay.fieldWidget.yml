@@ -1,0 +1,29 @@
+# The amounts of the totals side by side. Line, charge and allowance totals are in the PDF.
+_hid: FieldWidget.6b19637f8356c26725b947a2
+type: fieldWidget
+bundle: Bundle.6b166fc79df068864b25f42b
+name: invoiceTotalsGridDisplay
+label: Invoice totals
+forField: Field__document.6b190fe612c7e139da8fc7fb
+widgetType: FieldWidgetType.627ccec6bfd48e67365264fe
+configuration:
+  displayLabel: disable
+  layout:
+    layout: Layout.6b19637e756d47f01693ead6
+    slots:
+      - slotId: sums
+        element:
+          field:
+            fieldReference: Field__measure.6b1670c5c9f77a6c64323a59
+      - slotId: sums
+        element:
+          field:
+            fieldReference: Field__measure.6b1670c5bc73f2f019af33d6
+      - slotId: sums
+        element:
+          field:
+            fieldReference: Field__measure.6b1670c54737df867aa6ca09
+      - slotId: sums
+        element:
+          field:
+            fieldReference: Field__measure.6b1670c687a147e62f5cfadb

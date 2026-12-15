@@ -40,7 +40,7 @@ import styles from './FieldPreview.module.css';
  * Pair with `<PreviewSlot>` when the consumer expects to switch the chosen
  * widget on the same field — see `PreviewSlot` for the unmount/remount race
  * mitigation. Its own boxes (the empty slot between two mounts, the fallback) are CSS-module
- * classes (herp-ui, handover 10.10).
+ * classes (herp-ui).
  */
 
 export type FieldPreviewMode = 'input' | 'display';

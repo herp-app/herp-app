@@ -77,7 +77,7 @@
           "type": "array",
           "items": { "type": "string" },
           "default": ["bundle", "feature", "persona", "microservice", "menu", "entity", "translation", "untranslated", "migration"],
-          "description": "Config types treated as entry-points / roots and skipped by the orphan finder."
+          "description": "Config types treated as entry-points / roots and skipped by the orphan finder. feature is always a root, also when this list lacks it."
         }
       }
     }

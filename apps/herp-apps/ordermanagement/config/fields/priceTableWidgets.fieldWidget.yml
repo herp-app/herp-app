@@ -16,21 +16,22 @@ forField: Field__document.6aa547f0f5da60ff48269719
 widgetType: FieldWidgetType.6aa7e870d280a91b8ec00213
 configuration: {}
 ---
-_hid: FieldWidget.6aa7ea01fb0c6723fc1d89ba
+_hid: FieldWidget.6b15d6bb4d5d55865b59cfe3
 type: fieldWidget
 bundle: Bundle.6179165c20b32aa362bfba11
-name: calculatedPriceInput
-label: Calculated price
-forField: Field__document.6aa7e9ff74a940930fecef79
-widgetType: FieldWidgetType.6aa7e87039df4c8f877a4544
+name: providedPricesInput
+label: Provided prices
+forField: Field__multiple.6b15d6b751566c409ad74536
+widgetType: FieldWidgetType.6b15d6bb1829eaf642e224f7
 configuration:
   frame: fieldset
+  hideLabel: true
 ---
-_hid: FieldWidget.6aa7ea014e5115047e01c969
+_hid: FieldWidget.6b15d6bca718961b38ac851b
 type: fieldWidget
 bundle: Bundle.6179165c20b32aa362bfba11
-name: calculatedPriceDisplay
-label: Calculated price
-forField: Field__document.6aa7e9ff74a940930fecef79
-widgetType: FieldWidgetType.6aa7e87031ce349546a7f6f8
+name: providedPricesDisplay
+label: Provided prices
+forField: Field__multiple.6b15d6b751566c409ad74536
+widgetType: FieldWidgetType.6b15d6bb0a10c60358554b7a
 configuration: {}

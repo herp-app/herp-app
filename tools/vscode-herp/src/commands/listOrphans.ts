@@ -8,12 +8,13 @@ interface OrphanQuickPickItem extends vscode.QuickPickItem {
 }
 
 /**
- * Scans the workspace for configs whose `_hid` isn't referenced anywhere else
+ * @file Scans the workspace for configs whose `_hid` isn't referenced anywhere else
  * and opens a QuickPick. Selecting an item reveals the file at the `_hid:` line.
  *
- * Entry-point types (bundle, persona, microservice by default) are excluded —
- * they're top-level and not expected to be referenced from elsewhere. Override
- * via the `herp.orphans.excludedTypes` setting.
+ * Entry-point types (DEFAULT_ENTRY_POINT_TYPES) are excluded — they're top-level
+ * and not expected to be referenced from elsewhere. Override via the
+ * `herp.orphans.excludedTypes` setting. A feature stays a root even when that
+ * setting lacks it: findOrphans adds ALWAYS_ROOT_TYPES to every list.
  */
 export async function listOrphansCommand(index: ConfigIndex): Promise<void> {
     const cfg = vscode.workspace.getConfiguration("herp");

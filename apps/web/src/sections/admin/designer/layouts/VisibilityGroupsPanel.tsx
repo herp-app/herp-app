@@ -17,7 +17,7 @@ import styles from './VisibilityGroupsPanel.module.css';
 /**
  * @file Designer panel for visibility groups: named groups of layout nodes that share one
  * visibility filter, stored on the layout config's `visibilityGroups`. The filter uses the host
- * entity's content type with the bundle name. Built on herp-ui (handover 10.10).
+ * entity's content type with the bundle name. Built on herp-ui.
  */
 
 /** Per-node auto-groups (`node:<id>`) are managed by the node Visibility section;

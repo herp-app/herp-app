@@ -1,0 +1,24 @@
+# The totals of the document below the lines: net, VAT, gross and the amount to pay, then the VAT
+# breakdown.
+_hid: FieldWidget.6b19637e7774eb42a939259d
+type: fieldWidget
+bundle: Bundle.6b166fc79df068864b25f42b
+name: invoiceDocumentTotalsDisplay
+label: "Invoice document: totals"
+forField: Field__document.6b190fe673514b7e0dd0aff9
+widgetType: FieldWidgetType.627ccec6bfd48e67365264fe
+configuration:
+  displayLabel: disable
+  layout:
+    layout: Layout.6b19637e756d47f01693ead6
+    slots:
+      - slotId: sums
+        element:
+          field:
+            fieldReference: Field__document.6b190fe612c7e139da8fc7fb
+        displayWidget: FieldWidget.6b19637f8356c26725b947a2
+      - slotId: breakdown
+        element:
+          field:
+            fieldReference: Field__multiple.6b1670c7dcea2882ec2759dd
+        displayWidget: FieldWidget.6b196381a01a81628dc05e21

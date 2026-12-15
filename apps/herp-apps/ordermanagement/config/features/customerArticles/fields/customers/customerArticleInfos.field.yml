@@ -1,0 +1,56 @@
+---
+_hid: Field__multiple.6a8ff8f74ac767fe97496b43
+type: field
+fieldType: multiple
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a077a7a6cc90c1e87e74
+name: customerCustomerArticleInfosBack
+label: Customer Article Infos
+items: Field__referenceBackwards.6a8ff8f8fba0534120740ee6
+defaultInputWidget: FieldWidget.6a8ff8f80c769fe21fecef94
+optional: true
+
+---
+_hid: Field__referenceBackwards.6a8ff8f8fba0534120740ee6
+type: field
+fieldType: referenceBackwards
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a077a7a6cc90c1e87e74
+name: customerArticleInfoCustomerBack
+label: Customer Article Info
+optional: true
+reference:
+  type: Content__ordermanagement__customerArticleInfo
+  field: Field__reference.6a8ff8f663d3b9494a6c3d8b
+  fieldKey: customer
+defaultDisplayWidget: FieldWidget.6b1babe5ce91e414410085b4
+
+---
+_hid: FieldWidget.6a8ff8f80c769fe21fecef94
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a077a7a6cc90c1e87e74
+name: customerCustomerArticleInfosBackWidget
+label: Customer Article Info Widget
+forField: Field__multiple.6a8ff8f74ac767fe97496b43
+widgetType: FieldWidgetType.62bab7138aa7ae27d6c61e85
+configuration:
+  display: Display.6b1babe35e25951671b1b279
+  itemDesign: card
+  createForm: Form.6a8ff8f8ecfcb63954bd8846
+  editForm: Form.6a8ff8f8ecfcb63954bd8846
+  createDefaults: {}
+
+---
+# On the customer page: each customer article info as a card.
+_hid: FieldWidget.6b1babe5ce91e414410085b4
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a077a7a6cc90c1e87e74
+name: customerCustomerArticleInfoCardDisplay
+label: Customer Article Info Card
+forField: Field__referenceBackwards.6a8ff8f8fba0534120740ee6
+widgetType: FieldWidgetType.6a0000000000000000000083
+configuration:
+  displayLabel: disable
+  display: Display.6b1babe35e25951671b1b279

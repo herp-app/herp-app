@@ -1,0 +1,20 @@
+# Places the packaging fields in the "Pricing" card of the variant page, below the price table and
+# the provided prices (slot price-details).
+_hid: Display.6a9fdd96fae3751db6a88473
+type: display
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a076454f702e5f6da15b
+name: variantDisplay
+layouts:
+  - layout: Layout.6a54c0b1883611bc5ceac441
+    slots:
+      - slotId: price-details
+        _hid: Item.6aff1259b92193ca379c9be3
+        element:
+          field:
+            fieldReference: Field__measure.6a8ff6ec0f7f8cb5e6425c9e
+      - slotId: price-details
+        _hid: Item.6aff1259b92193ca379c9be4
+        element:
+          field:
+            fieldReference: Field__enumeration.6aa547f1643e11ba6346dda0

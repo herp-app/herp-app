@@ -29,7 +29,7 @@ import { FIELD_SETTINGS_DATA_INPUT, wrapPillSettings } from './fieldSettingsData
 
 import u from "../../../../../ui/layout/utils.module.css";
 /**
- * @file Standalone Field-Edit component (its boxes on herp-ui, handover 10.10).
+ * @file Standalone Field-Edit component (its boxes on herp-ui).
  *
  * Loads the field by `hid`, fetches its `IFieldTypeInformation` schema, and
  * renders a `<Form>` for the field's settings. Form-widget overrides:

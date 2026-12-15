@@ -1,0 +1,139 @@
+# The German texts of the WebDAV app: its settings and the folder editor of the setting "Folders",
+# including the problems the editor reports. herp merges them with the tenant's other translations
+# on install.
+_hid: Translation.6b1914c2bae5d928b58c505b
+type: translation
+language: de
+bundle: Bundle.6b1914c192451faa57fbeec3
+strings:
+  # Settings
+  Folders: Ordner
+  'The folder tree file managers see. Build it as a tree, or paste the JSON of the folders.': 'Der Ordnerbaum, den Dateimanager sehen. Baue ihn als Baum auf oder füge das JSON der Ordner ein.'
+  Records per folder: Datensätze pro Ordner
+  'The most records one folder lists, since WebDAV has no pages. A folder can set its own limit. Empty means 200.': 'Die meisten Datensätze, die ein Ordner auflistet, denn WebDAV kennt keine Seiten. Ein Ordner kann ein eigenes Limit setzen. Leer heißt 200.'
+  Listing cache (ms): Zwischenspeicher für Auflistungen (ms)
+  'How long the app reuses a folder listing, because file managers ask for the same folder many times in a row. Empty means 1500, 0 switches it off.': 'Wie lange die App eine Ordnerauflistung wiederverwendet, weil Dateimanager denselben Ordner viele Male hintereinander abfragen. Leer heißt 1500, 0 schaltet ihn aus.'
+  Log every request: Jede Anfrage protokollieren
+  "Writes every WebDAV request with its answer to the app's log, to find out why a file manager gives up. Leave it off otherwise.": 'Schreibt jede WebDAV-Anfrage mit ihrer Antwort ins Protokoll der App, um herauszufinden, warum ein Dateimanager aufgibt. Sonst ausgeschaltet lassen.'
+  Failure messages: Fehlermeldungen
+  'File managers hide why a request failed, so the app tells the user in the bell and the admin in the system log.': 'Dateimanager verschweigen, warum eine Anfrage fehlgeschlagen ist. Darum sagt es die App dem Nutzer in der Glocke und dem Admin im Systemprotokoll.'
+  Send failure messages: Fehlermeldungen senden
+  Also write warnings and errors to the system log: Warnungen und Fehler auch ins Systemprotokoll schreiben
+  Lowest severity in the bell: Niedrigste Stufe in der Glocke
+  'Empty means info, so the user hears about every failure.': 'Leer heißt Info, der Nutzer erfährt also von jedem Fehler.'
+  Info: Info
+  Warning: Warnung
+  Error: Fehler
+  Quiet time per failure (ms): Ruhezeit pro Fehler (ms)
+  'The same failure of the same user on the same path is reported once in this time. Empty means 60000.': 'Derselbe Fehler desselben Nutzers auf demselben Pfad wird in dieser Zeit nur einmal gemeldet. Leer heißt 60000.'
+  Messages per user and minute: Meldungen pro Nutzer und Minute
+  'Empty means 10.': 'Leer heißt 10.'
+
+  # Folder editor: views and tree
+  Tree: Baum
+  JSON: JSON
+  Add folder: Ordner hinzufügen
+  Add below: Darunter hinzufügen
+  Move up: Nach oben
+  Move down: Nach unten
+  Remove: Entfernen
+  Remove with everything below: Mit allem darunter entfernen
+  Copy: Kopieren
+  Copy with everything below: Mit allem darunter kopieren
+  Paste: Einfügen
+  Paste below: Darunter einfügen
+  This folder has a problem: Dieser Ordner hat ein Problem
+  A folder below has a problem: Ein Ordner darunter hat ein Problem
+  Expand: Aufklappen
+  Collapse: Zuklappen
+  Expand all: Alle aufklappen
+  Collapse all: Alle zuklappen
+  'No folders yet. File managers see an empty drive.': 'Noch keine Ordner. Dateimanager sehen ein leeres Laufwerk.'
+  Folder: Ordner
+  Loop: Schleife
+  Records of an entity: Datensätze einer Entität
+  Referenced records: Referenzierte Datensätze
+  Embedded items: Eingebettete Einträge
+  Files of a field: Dateien eines Feldes
+  Files of dynamic values: Dateien dynamischer Werte
+  Loop over a list: Schleife über eine Liste
+  'File managers do not see these folders until they are complete:': 'Dateimanager sehen diese Ordner erst, wenn sie vollständig sind:'
+  'These folders cannot be shown as a tree. Correct them in the JSON view.': 'Diese Ordner lassen sich nicht als Baum zeigen. Korrigiere sie in der JSON-Ansicht.'
+
+  # Folder editor: the chosen folder
+  Folder name: Ordnername
+  Technical name: Technischer Name
+  'Needed at the top. A path with this name keeps working when the folder name changes.': 'Ganz oben nötig. Ein Pfad mit diesem Namen funktioniert weiter, wenn sich der Ordnername ändert.'
+  'Optional. A path with this name keeps working when the folder name changes.': 'Optional. Ein Pfad mit diesem Namen funktioniert weiter, wenn sich der Ordnername ändert.'
+  Entity: Entität
+  Open: Öffnen
+  Clear: Leeren
+  Folder name per record: Ordnername pro Datensatz
+  Folder name per item: Ordnername pro Eintrag
+  'Make it unique, for example with a number: records with the same name get a short id.': 'Mach ihn eindeutig, zum Beispiel mit einer Nummer: Datensätze mit gleichem Namen bekommen eine kurze ID.'
+  Insert a field: Feld einfügen
+  Filter (JSON): Filter (JSON)
+  'Which records get a folder, like the filter of a list. {{context(parent:/_hid)}} is the record above, {{context(currentUser:/_hid)}} the user.': 'Welche Datensätze einen Ordner bekommen, wie der Filter einer Liste. {{context(parent:/_hid)}} ist der Datensatz darüber, {{context(currentUser:/_hid)}} der Nutzer.'
+  Sort by: Sortieren nach
+  Last changed first: Zuletzt geänderte zuerst
+  Last changed: Zuletzt geändert
+  Created: Angelegt
+  'Which records come first, and so which get a folder when there are more than the limit. The file manager orders the folders it shows itself.': 'Welche Datensätze zuerst kommen und damit, welche einen Ordner bekommen, wenn es mehr als das Limit sind. Die Ordner, die er zeigt, ordnet der Dateimanager selbst.'
+  Order: Reihenfolge
+  Ascending: Aufsteigend
+  Descending: Absteigend
+  'Sorted by {fields}. Edit as JSON to change it.': 'Sortiert nach {fields}. Zum Ändern als JSON bearbeiten.'
+  'A whole number above 0.': 'Eine ganze Zahl über 0.'
+  'Empty takes the limit of the folder above, else of the app settings.': 'Leer übernimmt das Limit des Ordners darüber, sonst das der App-Einstellungen.'
+  Everything below belongs to the tenant of the folder: Alles darunter gehört zum Mandanten des Ordners
+  Field: Feld
+  'The fields of the record above are not known yet. Choose the entity of the folder above first.': 'Die Felder des Datensatzes darüber sind noch nicht bekannt. Wähle zuerst die Entität des Ordners darüber.'
+  '{{index}} is the position in the list.': '{{index}} ist die Position in der Liste.'
+  '{{index}} is the position of the item.': '{{index}} ist die Position des Eintrags.'
+  Asset type: Asset-Typ
+  Any asset type: Jeder Asset-Typ
+  'A file put into this folder must be of this type.': 'Eine Datei in diesem Ordner muss von diesem Typ sein.'
+  'Empty means the key of the field.': 'Leer heißt der Schlüssel des Feldes.'
+  Holds several files: Enthält mehrere Dateien
+  'Each file entry of the dynamic values becomes a folder of its own.': 'Jeder Dateieintrag der dynamischen Werte wird ein eigener Ordner.'
+  Entries (JSON list): Einträge (JSON-Liste)
+  'The folders below are made once per entry. In them, {{context(list:/item)}} is a text entry and {{context(list:/code)}} the key code of an object entry.': 'Die Ordner darunter entstehen einmal pro Eintrag. Darin ist {{context(list:/item)}} ein Texteintrag und {{context(list:/code)}} der Schlüssel code eines Objekteintrags.'
+  'Not taken yet: this is no valid JSON of the right shape.': 'Noch nicht übernommen: Das ist kein gültiges JSON in der richtigen Form.'
+  Edit as JSON: Als JSON bearbeiten
+  Close the JSON: JSON schließen
+  JSON of this folder: JSON dieses Ordners
+  'Paste a folder here to replace this one, its subfolders included.': 'Füge hier einen Ordner ein, um diesen samt Unterordnern zu ersetzen.'
+  Apply to this folder: Auf diesen Ordner anwenden
+  'Paste one folder here, as a JSON object.': 'Füge hier einen einzelnen Ordner als JSON-Objekt ein.'
+
+  # Folder editor: JSON view
+  Folders as JSON: Ordner als JSON
+  'A list of folders. Pasting the old app block of config.json or a single folder works too.': 'Eine Liste von Ordnern. Der alte app-Block aus der config.json oder ein einzelner Ordner lassen sich auch einfügen.'
+  Apply: Übernehmen
+  Discard changes: Änderungen verwerfen
+  'Nothing was taken. These folders are malformed:': 'Nichts wurde übernommen. Diese Ordner sind fehlerhaft:'
+
+  # Problems of the folder tree
+  'The text is no valid JSON: {error}': 'Der Text ist kein gültiges JSON: {error}'
+  The folders must be a JSON list: Die Ordner müssen eine JSON-Liste sein
+  A folder must be a JSON object: Ein Ordner muss ein JSON-Objekt sein
+  '"{key}" is not a setting of a folder': '"{key}" ist keine Einstellung eines Ordners'
+  '"{key}" must be a text': '"{key}" muss ein Text sein'
+  '"{key}" must be true or false': '"{key}" muss true oder false sein'
+  '"entity" must be a text like bundle__entity': '"entity" muss ein Text wie bundle__entity sein'
+  '"filter" must be a JSON object': '"filter" muss ein JSON-Objekt sein'
+  '"sort" must name at least one field, each with 1 (ascending) or -1 (descending)': '"sort" muss mindestens ein Feld nennen, jedes mit 1 (aufsteigend) oder -1 (absteigend)'
+  '"listLimit" must be a whole number above 0': '"listLimit" muss eine ganze Zahl über 0 sein'
+  '"list" must be a list of texts or objects': '"list" muss eine Liste von Texten oder Objekten sein'
+  '"schemaSource" needs referenceField and schemaField as texts': '"schemaSource" braucht referenceField und schemaField als Texte'
+  '"children" must be a list of folders': '"children" muss eine Liste von Ordnern sein'
+  'A folder can only be of one kind, not {kinds}': 'Ein Ordner kann nur eine Art haben, nicht {kinds}'
+  A folder at the top needs a name: Ein Ordner ganz oben braucht einen Namen
+  A folder at the top needs subfolders or an entity: Ein Ordner ganz oben braucht Unterordner oder eine Entität
+  A folder needs a name or a label: Ein Ordner braucht einen Namen oder ein Label
+  Choose an entity: Wähle eine Entität
+  Choose a field: Wähle ein Feld
+  Name the schema source of the dynamic assets: Nenne die Schema-Quelle der dynamischen Assets
+  A loop cannot be a folder at the top: Eine Schleife kann kein Ordner ganz oben sein
+  This folder needs a record above it: Dieser Ordner braucht einen Datensatz darüber
+  'An asset folder holds files, not folders': 'Ein Asset-Ordner enthält Dateien, keine Ordner'

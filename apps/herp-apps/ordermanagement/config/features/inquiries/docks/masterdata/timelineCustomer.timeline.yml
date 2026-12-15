@@ -1,0 +1,16 @@
+# Lists the inquiries of an existing customer on the customer timeline.
+_hid: Timeline.6a324b3b5fe08a435dc56c6e
+type: timeline
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a07626e9a95f4155233f
+name: timelineCustomer
+sources:
+  plugins:
+    - entity: Entity.61792222015f7da911f94c6e
+      parentReferenceField: customer.existingCustomer
+      datetimeField: createdAt
+      display: Display.6af5dd741689b8ef55a8eb4d
+      label: Inquiry
+      icon: insert_drive_file
+      collapsible: true
+      collapseVisibleBefore: 4

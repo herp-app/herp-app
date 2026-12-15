@@ -1,0 +1,39 @@
+---
+fieldType: string
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a0776092132a80f3ed3e
+label: 4D - Complaint Causes
+description: Describe the root causes that generated the problem.
+name: 4dComplaintCauses
+type: field
+optional: true
+options: {}
+_hid: Field__string.65d3230528b61e71d88a6008
+defaultInputWidget: FieldWidget.65d32318bbd95a8997b5bf8d
+# The 8D template: the three questions people answer under.
+defaultValue: "**Why did the failure occur?**\n\n**Why was it not detected?**\n\n**Why was it not prevented?**\n\n"
+
+---
+_hid: FieldWidget.65d32318bbd95a8997b5bf8d
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a0776092132a80f3ed3e
+name: 4dComplaintCausesMultiLineWidget
+label: Complaint Causes Multiline
+forField: Field__string.65d3230528b61e71d88a6008
+widgetType: FieldWidgetType.61b9e2a62bc24cb4aa9440e7
+configuration:
+  autoResize: true
+  minRows: 7
+
+---
+# Read widget of the complaint page: the template's questions as bold headings.
+_hid: FieldWidget.6afeef52e11247a30b26ca54
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a0776092132a80f3ed3e
+name: 4dComplaintCausesMarkdownDisplay
+label: 4D Complaint Causes (markdown)
+forField: Field__string.65d3230528b61e71d88a6008
+widgetType: FieldWidgetType.61e53e157c62f97ffb5b2401
+configuration: {}

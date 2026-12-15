@@ -1,0 +1,8 @@
+# The folder editor on the setting "Folders" of the WebDAV app (manifest.yml, settings.fields.mounts
+# names this hid as its defaultInputWidget).
+_hid: FieldWidget.6b1914c109ecac90dc1abc32
+type: fieldWidget
+bundle: Bundle.6b1914c192451faa57fbeec3
+name: mountTreeEditor
+label: Folder editor
+widgetType: FieldWidgetType.6b1914c14b87d03fb9b7b3d1

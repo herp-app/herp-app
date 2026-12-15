@@ -19,7 +19,7 @@ import styles from './DisplayPreviewControls.module.css';
 /**
  * @file Header controls of the display designer preview: the structure / preview toggle and the
  * content picker. The picker lists the entity's records under the bundle name. Built on herp-ui
- * (handover 10.10): the kit Chip cannot be clicked and removed at once, so the picked content's
+ *: the kit Chip cannot be clicked and removed at once, so the picked content's
  * clear button sits beside it.
  */
 

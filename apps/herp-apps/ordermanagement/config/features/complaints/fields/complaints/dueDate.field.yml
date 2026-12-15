@@ -1,0 +1,9 @@
+fieldType: dateOnly
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a0776092132a80f3ed3e
+label: Due Date
+name: complaintDueDate
+type: field
+optional: false
+options: {}
+_hid: Field__dateOnly.65d32b0c5a1425ce001a7cef

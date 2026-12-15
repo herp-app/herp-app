@@ -13,7 +13,7 @@ import styles from "./TableColumnsEditor.module.css";
  * aren't already wired up. A row is drag handle, name and controls (the kit Switch "Sort", the widget
  * chooser, remove); in a sidebar narrower than 320px the controls move to a second line under the
  * name, and the hint above wraps instead of cutting the Add button (designer, 2026-11-26). The Add
- * button opens a kit Menu of the fields not yet in use; built on herp-ui (handover 10.10).
+ * button opens a kit Menu of the fields not yet in use; built on herp-ui.
  */
 export function TableColumnsEditor({
     view, onViewTypeChange,

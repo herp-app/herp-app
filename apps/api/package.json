@@ -1,6 +1,6 @@
 {
   "name": "api",
-  "version": "0.15.0",
+  "version": "0.16.1",
   "type": "module",
   "description": "The server component of herp",
   "files": [

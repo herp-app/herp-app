@@ -1,0 +1,12 @@
+_hid: Menu.6b167130b551202d4fad531b
+type: menu
+bundle: Bundle.6b166fc79df068864b25f42b
+name: sellers
+label: Seller
+tooltip: "The company that issues the invoices: the seller data of each tenant"
+icon: storefront
+parent: Menu.6b16712d266cc8f984d8f628
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.6b16713065f00b793eefdf3b
+  link: View.6b16713087e8d6b62109f962
+weight: 3

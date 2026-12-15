@@ -1,0 +1,22 @@
+# The totals of the invoice page: the amounts side by side, then the VAT breakdown, one rate per row.
+_hid: Layout.6b19637e756d47f01693ead6
+type: layout
+bundle: Bundle.6b166fc79df068864b25f42b
+name: invoiceTotalsLayout
+label: Invoice Totals Layout
+root:
+  id: root
+  layout: stack
+  gap: md
+  elements:
+    - slot:
+        id: sums
+        layout: grid
+        gap: sm
+        minColumnWidth: 140
+        labelPlacement: top
+    - slot:
+        id: breakdown
+        layout: stack
+        gap: xs
+        labelPlacement: top

@@ -9,7 +9,7 @@ import { placedReferenceHid, type PlacedField } from '../_shared/layout/placedFi
 import u from "../../../../ui/layout/utils.module.css";
 import palette from '../_shared/palette/PaletteLists.module.css';
 
-/** @file Left-sidebar palette of the display designer, built on herp-ui (handover 10.10). */
+/** @file Left-sidebar palette of the display designer, built on herp-ui. */
 
 /** Left-sidebar palette for the DisplayDesigner. Only existing entity fields —
  *  displays don't create new fields. Filters out fields already placed in the

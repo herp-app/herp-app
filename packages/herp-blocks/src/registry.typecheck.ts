@@ -62,7 +62,7 @@ export const boundForInline: PropFor<Inline> = { kind: "bound", label: "Text" };
 export const repeatOnSlot: PropFor<string> = { kind: "slot", label: "Slot", repeat: true };
 
 export const parts: PropFor<ICellPart[]> = { kind: "list", label: "Cell", variants: {
-    text: { label: "Text", props: { text: { kind: "bound", label: "Text", required: true }, fallback: { kind: "fallback", label: "Else" }, labels: { kind: "labels", label: "Words" }, format: { kind: "enum", label: "Format", values: { currency: "", number: "", percent: "", date: "", dateLong: "" } }, className: { kind: "className", label: "Class" }, bold: { kind: "boolean", label: "Bold" }, italic: { kind: "boolean", label: "Italic" }, slot: { kind: "slot", label: "Slot" } } },
+    text: { label: "Text", props: { text: { kind: "bound", label: "Text", required: true }, fallback: { kind: "fallback", label: "Else" }, labels: { kind: "labels", label: "Words" }, format: { kind: "enum", label: "Format", values: { currency: "", price: "", number: "", percent: "", date: "", dateLong: "" } }, className: { kind: "className", label: "Class" }, bold: { kind: "boolean", label: "Bold" }, italic: { kind: "boolean", label: "Italic" }, slot: { kind: "slot", label: "Slot" } } },
     image: { label: "Image", props: { image: { kind: "asset", label: "Image", required: true }, fallback: { kind: "fallback", label: "Else" }, width: { kind: "number", label: "W" }, height: { kind: "number", label: "H" }, preview: { kind: "boolean", label: "Preview" } } },
 } };
 

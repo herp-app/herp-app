@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import Adapter from "../adapter/Adapter.js";
 import adapterFactory from "../adapter/adapterFactory.js";
 import adapterTableFactory from "../adapterTable/adapterTableFactory.js";
+import ChangeRuns from "../adapterTable/changeRuns.js";
 import { describeError } from "../adapterTable/AdapterTable.js";
 import DeadLetterStore, { type IDeadLetter } from "./DeadLetters.js";
 import { loadTableHooks } from "../adapterTable/tableHooks.js";
@@ -19,6 +20,13 @@ import RunReport from "./RunReport.js";
 import { retryWithBackoff, type RetryOptions } from "../utils/utils.js";
 import { ValueFunctions } from "../transformers/valueFnc.js";
 import { validateSyncTable } from "../validation/validateSyncTable.js";
+
+/**
+ * @file The sync orchestrator: loads the yml tables, owns the adapters and the hash table, runs
+ * syncAll (optionally without starting workflows in herp, for the night sync), single tables and
+ * the herp pushes, and reports progress and run reports. It wires the aggregate tables that follow
+ * a row table (`followParent`) to that table.
+ */
 
 export type { ISyncTableStatus } from "../adapterTable/AdapterTable.js";
 export type { IDeadLetter } from "./DeadLetters.js";
@@ -43,6 +51,11 @@ export interface SyncAllOptions {
      * and hooks (probe runs). See AdapterTable SyncRunOptions.
      */
     skipHashShortcut?: boolean;
+    /**
+     * Start no workflow in herp for the writes of the run (the night sync, whose derived values are
+     * rebuilt afterwards). See AdapterTable SyncRunOptions.
+     */
+    skipWorkflowTriggering?: boolean;
 }
 
 export interface SyncOptions {
@@ -71,6 +84,8 @@ export default class Sync {
     private _configPath?: string;
     private _retry: RetryOptions;
     private _activeSync?: Promise<ISyncTableStatus[]>;
+    /** One record at a time across all tables: change events of a view and its base table write the same record. */
+    private readonly _changeRuns = new ChangeRuns();
 
     constructor(config: IConfiguration, opts: SyncOptions) {
         this._config = config;
@@ -144,13 +159,14 @@ export default class Sync {
                         );
                     }
                 }
-                const t = adapterTableFactory(def, adapters, this._herp, this._hashTable, this._valueFns, { hooks });
+                const t = adapterTableFactory(def, adapters, this._herp, this._hashTable, this._valueFns, { hooks, changeRuns: this._changeRuns });
                 this._tables.push(t);
             } catch (e) {
                 console.error(`SyncTable "${def.name}" init failed:`, (e as Error).message);
             }
         }
         this._tables.sort((a, b) => a.syncOrder - b.syncOrder);
+        this._wireFollowers();
 
         for (const t of this._tables) {
             const failure = installFailures.get(t.definition.serviceName);
@@ -161,6 +177,31 @@ export default class Sync {
         // Adapters whose install failed are not started either — their change
         // detection would only produce a permanent error loop.
         await Promise.all(adapters.filter((a) => !installFailures.has(a.name)).map((a) => a.init()));
+    }
+
+    /**
+     * Hands every aggregate table with `followParent` to the row table it names, in syncOrder.
+     * Only a row table with toHerp can be followed. A name that misses is a configuration error,
+     * reported like the yml errors at boot: the table still runs, it only does not follow.
+     */
+    private _wireFollowers(): void {
+        for (const table of this._tables) {
+            const parentName = table.definition.sync.toHerp?.aggregate?.followParent;
+            if (parentName === undefined) continue;
+            const parent = this._tables.find((candidate) => candidate.name === parentName);
+            if (!parent) {
+                console.error(`SyncTable "${table.name}": followParent "${parentName}" names no table — it does not follow`);
+                continue;
+            }
+            const parentToHerp = parent.definition.sync.toHerp;
+            if (!parentToHerp || parentToHerp.aggregate) {
+                console.error(
+                    `SyncTable "${table.name}": followParent "${parentName}" names ${parentToHerp ? "an aggregate table" : "a table without toHerp"} — only a row table that syncs to herp can be followed`,
+                );
+                continue;
+            }
+            parent.addFollower(table);
+        }
     }
 
     public async dispose(): Promise<void> {
@@ -257,6 +298,7 @@ export default class Sync {
                     report,
                     hookParams: opts.hookParams,
                     skipHashShortcut: opts.skipHashShortcut,
+                    skipWorkflowTriggering: opts.skipWorkflowTriggering,
                 });
             } catch (e) {
                 console.error(`sync: ${t.name} crashed:`, (e as Error).message);

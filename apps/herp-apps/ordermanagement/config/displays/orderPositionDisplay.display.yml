@@ -63,6 +63,12 @@ layouts:
         element:
           field:
             fieldReference: Field__document.6aa547f95091a110b2384c59
+      - slotId: priceProviders
+        _hid: Item.6b15d6bcd53ce7c0d6d7bcba
+        element:
+          field:
+            fieldReference: Field__multiple.6b15d6b751566c409ad74536
+        widget: FieldWidget.6b15d6bca718961b38ac851b
       - slotId: metadata
         _hid: Item.6aff1259b92193ca379c9d6c
         element:

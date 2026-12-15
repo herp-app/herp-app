@@ -1,6 +1,6 @@
 {
     "name": "herp-app-email",
-    "version": "0.6.1",
+    "version": "0.7.1",
     "description": "Mailboxes, mails and threads in herp; renders block-document templates to e-mails with react-email.",
     "main": "build/index.js",
     "type": "module",

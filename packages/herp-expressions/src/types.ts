@@ -100,6 +100,16 @@ export interface IndexExpression {
   type: 'index';
   indexName: string;
   length: number;
+  /** Optional scope, the third parameter (`{{index(name;length;scope:record:/a,record:/b)}}`):
+   *  context paths whose values pick one counter per value combination. Absent when the index
+   *  counts over everything. */
+  scope?: IndexScopeEntry[];
+}
+
+/** One context path of an index scope, in the notation of `context(...)` (`record:/product.code`). */
+export interface IndexScopeEntry {
+  contextKey: string;
+  path: string;
 }
 
 export interface ParentIndexExpression {
@@ -191,9 +201,10 @@ export interface ResolverContext {
   formValues?: Record<string, unknown>;
   serverConfig?: Record<string, unknown>;
   currentUser?: { id: string; name: string };
-  /** Counter values by name for {{index(name;length)}}. Resolving never draws a number: the
-   *  server draws them beforehand (CounterService, in the async prepare pass of a write) and
-   *  hands them in here; without an entry the expression resolves to 0. */
+  /** Counter values for {{index(name;length)}}, by the expression's draw key (`indexDrawKey`: the
+   *  counter name, plus the scope for a scoped index). Resolving never draws a number: the server
+   *  draws them beforehand (CounterService, in the async prepare pass of a write) and hands them
+   *  in here; without an entry the expression resolves to 0. */
   indices?: Record<string, number>;
   translations?: Record<string, string>;
   currentDate?: Date;

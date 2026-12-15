@@ -1,0 +1,8 @@
+_hid: Field__string.6b1670cd2f8a46787c5caf0f
+type: field
+fieldType: string
+bundle: Bundle.6b166fc79df068864b25f42b
+name: unitCode
+label: Unit code
+description: The UN/ECE unit code of the e-invoice (BT-130), for example C62. When empty it is derived from the unit.
+optional: true

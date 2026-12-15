@@ -1,0 +1,11 @@
+_hid: Field__string.6b181f39930b0057e4756b45
+type: field
+fieldType: string
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a076cf6972be86c1c73e
+name: variantDescription
+label: Description
+description: >-
+  What the variant is, in a few lines, shown under its title. Plain text over several lines.
+optional: true
+defaultInputWidget: FieldWidget.6b181f38e4b08161c44bcb1f

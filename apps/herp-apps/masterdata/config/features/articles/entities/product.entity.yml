@@ -1,0 +1,66 @@
+_hid: Entity.61f13521b1c698658e08a3ff
+type: entity
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a076cf6972be86c1c73e
+name: product
+label: Product
+defaultMenu: Menu.6a9fdd9c0af0d712eb8896ad
+defaultDisplay: Display.6a9fdd9649218ea6833df5f5
+description: >-
+  A Product is one catalog article, e.g. "Aluminium sign 3 mm". It is the
+  blueprint, not the finished article: it says which properties its variants and
+  orders fill in. Maintain master data and properties once - every variant of
+  this product reuses them.
+fields:
+  sku: Field__serial.61f1777dfbfa8d8fe88e4b8f
+  code: Field__string.6a8ffa660abed398b10b767a
+  title: Field__string.61f177b697d772fa580fedfa
+  technicalTerm: Field__string.6570a4ae4213f78437a171d6
+  lifecycle: Field__enumeration.6a8ff6e9e363c5351be7906b
+  roles: Field__multiple.6a8ff6ea62bed30b3198b47a
+  category: Field__vocabulary.6a8ff6ea55d8625bfdddb573
+  unit: Field__enumeration.6a8ff6ebd1d6d06bbe9f29ad
+  description: Field__string.6124a77d758748d6ebe9fd65
+  tax: Field__reference.6374caa077ff6e3a82181564
+  tenants: Field__multiple.6a869356ace9a831b82beb77
+  productType: Field__reference.6a86e6ebccc12d837e562018
+  variationAttributes: Field__dynamicDocumentSchema.6a86d2beed1f81a75f245cca
+  specificationAttributes: Field__dynamicDocumentSchema.6a86d2bfe7c2f91bbbbe412b
+  createdBy: Field__reference.6075957b7867c07d94d7c841
+  createdAt: Field__date.6075958f7f15687dd627c75e
+  updatedBy: Field__reference.607599f7fab2fd835017bd59
+  updatedAt: Field__date.60759a42b274fe83b67b6671
+  deleted: Field__boolean.60758af6c22ee9738dd0898f
+disableTenantScope: true
+defaultReferenceLabel: >-
+  {{context(referencedContent:/sku;defaultValue:Could not resolve
+  referencedContent:/sku )}} -
+  {{context(referencedContent:/title;defaultValue:Could not resolve
+  referencedContent:/title )}}
+search:
+  enabled: true
+  resultDisplay: Display.6a9fdd9a6d6313a6508e2a9b
+  fields:
+    - path: sku
+      sortable: true
+      as: exact
+    - path: code
+      as: exact
+    - path: title
+      sortable: true
+    - path: technicalTerm
+    - path: lifecycle
+      sortable: true
+      as: exact
+    - path: category
+    - path: productType
+    - path: createdAt
+      sortable: true
+    - path: updatedAt
+      sortable: true
+    - path: variationAttributes
+      indexed: false
+    - path: specificationAttributes
+      indexed: false
+    - path: tenants
+      indexed: false

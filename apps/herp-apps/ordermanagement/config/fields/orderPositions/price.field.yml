@@ -14,8 +14,9 @@ defaultDisplayWidget: FieldWidget.6aa547fa5cea50fa196edf91
 fields:
   source: Field__enumeration.6aa547f62ae327744e73e8ea
   sourceRef: Field__string.6aa547f6983b9839ec21c42a
-  # With a calculated source: what the provider computed from (the basis document of the price table).
+  # With a provided source: what the provider priced from (the basis document of the provided prices).
   basis: Field__document.6aa913b3b46a33898db2edcf
+  sourceLabel: Field__string.6b15d6bbe09829c3b0f790f1
   tierQty: Field__number.6aa547f6831e7354727a2929
   listUnitPrice: Field__measure.6aa547f6bd1a65ed723315b4
   rulesApplied: Field__multiple.6aa547f770afcba5dd3ca270
@@ -34,16 +35,17 @@ bundle: Bundle.6179165c20b32aa362bfba11
 name: positionPriceSource
 label: Source
 optional: true
-# Precedence: the position's own calculation, the customer's tables, then per article level the
-# set tiers before the level's calculation (variant, then product), manual last.
+# Precedence: the position's own provided prices, the customer's tables and the customer's
+# provided prices, then per article level the set tiers before the level's provided prices
+# (variant, then product), manual last. "calculated", "variantCalculated" and
+# "productCalculated" were the sources of an older version. An installation that has them keeps
+# the items, so the prices frozen with them stay valid.
 items:
-  calculated: Calculated for this position
+  provided: Provided price
   customerVariantTable: Customer price table (variant)
   customerProductTable: Customer price table (product)
   variantTable: Variant price table
-  variantCalculated: Variant calculation (as stored at the variant)
   productTable: Product price table
-  productCalculated: Product calculation (as stored at the product)
   manual: Manual
 
 ---
@@ -53,7 +55,17 @@ fieldType: string
 bundle: Bundle.6179165c20b32aa362bfba11
 name: positionPriceSourceRef
 label: Source record
-description: Hid of the record the price table was taken from; for a calculated source the calculation it was computed with.
+description: Hid of the record the price table was taken from; for a provided price the entry, as provider and key.
+optional: true
+
+---
+_hid: Field__string.6b15d6bbe09829c3b0f790f1
+type: field
+fieldType: string
+bundle: Bundle.6179165c20b32aa362bfba11
+name: positionPriceSourceLabel
+label: Source label
+description: For a provided price the label its entry had when the price was frozen.
 optional: true
 
 ---

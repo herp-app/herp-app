@@ -1,0 +1,9 @@
+_hid: Field__reference.6b1670be04a2687e1409dd5d
+type: field
+fieldType: reference
+bundle: Bundle.6b166fc79df068864b25f42b
+name: invoiceCustomer
+label: Customer
+optional: true
+reference:
+  type: Content__masterdata__customers

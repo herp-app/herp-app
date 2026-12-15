@@ -1,0 +1,18 @@
+_hid: Field__document.6b190fe612c7e139da8fc7fb
+type: field
+fieldType: document
+bundle: Bundle.6b166fc79df068864b25f42b
+name: totals
+label: Totals
+description: "The document totals (BG-22) as the invoice states them: never recalculated once the invoice is issued."
+optional: true
+fields:
+  lineTotal: Field__measure.6b1670c4898aec67fdec666f
+  chargeTotal: Field__measure.6b1670c4e7d394a68ce16535
+  allowanceTotal: Field__measure.6b1670c538ff428322e520c6
+  netTotal: Field__measure.6b1670c5c9f77a6c64323a59
+  taxTotal: Field__measure.6b1670c5bc73f2f019af33d6
+  grossTotal: Field__measure.6b1670c54737df867aa6ca09
+  prepaidAmount: Field__measure.6b1670c5b5e0de084d37111b
+  roundingAmount: Field__measure.6b1670c623ee9578202db7d7
+  payableAmount: Field__measure.6b1670c687a147e62f5cfadb

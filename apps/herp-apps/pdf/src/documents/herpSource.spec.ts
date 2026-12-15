@@ -22,9 +22,45 @@ describe("HerpDocumentSource", () => {
                 getRaw: async <T extends IValues>() => ({ _hid: "Content__pdf__pdfTemplate.1", ...record }) as unknown as T,
                 listRaw: async <T extends IValues>() => ({ data: [{ _hid: "Content__pdf__pdfTemplate.1", ...record }] as unknown as T[], length: 1 }),
             },
-            { getBinary: async () => ({ data: Buffer.from("x"), contentType: "image/png" }) },
+            { getBinary: async () => ({ data: Buffer.from("x"), contentType: "image/png" }), get: unusedGet },
         );
     }
+
+    async function unusedGet<T>(): Promise<{ data: T }> {
+        throw new Error("not expected");
+    }
+
+    /** A source whose translations answer with `strings` (or fail). */
+    function translated(strings: Record<string, string> | Error, paths: string[] = []) {
+        return new HerpDocumentSource(
+            {
+                getRaw: async <T extends IValues>() => ({}) as unknown as T,
+                listRaw: async <T extends IValues>() => ({ data: [] as unknown as T[], length: 0 }),
+            },
+            {
+                getBinary: async () => ({ data: Buffer.from("x") }),
+                get: async <T>(path: string) => {
+                    paths.push(path);
+                    if (strings instanceof Error) throw strings;
+                    return { data: { language: "de", strings } as unknown as T };
+                },
+            },
+        );
+    }
+
+    it("reads the date pattern from the translation's dateInputFormat", async () => {
+        const paths: string[] = [];
+
+        expect(await translated({ dateInputFormat: " dd.MM.yyyy " }, paths).datePattern("de")).toBe("dd.MM.yyyy");
+        expect(paths).toEqual(["/translations/de"]);
+    });
+
+    it("has no date pattern when the translation leaves it out or cannot be read", async () => {
+        expect(await translated({}).datePattern("de")).toBeUndefined();
+        expect(await translated({ dateInputFormat: "" }).datePattern("de")).toBeUndefined();
+        expect(await translated({ dateInputFormat: "dateInputFormat" }).datePattern("de")).toBeUndefined();
+        expect(await translated(new Error("no translation for xx")).datePattern("xx")).toBeUndefined();
+    });
 
     it("reads the template from the field the shipped entity declares", async () => {
         expect(fieldName).toBe("templateDocument");
@@ -79,7 +115,7 @@ describe("HerpDocumentSource", () => {
                 getRaw: async <T extends IValues>() => ({}) as unknown as T,
                 listRaw: async <T extends IValues>() => ({ data: [] as unknown as T[], length: 0 }),
             },
-            { getBinary: async (path) => { paths.push(path); return { data: Buffer.from("x") }; } },
+            { getBinary: async (path) => { paths.push(path); return { data: Buffer.from("x") }; }, get: unusedGet },
         );
 
         await reader.asset("Content__system__assets.abc", true);

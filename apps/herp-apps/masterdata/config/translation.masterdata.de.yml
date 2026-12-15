@@ -1,0 +1,200 @@
+# The German texts of the master data app: its entities, fields, forms, displays, layouts, menus,
+# workflows, workflow nodes, settings and widgets. herp merges them with the other translations of
+# the bundle on install; the app wins for the keys it ships.
+_hid: Translation.6b18207edfc7211142ed2659
+type: translation
+bundle: Bundle.6124a4aa8788c5b5028d333b
+language: de
+strings:
+  A Product Type is a category like "Textile", "Sign" or "Sticker". It defines the properties all products of this category share - e.g. every textile has manufacturer, size and colour. Create a type once and every new product of this category starts with these properties automatically. Add a new type only when a whole new product family arrives.: Ein Artikel-Typ ist eine Kategorie wie „Textil“, „Schild“ oder „Aufkleber“. Er legt die Eigenschaften fest, die alle Herp-Artikel dieser Kategorie teilen, z. B. hat jedes Textil Hersteller, Größe und Farbe. Lege einen Typ einmal an, dann startet jeder neue Herp-Artikel dieser Kategorie automatisch mit diesen Eigenschaften. Lege einen neuen Typ nur an, wenn eine ganz neue Artikelfamilie dazukommt.
+  "A Product is one catalog article, e.g. \"Aluminium sign 3 mm\". It is the blueprint, not the finished article: it says which properties its variants and orders fill in. Maintain master data and properties once - every variant of this product reuses them.": "Ein Herp-Artikel ist ein Katalogartikel, z. B. „Aluschild 3 mm“. Er ist die Vorlage, nicht der fertige Artikel: Er legt fest, welche Eigenschaften seine Artikel-Varianten und Bestellungen ausfüllen. Stammdaten und Eigenschaften pflegst du einmal, jede Artikel-Variante dieses Herp-Artikels übernimmt sie."
+  A Variant is a concrete, reorderable version of a product with its own SKU - e.g. "T-shirt red, M". It freezes selected property values; anything left open is filled per order.: Eine Artikel-Variante ist eine konkrete, nachbestellbare Ausführung eines Herp-Artikels mit eigener Herp-Artikelnummer, z. B. „T-Shirt rot, M“. Sie legt ausgewählte Eigenschaftswerte fest, alles Offene wird je Bestellung ausgefüllt.
+  A packaging unit and how an ordered quantity is rounded to it, on the variants.: Eine Verpackungseinheit und wie eine bestellte Menge auf sie gerundet wird, an den Artikel-Varianten.
+  A postal address used by customers for shipping and billing.: Eine Postanschrift, die Kunden für Versand und Rechnung nutzen.
+  A product type with its shared properties and the products of this type: Ein Artikel-Typ mit seinen gemeinsamen Eigenschaften und den Herp-Artikeln dieses Typs
+  A tax class: Eine Umsatzsteuerkategorie
+  Actions: Aktionen
+  Active: Aktiv
+  Activity: Aktivität
+  Add: Hinzufügen
+  Address: Adresse
+  Address Layout: Adress-Layout
+  Address Reference Display: Adressverweis-Anzeige
+  Address Reference Input: Adressverweis-Eingabe
+  Address Reference Select: Adressverweis-Auswahl
+  Address addition: Adresszusatz
+  Address details and the customers using it: Adressdaten und die Kunden, die sie nutzen
+  Addresses: Adressen
+  All actions done with a product and its variants: Alle Aktionen an einem Herp-Artikel und seinen Artikel-Varianten
+  All actions done with a variant: Alle Aktionen an einer Artikel-Variante
+  All active customers: Alle aktiven Kunden
+  All infos of a product (catalog article) in one place: Alle Infos eines Herp-Artikels (Katalogartikel) an einem Ort
+  Allow partial packaging units: Angebrochene Verpackungseinheiten erlauben
+  Article Roles: Rollen
+  Article Weight: Gewicht
+  Article infos: Artikelinfos
+  Articles: Artikel
+  Assortment control - empty means available in all tenants. A variant without own values inherits the product's.: Sortimentssteuerung — leer bedeutet in allen Mandanten verfügbar. Eine Artikel-Variante ohne eigene Werte erbt die des Herp-Artikels.
+  Available in tenants: Verfügbar in Mandanten
+  Categories that define shared product properties: Kategorien, die gemeinsame Artikeleigenschaften festlegen
+  Category: Kategorie
+  City: Ort
+  Code: Code
+  Compact list of the products of a product type, filtered by contentId: Kompakte Liste der Herp-Artikel eines Artikel-Typs, gefiltert nach contentId
+  Compact list of the variants of a product, filtered by contentId: Kompakte Liste der Artikel-Varianten eines Herp-Artikels, gefiltert nach contentId
+  Compact search result row for product types: Kompakte Suchergebnis-Zeile für Artikel-Typen
+  Compact search result row for products: Kompakte Suchergebnis-Zeile für Herp-Artikel
+  Compact search result row for variants: Kompakte Suchergebnis-Zeile für Artikel-Varianten
+  Company: Unternehmen
+  Configuration: Konfiguration
+  Contract prices: Vertragspreise
+  Country: Land
+  Customer: Kunde
+  Customer Addresses List: Adressliste des Kunden
+  Customer Header Logo: Kunden-Logo in der Kopfzeile
+  Customer Header Type: Kundenart in der Kopfzeile
+  Customer Layout: Kunden-Layout
+  Customer Manager: BetreuerInn
+  Customer Name: Kundenname
+  Customer Number: Kundennummer
+  Customer Reference Display: Kundenverweis-Anzeige
+  Customer SKU: Kunden-Artikelnummer
+  Customer Type: Kundentyp
+  Customers: Kunden
+  Customers & usage: Kunden & Verwendung
+  Customers List: Kunden
+  Customers with their addresses and contact data, with their forms, lists and detail pages.: Kunden mit ihren Adressen und Kontaktdaten, mit ihren Formularen, Listen und Detailseiten.
+  Default Billing Address: Standard-Rechnungsadresse
+  Default Shipping Address: Standard Lieferadresse
+  Delete: Löschen
+  Description: Beschreibung
+  Description Intern Markdown: Interne Beschreibung (Markdown)
+  Description Intern Markdown Display: Interne Beschreibung (Markdown-Anzeige)
+  Internal information: Interne Informationen
+  Internal notes on the product or variant, for the staff only. Plain text over several lines.: Interne Hinweise zum Herp-Artikel oder zur Artikel-Variante, nur für die Mitarbeiter. Text über mehrere Zeilen.
+  What the variant is, in a few lines, shown under its title. Plain text over several lines.: Was die Artikel-Variante ist, in wenigen Zeilen, unter ihrem Titel. Text über mehrere Zeilen.
+  Variant Text Input: Mehrzeiliger Text
+  Displays small infos about customer in referenced content: Zeigt kurze Infos zum Kunden in verknüpften Inhalten
+  Draft: Entwurf
+  Duplicate: Duplizieren
+  E-Mail: E-Mail
+  Edit: Bearbeiten
+  Enumeration Default Display: Standardanzeige für Auswahlwerte
+  File gallery: Dateigalerie
+  General: Allgemein
+  General & contact: Allgemein & Kontakt
+  How an ordered quantity that is not a multiple of the packaging unit is handled.: Wie eine Bestellmenge behandelt wird, die kein Vielfaches der Verpackungseinheit ist.
+  Inactive: Inaktiv
+  Label: Bezeichnung
+  Latest inquiries: Letzten Anfragen
+  Latest orders: Letzten Bestellungen
+  Lifecycle: Lebenszyklus
+  List all tax classes: Alle Umsatzsteuerkategorien auflisten
+  List of all customers: Liste aller Kunden
+  List of all product variants: Liste aller Artikel-Varianten
+  List of all products (catalog articles): Liste aller Herp-Artikel (Katalogartikel)
+  Logo: Logo
+  Manage Masterdata: Verwalte Stammdaten
+  Manage the masterdata: Stammdaten verwalten
+  Masterdata: Stammdaten
+  Masterdata › Articles: Stammdaten › Artikel
+  Minimum Order Quantity: Mindestbestellmenge
+  Name: Name
+  Packaging: Verpackung
+  Packaging Rounding: Rundung Verpackungseinheit
+  Packaging Unit: Verpackungseinheit
+  Phase-out: Auslaufend
+  Phone: Telefon
+  Preview Image: Vorschaubild
+  Price: Preis
+  Pricing: Preise
+  Private: Privat
+  Product: Herp-Artikel
+  Product & variation: Produkt & Variation
+  Product List: Herp-Artikel
+  Product Reference Display: Herp-Artikel-Verweisanzeige
+  Product Reference Input: Herp-Artikel-Verweiseingabe
+  Product Search Result: Suchergebnis Herp-Artikel
+  Product Type: Artikel-Typ
+  Product Type Layout: Artikel-Typ-Layout
+  Product Type Reference Input: Artikel-Typ-Verweiseingabe
+  Product Type Search Result: Suchergebnis Artikel-Typ
+  Product Type Specifications Manager: Spezifikationen des Artikel-Typs verwalten
+  Product Type Variation Properties Manager: Variationseigenschaften des Artikel-Typs verwalten
+  Product Types: Artikel-Typen
+  Product type: Artikel-Typ
+  Production: Produktion
+  Productmanagement: Artikelverwaltung
+  Products: Herp-Artikel
+  Products Form: Herp-Artikel-Formular
+  Products of Type: Herp-Artikel des Typs
+  Products with their variants, product types and tax classes, with their forms, lists and detail pages.: Herp-Artikel mit ihren Artikel-Varianten, Artikel-Typen und Umsatzsteuerkategorien, mit ihren Formularen, Listen und Detailseiten.
+  Properties: Eigenschaften
+  Purchase: Einkauf
+  Record: Datensatz
+  Record Layout: Datensatz-Layout
+  Reference Text: Verweistext
+  Reference User Display: Benutzerverweis-Anzeige
+  Relative date: Relatives Datum
+  Role: Rolle
+  Round up to full packaging units: Auf volle Verpackungseinheiten aufrunden
+  SKU: Herp-Artikelnummer
+  Sale: Verkauf
+  Search Result Layout: Suchergebnis-Layout
+  Serial as caption: Laufende Nummer als Untertitel
+  Short product abbreviation used in variant SKUs (e.g. ALU3).: Kurzes Kürzel des Herp-Artikels, das in den Herp-Artikelnummern seiner Artikel-Varianten verwendet wird (z. B. ALU3).
+  Short slug used as the SKU prefix for articles of this type (e.g. SCH, TEX).: Kurzes Kürzel, das als Präfix der Herp-Artikelnummern dieses Artikel-Typs dient (z. B. SCH, TEX).
+  Show: Anzeigen
+  Specifications: Spezifikationen
+  Specifications Manager: Spezifikationen verwalten
+  Specifications this variant already fixes - e.g. a repeat customer article with a fixed size and print file. Anything left empty is specified per order.: Spezifikationen, die diese Artikel-Variante bereits festlegt - z. B. ein wiederkehrender Kundenartikel mit fester Größe und Druckdatei. Alles, was leer bleibt, wird je Bestellung festgelegt.
+  Stock: Lager
+  Stock-keeping-unit from the customer: Artikelnummer des Kunden
+  Stores customer details like contact persons or addresses for shipping and billing.: Speichert Kundendaten wie Ansprechpartner oder Adressen für Versand und Rechnung.
+  Street: Straße
+  Streetnumber: Hausnummer
+  String Default Display: Standardanzeige für Text
+  String without label: Text ohne Beschriftung
+  Tags Display Widget: Schlagwort-Anzeige
+  Tags widget: Schlagwort-Widget
+  Tax Class: Umsatzsteuerkategorie
+  Tax Classes: Umsatzsteuerkategorien
+  Tax class: Umsatzsteuerkategorie
+  "Tax classes an article belongs to (standard rate, reduced rate, exempt). A class carries no rate: the rate follows from the class, the customer and the date, and is set where prices are resolved.": "Umsatzsteuerkategorien, zu denen ein Artikel gehört (Regelsatz, ermäßigter Satz, steuerfrei). Eine Kategorie trägt keinen Satz: Der Satz ergibt sich aus Kategorie, Kunde und Datum und wird bei der Preisfindung gesetzt."
+  Technical Term: Technische Bezeichnung
+  Tenant: Mandant
+  Text & Information: Text & Information
+  The article's tax class. The rate itself follows from class × customer tax scheme × document date and is frozen on the document position.: Die Umsatzsteuerkategorie des Artikels. Der Satz selbst ergibt sich aus Kategorie × Steuerschema des Kunden × Belegdatum und wird an der Belegposition eingefroren.
+  The category this product belongs to - it contributes its properties to this product.: Die Kategorie, zu der dieser Herp-Artikel gehört — sie steuert ihre Eigenschaften zu diesem Herp-Artikel bei.
+  The customer's VAT identification number (USt-IdNr.). A business with an EU billing address and a VAT id is taxed under reverse charge — the tax scheme workflow reads it.: Die Umsatzsteuer-Identifikationsnummer des Kunden. Ein Unternehmen mit EU-Rechnungsadresse und USt-IdNr. wird per Reverse Charge besteuert – der Steuerschema-Workflow liest sie.
+  The customer's logo, shown beside the name in the header of the customer page.: Das Logo des Kunden, neben dem Namen im Kopf der Kundenseite.
+  The properties specified per order - e.g. width, height or the print file. They configure a single item, they do not create a new article.: Die Eigenschaften, die je Bestellung festgelegt werden - z. B. Breite, Höhe oder die Druckdatei. Sie konfigurieren ein einzelnes Stück, sie erzeugen keinen neuen Artikel.
+  The properties specified per order across this whole category - every product of the type inherits them.: Die Eigenschaften, die in dieser gesamten Kategorie je Bestellung festgelegt werden - jedes Herp-Artikel des Typs erbt sie.
+  The properties that distinguish the variants of this product - e.g. material, colour or size. A variant freezes them; they are what makes it its own article.: Die Eigenschaften, die die Artikel-Varianten dieses Herp-Artikels unterscheiden - z. B. Material, Farbe oder Größe. Eine Artikel-Variante friert sie ein; sie machen sie zum eigenen Artikel.
+  The properties that distinguish variants across this whole category - every product of the type inherits them.: Die Eigenschaften, die in dieser gesamten Kategorie Artikel-Varianten unterscheiden - jedes Herp-Artikel des Typs erbt sie.
+  The variation properties this variant freezes - they are what makes it its own article.: Die Variationseigenschaften, die diese Artikel-Variante einfriert - sie machen sie zum eigenen Artikel.
+  Timeline of customer actions: Zeitleiste der Kundenaktionen
+  Title: Titel
+  Unit: Einheit
+  VAT id: USt-IdNr.
+  Variant: Variante
+  Variant Header Lifecycle: Lebenszyklus der Artikel-Variante in der Kopfzeile
+  Variant Header Picture: Bild der Artikel-Variante in der Kopfzeile
+  Variant Header Roles: Rollen der Artikel-Variante in der Kopfzeile
+  Variant List: Artikel-Varianten
+  Variant Search Result: Suchergebnis Artikel-Variante
+  Variant Specification Values Input: Eingabe der Spezifikationswerte der Artikel-Variante
+  Variant Variation Values Input: Eingabe der Variationswerte der Artikel-Variante
+  Variants: Artikel-Varianten
+  Variants Layout: Artikel-Varianten-Layout
+  Variants of Product: Artikel-Varianten des Herp-Artikels
+  Variation: Variation
+  Variation Properties Manager: Variationseigenschaften verwalten
+  Variation properties: Variationseigenschaften
+  Version history and comments of a product type: Versionsverlauf und Kommentare eines Artikel-Typs
+  Version history and comments of a tax class: Versionsverlauf und Kommentare einer Umsatzsteuerkategorie
+  Version history and comments of an address: Versionsverlauf und Kommentare einer Adresse
+  Website: Website
+  What belongs to this class, e.g. "standard rate — most goods and services".: Was unter diese Kategorie fällt, z. B. „Regelsatz – die meisten Waren und Dienstleistungen“.
+  Zip-Code: Postleitzahl
+  c/o, department or building — printed between the name and the street.: c/o, Abteilung oder Gebäude – wird zwischen Name und Straße gedruckt.

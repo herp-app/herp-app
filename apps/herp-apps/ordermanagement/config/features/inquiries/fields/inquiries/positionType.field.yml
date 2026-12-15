@@ -1,0 +1,14 @@
+_hid: Field__enumeration.6a3a5cd1b4d97a00776177f7
+type: field
+fieldType: enumeration
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: type
+label: Type
+optional: false
+items:
+  primary: Primary
+  alternate: Alternate
+  optional: Optional
+description: Position Type
+defaultValue: primary

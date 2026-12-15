@@ -1,0 +1,49 @@
+_hid: Form.62714af26379ea4a9b767215
+type: form
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: inquiryFormCardEdit
+label: Inquiry Sidebar
+entity: Entity.61792222015f7da911f94c6e
+layouts:
+  - layout: Layout.6a3128293f9e53c1016ed115
+    slots:
+      - _hid: Item.6aff1259b92193ca379c992c
+        slotId: main
+        element:
+          field:
+            fieldReference: Field__string.6278e9e7577d524aeb1675f8
+      - _hid: Item.6aff1259b92193ca379c992d
+        slotId: main
+        element:
+          field:
+            fieldReference: Field__reference.627a1b260c2676197e2f7bf0
+      - _hid: Item.6aff1259b92193ca379c9930
+        slotId: main
+        element:
+          field:
+            fieldReference: Field__string.61795737345c96c36ab5d009
+      - _hid: Item.6aff1259b92193ca379c9931
+        slotId: main
+        element:
+          field:
+            fieldReference: Field__date.6075958f7f15687dd627c75e
+      - _hid: Item.6aff1259b92193ca379c9932
+        slotId: main
+        element:
+          field:
+            fieldReference: Field__multiple.627a1b7d38b056daf92f3d15
+      - _hid: Item.6aff1259b92193ca379c9933
+        slotId: main
+        element:
+          field:
+            fieldReference: Field__dateOnly.617916fb9dd3f7a3cb4bc6a0
+      - _hid: Item.6aff1259b92193ca379c9939
+        slotId: timeline
+        element:
+          timeline:
+            timelineReference: Timeline.6a2bd1ae1fdd9b45697655c9
+      - _hid: Item.6b041e666bc3c65103a95227
+        slotId: rail-section
+        element:
+          workflowActions: {}

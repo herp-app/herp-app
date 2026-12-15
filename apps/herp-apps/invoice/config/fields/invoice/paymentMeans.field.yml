@@ -1,0 +1,27 @@
+_hid: Field__enumeration.6b1670c073c9bae34901e924
+type: field
+fieldType: enumeration
+bundle: Bundle.6b166fc79df068864b25f42b
+name: paymentMeans
+label: Payment means
+optional: true
+items:
+  sepaCreditTransfer:
+    label: SEPA credit transfer
+    color: primary
+  sepaDirectDebit:
+    label: SEPA direct debit
+    color: secondary
+  creditTransfer:
+    label: Credit transfer
+    color: primary
+  cash:
+    label: Cash
+    color: grey
+  bankCard:
+    label: Bank card
+    color: grey
+  creditCard:
+    label: Credit card
+    color: grey
+defaultValue: sepaCreditTransfer

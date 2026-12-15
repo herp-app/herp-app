@@ -18,7 +18,7 @@ import styles from './MenuDesignerLists.module.css';
 /**
  * @file Sortable persona list of the menu designer. Each persona shows in its colour, the same token
  * colour the persona switcher uses (`personaColorValue`, the avatar through `chipColorOf`). Built on
- * the kit List (handover 10.10); a menu item dragged over a persona outlines it.
+ * the kit List; a menu item dragged over a persona outlines it.
  */
 
 function SortablePersonaItem({ persona }: { persona: IPersona }) {

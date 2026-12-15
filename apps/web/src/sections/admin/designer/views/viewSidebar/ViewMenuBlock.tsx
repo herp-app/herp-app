@@ -6,7 +6,7 @@ import MenuQuickCreate from '../../menus/MenuQuickCreate';
 import outer from "../../../../../ui/spacing/outerSpacing.module.css";
 import panel from '../../_shared/panel/DesignerPanel.module.css';
 
-/** @file The view designer's block of the view's navigation entry (herp-ui, handover 10.10). */
+/** @file The view designer's block of the view's navigation entry (herp-ui). */
 
 /**
  * Inline create-menu-entry block. Lives directly above `ActionsList` so

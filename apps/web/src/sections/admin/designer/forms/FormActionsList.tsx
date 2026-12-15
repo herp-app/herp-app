@@ -10,7 +10,7 @@ import styles from './FormActionsList.module.css';
 
 /**
  * @file Header-action editor of the form designer: the built-in save buttons and the custom action
- * menus in one sortable list. Built on herp-ui (handover 10.10).
+ * menus in one sortable list. Built on herp-ui.
  */
 
 const BUILTINS = ['save', 'saveBack'] as const;

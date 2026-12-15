@@ -5,7 +5,7 @@ import styles from './ScopedSectionActions.module.css';
 /**
  * @file Local portal target for section header actions, so an embedded view
  * shows its action buttons above itself and not in the host's header. The anchor row is a CSS
- * module class; `anchorClassName` adds the caller's layout (herp-ui, handover 10.10).
+ * module class; `anchorClassName` adds the caller's layout (herp-ui).
  */
 
 /**

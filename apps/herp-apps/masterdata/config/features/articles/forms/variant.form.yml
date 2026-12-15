@@ -1,0 +1,143 @@
+_hid: Form.6124a85a758748d6ebe9fe83
+type: form
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a076cf6972be86c1c73e
+name: variantsList
+label: Variants
+headerTitle: '{{context(formValues:/title)}}'
+defaultLabelPlacement: left
+entity: Entity.6124a5058788c5b5028d3391
+layouts:
+  - layout: Layout.6a54c0b1883611bc5ceac441
+    slots:
+      - slotId: top
+        _hid: Item.6aff1259b92193ca379c98c7
+        element:
+          field:
+            fieldReference: Field__serial.6124a54b8788c5b5028d34a1
+      - slotId: top
+        _hid: Item.6aff1259b92193ca379c98c9
+        element:
+          field:
+            fieldReference: Field__string.6124a6668788c5b5028d39b3
+      - slotId: top
+        _hid: Item.6aff1259b92193ca379c98ca
+        element:
+          field:
+            fieldReference: Field__measure.6a8ff6eb16c33b1e15ffa3f0
+      - slotId: top
+        _hid: Item.6aff1259b92193ca379c98cb
+        element:
+          field:
+            fieldReference: Field__reference.6374caa077ff6e3a82181564
+      - slotId: top
+        _hid: Item.6aff1259b92193ca379c98cc
+        element:
+          field:
+            fieldReference: Field__measure.6a8ff6ea72d60025a4c5a555
+      - slotId: top
+        _hid: Item.6aff1259b92193ca379c98cd
+        element:
+          field:
+            fieldReference: Field__enumeration.6a8ff6e9e363c5351be7906b
+      - slotId: top
+        _hid: Item.6aff1259b92193ca379c98ce
+        element:
+          field:
+            fieldReference: Field__multiple.6a8ff6ea62bed30b3198b47a
+      - slotId: general
+        _hid: Item.6aff1259b92193ca379c98cf
+        element:
+          field:
+            fieldReference: Field__string.6124a6248788c5b5028d3931
+      - slotId: general
+        _hid: Item.6b181f398a138e8aeccfbd14
+        element:
+          field:
+            fieldReference: Field__string.6b181f39930b0057e4756b45
+      - slotId: general
+        _hid: Item.6aff1259b92193ca379c98d0
+        element:
+          field:
+            fieldReference: Field__reference.61f29df17afd9f0d7c938638
+      - slotId: general
+        _hid: Item.6aff1259b92193ca379c98d1
+        element:
+          field:
+            fieldReference: Field__asset.6a4bc896555f9dad1811aedd
+      - slotId: general
+        _hid: Item.6aff1259b92193ca379c98d2
+        element:
+          field:
+            fieldReference: Field__dynamicDocumentValues.6a86d6ffab4b39709823fa66
+      - slotId: general
+        _hid: Item.6aff1259b92193ca379c98d3
+        element:
+          field:
+            fieldReference: Field__dynamicDocumentValues.6a86d6ff6d9051b729831d04
+      - slotId: general
+        _hid: Item.6aff1259b92193ca379c98d4
+        element:
+          field:
+            fieldReference: Field__enumeration.6a8ff6ebd1d6d06bbe9f29ad
+      - slotId: text
+        _hid: Item.6aff1259b92193ca379c98d5
+        element:
+          field:
+            fieldReference: Field__string.6124a77d758748d6ebe9fd65
+      - slotId: metadata
+        _hid: Item.6aff1259b92193ca379c98e3
+        element:
+          field:
+            fieldReference: Field__multiple.6a869356ace9a831b82beb77
+      - slotId: metadata
+        _hid: Item.6aff1259b92193ca379c98e5
+        element:
+          field:
+            fieldReference: Field__reference.607599f7fab2fd835017bd59
+      - slotId: metadata
+        _hid: Item.6aff1259b92193ca379c98e6
+        element:
+          field:
+            fieldReference: Field__date.60759a42b274fe83b67b6671
+      - slotId: metadata
+        _hid: Item.6aff1259b92193ca379c98e7
+        element:
+          field:
+            fieldReference: Field__reference.6075957b7867c07d94d7c841
+      - slotId: metadata
+        _hid: Item.6aff1259b92193ca379c98e8
+        element:
+          field:
+            fieldReference: Field__date.6075958f7f15687dd627c75e
+      - slotId: timeline
+        _hid: Item.6aff1259b92193ca379c98e9
+        element:
+          timeline:
+            timelineReference: Timeline.6a54bec4883611bc5cea7117
+      - slotId: actions
+        _hid: Item.6b041f5eae40338dba83d262
+        # The record's workflows: every menu trigger of this entity the user may start, as buttons.
+        # Labels, order and tooltips are set at the workflows' start nodes.
+        element:
+          workflowActions: {}
+    visibilityGroups:
+      - name: vk
+        filter: '{"_hid":"","fields":{"roles":{"$in":["sale"]}}}'
+        members:
+          - fieldset-2
+          - fieldset-contract-prices
+      - name: ek
+        filter: '{"_hid":"","fields":{"roles":{"$in":["purchase"]}}}'
+        members:
+          - fieldset-purchase
+      - name: produktion
+        filter: '{"_hid":"","fields":{"roles":{"$in":["production"]}}}'
+        members:
+          - fieldset-production
+actions:
+  - Menu.6a9fdd9cf841b133b9285274
+actionLayout:
+  - Menu.6a9fdd9cf841b133b9285274
+  - save
+  - saveBack

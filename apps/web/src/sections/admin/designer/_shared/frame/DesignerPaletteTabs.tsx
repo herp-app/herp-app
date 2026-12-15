@@ -8,7 +8,7 @@ import { DeleteDropZone } from './DeleteDropZone';
 import styles from './DesignerFrame.module.css';
 
 /**
- * @file The left palette of the form, display and dashboard designers on herp-ui (handover 10.10):
+ * @file The left palette of the form, display and dashboard designers on herp-ui:
  * the resizable palette panel with two tabs — the designer's own list (fields, elements) and the
  * layout elements — and the delete drop zone at its foot. While a layout template is chosen the
  * layout tab says the structure is locked, with a link to the layout chooser.

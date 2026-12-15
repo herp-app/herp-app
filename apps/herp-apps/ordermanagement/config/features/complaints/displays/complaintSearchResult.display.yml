@@ -1,0 +1,37 @@
+_hid: Display.6a9fdd9b79de740688e39bf8
+type: display
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a0776092132a80f3ed3e
+name: complaintSearchResult
+label: Complaint Search Result
+description: Compact search result row for complaints
+entity: Entity.65786f296fb110cc574396be
+layouts:
+  - layout: Layout.6a3014754d3a960faf1c9cf3
+    slots:
+      - slotId: top
+        _hid: Item.6aff1259b92193ca379c9c9f
+        element:
+          field:
+            fieldReference: Field__string.65786fb76fb110cc5743b2a6
+        widget: FieldWidget.6aff1eea63129ee251777040
+      - slotId: left
+        _hid: Item.6aff1259b92193ca379c9ca0
+        element:
+          field:
+            fieldReference: Field__reference.65786fb76fb110cc5743b397
+      - slotId: middle
+        _hid: Item.6aff1259b92193ca379c9ca1
+        element:
+          field:
+            fieldReference: Field__dateOnly.65d32b0c5a1425ce001a7cef
+      - slotId: middle
+        _hid: Item.6aff1259b92193ca379c9ca2
+        element:
+          field:
+            fieldReference: Field__reference.65d31b730d577ff0ad25b70e
+      - slotId: right
+        _hid: Item.6aff1259b92193ca379c9ca3
+        element:
+          field:
+            fieldReference: Field__boolean.65d32b282eb49d6c709c9bc0

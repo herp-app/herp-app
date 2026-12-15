@@ -1,0 +1,29 @@
+# One rate of the VAT breakdown: category, rate, taxable amount and VAT side by side.
+_hid: FieldWidget.6b19638296399e3c684a74e3
+type: fieldWidget
+bundle: Bundle.6b166fc79df068864b25f42b
+name: invoiceTaxBreakdownRowDisplay
+label: VAT breakdown row
+forField: Field__document.6b1670c65c10376d918e0aae
+widgetType: FieldWidgetType.627ccec6bfd48e67365264fe
+configuration:
+  displayLabel: disable
+  layout:
+    layout: Layout.6b19637e756d47f01693ead6
+    slots:
+      - slotId: sums
+        element:
+          field:
+            fieldReference: Field__enumeration.6b1670b9f4df1dc775aef9fb
+      - slotId: sums
+        element:
+          field:
+            fieldReference: Field__percentage.6b1670b9236afd3278e7f001
+      - slotId: sums
+        element:
+          field:
+            fieldReference: Field__measure.6b1670c68a0f9c0a7642bb93
+      - slotId: sums
+        element:
+          field:
+            fieldReference: Field__measure.6b1670c6f4386bf8099e723c

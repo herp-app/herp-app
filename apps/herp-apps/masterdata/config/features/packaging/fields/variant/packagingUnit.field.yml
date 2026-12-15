@@ -1,0 +1,12 @@
+_hid: Field__measure.6a8ff6ec0f7f8cb5e6425c9e
+type: field
+fieldType: measure
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a076454f702e5f6da15b
+name: packagingUnit
+label: Packaging Unit
+optional: true
+options:
+  dimension: count
+  units:
+    - piece

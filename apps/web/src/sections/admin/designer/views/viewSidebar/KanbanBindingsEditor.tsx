@@ -6,7 +6,7 @@ import { getHid } from '../../../../../utils/helper';
 import DisplayChooser from '../../displays/DisplayChooser';
 import panel from '../../_shared/panel/DesignerPanel.module.css';
 
-/** @file The kanban view's card display and sidebar edit form (herp-ui, handover 10.10). */
+/** @file The kanban view's card display and sidebar edit form (herp-ui). */
 
 interface PickableResource { _hid: IValues['_hid']; label?: string; name?: string; bundle?: unknown; entity?: unknown }
 

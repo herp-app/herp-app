@@ -17,7 +17,7 @@ import styles from './ViewsListView.module.css';
 /**
  * @file Admin listing of all views as cards, each naming its view type and opening the view
  * designer. The name of the view type comes from the view type registry (viewTypeDesigner.ts)
- * and is translated. The cards are native buttons (herp-ui, handover 10.10).
+ * and is translated. The cards are native buttons (herp-ui).
  */
 
 interface ViewListResponse {

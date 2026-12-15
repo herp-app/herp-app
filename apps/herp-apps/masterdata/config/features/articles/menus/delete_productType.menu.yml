@@ -1,0 +1,12 @@
+_hid: Menu.6a86e7a4de70011285a85b1d
+type: menu
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a076cf6972be86c1c73e
+name: delete_productType
+label: Delete
+icon: delete
+parent: Menu.6a86e7a31f6c1e57bc4c6334
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_delete.6a86e7a4b63fef97641947cd
+  delete: Entity.6a86e6eaf16e0b520b0471a8

@@ -8,7 +8,7 @@ bundle: Bundle.6aaceb5a06354c0158ed3599
 
 # The version the core compares against what is installed: it decides whether an update is pending
 # and which migrations that update covers. Raise it in the same commit that adds the release notes.
-version: 0.5.0
+version: 0.6.1
 
 # What the app asks to be allowed to do. Deliberately short: the RECORD a document is about arrives
 # as a node input from the workflow's fetch node, loaded with the identity of the user who triggered

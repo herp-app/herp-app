@@ -13,6 +13,12 @@ import { referenceTargetsFor } from "./registry";
  * appear in YAML lists/positions that aren't declared in the runtime *Schema.ts
  * files — e.g. layout `slots[].element`, form `layouts[]`, or top-level
  * universal keys like `bundle:` and `feature:`.
+ *
+ * Most keys are matched by name alone, at any depth. `bundle` and `feature` name
+ * the unit of a document, so they are references only at its top level and in a
+ * `requires` entry (`at`). Elsewhere they are plain keys, e.g. a field named
+ * feature in the `fields` of an entity. Callers that know the key path of the
+ * position pass it, see `yamlPath.ts`.
  */
 
 export interface RefRule {
@@ -22,13 +28,22 @@ export interface RefRule {
     target: string;
     /** Optional restriction on the enclosing config type (raw lowercase yaml `type:` value). */
     inConfigType?: string;
+    /**
+     * The only positions where the key is a reference, as the keys that enclose it (`[]` = the top
+     * level of a document, `["requires", "items"]` = an entry of `requires`). Absent: any depth.
+     * At any other position the key is no reference, also not by the extracted schema.
+     */
+    at?: ReadonlyArray<ReadonlyArray<string>>;
 }
 
+/** Where a key that names the unit of a document is a reference: the top level and a `requires` entry. */
+const UNIT_KEY_POSITIONS: ReadonlyArray<ReadonlyArray<string>> = [[], ["requires", "items"]];
+
 export const REFERENCE_RULES: RefRule[] = [
-    // Universal — every config that has a bundle: line points to a Bundle.
-    { key: "bundle", target: "Bundle" },
+    // Universal — every config that has a bundle: line points to a Bundle (also in a `requires` entry).
+    { key: "bundle", target: "Bundle", at: UNIT_KEY_POSITIONS },
     // Universal — a feature: line names the Feature a config belongs to (also in a `requires` entry).
-    { key: "feature", target: "Feature" },
+    { key: "feature", target: "Feature", at: UNIT_KEY_POSITIONS },
 
     // Entity references
     { key: "entity", target: "Entity", inConfigType: "form" },
@@ -61,15 +76,26 @@ export const REFERENCE_RULES: RefRule[] = [
 ];
 
 /**
+ * Whether `key` may be a reference at `path` (the keys that enclose it): false only for a key whose
+ * rule lists its positions (`at`) when `path` is none of them.
+ */
+export function referenceKeyHoldsAt(key: string, path: ReadonlyArray<string>): boolean {
+    const positions = REFERENCE_RULES.find((rule) => rule.key === key && rule.at)?.at;
+    return !positions || positions.some((position) => position.length === path.length && position.every((step, i) => step === path[i]));
+}
+
+/**
  * Looks up the target type for a given yaml key in a given config type.
- * Returns undefined if no rule matches.
+ * Returns undefined if no rule matches, or when `path` (the keys that
+ * enclose the key, if the caller knows them) is no position of the key.
  *
  * Resolution order:
  *   1. extracted schema (top-level + FieldBlock-nested keys)
  *   2. config-type-scoped hand-curated rule
  *   3. generic hand-curated rule
  */
-export function resolveTargetType(key: string, configType: string | undefined): string | undefined {
+export function resolveTargetType(key: string, configType: string | undefined, path?: ReadonlyArray<string>): string | undefined {
+    if (path && !referenceKeyHoldsAt(key, path)) return undefined;
     if (configType) {
         const fromSchema = referenceTargetsFor(configType, key);
         if (fromSchema && fromSchema.length > 0) return fromSchema[0];
@@ -83,9 +109,11 @@ export function resolveTargetType(key: string, configType: string | undefined): 
 /**
  * Returns every accepted target type for `<key>` in `<configType>`. Useful for
  * the diagnostics provider, which needs to accept any of multiple targets
- * (e.g. menu.action.link can be Entity, Form, or View).
+ * (e.g. menu.action.link can be Entity, Form, or View). Empty when `path`
+ * is no position of the key, like `resolveTargetType`.
  */
-export function resolveAllTargetTypes(key: string, configType: string | undefined): string[] {
+export function resolveAllTargetTypes(key: string, configType: string | undefined, path?: ReadonlyArray<string>): string[] {
+    if (path && !referenceKeyHoldsAt(key, path)) return [];
     const out: string[] = [];
     if (configType) {
         const fromSchema = referenceTargetsFor(configType, key);

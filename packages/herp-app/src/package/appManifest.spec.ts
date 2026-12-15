@@ -6,9 +6,9 @@ import { configurationPathOf } from "herp-types/app";
 import { loadAppDocs, loadInstallationData, loadReleaseImages, loadAppIcon, readManifest } from "./appManifest.js";
 
 /**
- * @file Specs of reading an app's manifest and what it delivers at install (folders, migrations,
- * permissions, the actAsUser request, the public api request, icon and release images), and of the
- * readme and documentation it answers on `GET /install/docs` (loadAppDocs).
+ * @file Specs of reading an app's manifest and what it delivers at install (folders, migrations and
+ * the feature they name, permissions, the actAsUser request, the public api request, icon and
+ * release images), and of the readme and documentation it answers on `GET /install/docs` (loadAppDocs).
  *
  * The manifest is what an app *is*, so this is written against real files in a temp directory:
  * the whole point of the file is that it can be read without a build, and a mocked filesystem would
@@ -522,6 +522,114 @@ describe("appManifest", () => {
                 { version: '1.0.0', notes: 'from the manifest' },
                 { version: '1.1.0', notes: '# 1.1.0' },
             ]);
+        });
+    });
+
+
+    // A migration of a feature runs only where the feature is installed, so `feature` must name a
+    // feature yml of the package in the migration's bundle. The core refuses a wrong one at the
+    // operator's install. The author hears about it at their own startup instead.
+    describe("the feature of an app migration", () => {
+
+        const BUNDLE_YML = 'type: bundle\n_hid: Bundle.691304f599c1f62ba23b1d61\nname: shipping\nlabel: Shipping\n';
+        const BILLING = 'Feature.6b12a0766f38c5e88040e87a';
+        const FEATURE_YML = `type: feature\n_hid: ${BILLING}\nbundle: Bundle.691304f599c1f62ba23b1d61\nname: billing\nlabel: Billing\n`;
+        const migration = (feature: string, operations = 'operations: []', bundle = 'shipping'): string =>
+            `bundle: ${bundle}\nversion: 1.1.0\nfeature: ${feature}\n${operations}\n`;
+
+        it("takes a migration that names a feature of the package in its bundle", () => {
+            const workdir = appFolder({
+                'manifest.yml': MANIFEST,
+                'config/shipping.bundle.yml': BUNDLE_YML,
+                'config/features/billing/billing.feature.yml': FEATURE_YML,
+                'migrations/0001__billing.migration.yml': migration(BILLING),
+            });
+
+            const data = loadInstallationData(readManifest(workdir), workdir);
+
+            expect(data.migrations?.[0]).toMatchObject({ bundle: 'shipping', feature: BILLING });
+        });
+
+
+        // The bundle yml may already lie on the instance. Without it the package cannot say the
+        // name of the feature's bundle, and the core checks that against the instance.
+        it("takes it without the bundle yml in the package", () => {
+            const workdir = appFolder({
+                'manifest.yml': MANIFEST,
+                'config/features/billing/billing.feature.yml': FEATURE_YML,
+                'migrations/0001__billing.migration.yml': migration(BILLING, 'operations: []', 'anything'),
+            });
+
+            expect(() => loadInstallationData(readManifest(workdir), workdir)).not.toThrow();
+        });
+
+
+        it("stops on a feature that is no Feature hid", () => {
+            const workdir = appFolder({
+                'manifest.yml': MANIFEST,
+                'config/features/billing/billing.feature.yml': FEATURE_YML,
+                'migrations/0001__billing.migration.yml': migration('billing'),
+            });
+
+            expect(() => loadInstallationData(readManifest(workdir), workdir))
+                .toThrow(/0001__billing\.migration \(1\.1\.0\): feature "billing" is no Feature hid/);
+        });
+
+
+        it("stops on a feature no feature yml of the package holds", () => {
+            const workdir = appFolder({
+                'manifest.yml': MANIFEST,
+                'config/features/billing/billing.feature.yml': FEATURE_YML,
+                'migrations/0001__other.migration.yml': migration('Feature.6b12a0766f38c5e88040e870'),
+            });
+
+            expect(() => loadInstallationData(readManifest(workdir), workdir))
+                .toThrow(/feature Feature\.6b12a0766f38c5e88040e870 is no feature this package delivers/);
+        });
+
+
+        it("stops on a feature of another bundle than the migration's", () => {
+            const workdir = appFolder({
+                'manifest.yml': MANIFEST,
+                'config/shipping.bundle.yml': BUNDLE_YML,
+                'config/features/billing/billing.feature.yml': FEATURE_YML,
+                'migrations/0001__billing.migration.yml': migration(BILLING, 'operations: []', 'masterdata'),
+            });
+
+            expect(() => loadInstallationData(readManifest(workdir), workdir))
+                .toThrow(/feature "billing" belongs to bundle "shipping", not to "masterdata"/);
+        });
+
+
+        // The delivered configuration says what a document belongs to, and a feature is installed
+        // by the selection only. The core refuses both, so the package does too.
+        it("stops on an operation that carries feature or writes a feature", () => {
+            const carrying = appFolder({
+                'manifest.yml': MANIFEST,
+                'migrations/0001__form.migration.yml': 'bundle: shipping\nversion: 1.1.0\noperations:\n  - action: ensureForm\n    params: { bundle: shipping, name: f, feature: null }\n',
+            });
+            const writing = appFolder({
+                'manifest.yml': MANIFEST,
+                'migrations/0001__feature.migration.yml': 'bundle: shipping\nversion: 1.1.0\noperations:\n  - action: ensureFeature\n    params: { bundle: shipping, name: billing }\n',
+            });
+
+            expect(() => loadInstallationData(readManifest(carrying), carrying))
+                .toThrow(/"ensureForm" carries feature, which no app migration may ship/);
+            expect(() => loadInstallationData(readManifest(writing), writing))
+                .toThrow(/"ensureFeature" writes a feature/);
+        });
+
+
+        it("names every wrong migration at once", () => {
+            const workdir = appFolder({
+                'manifest.yml': MANIFEST,
+                'config/features/billing/billing.feature.yml': FEATURE_YML,
+                'migrations/0001__first.migration.yml': migration('first'),
+                'migrations/0002__second.migration.yml': migration('second'),
+            });
+
+            expect(() => loadInstallationData(readManifest(workdir), workdir))
+                .toThrow(/0001__first\.migration[\s\S]*0002__second\.migration/);
         });
     });
 

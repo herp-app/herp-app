@@ -17,7 +17,7 @@ interface State {
  * `componentDidCatch` provides during the same frame, so the component
  * stack lands in the console even if the boundary itself can't recover.
  *
- * @file Diagnostic error boundary of the designer canvas (herp-ui Text, handover 10.10).
+ * @file Diagnostic error boundary of the designer canvas (herp-ui Text).
  */
 export class DiagnosticBoundary extends React.Component<
     { label: string; children: React.ReactNode },

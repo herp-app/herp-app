@@ -4,9 +4,10 @@ import { fieldTypeOf } from 'herp-types';
 import { generateNewId } from '../utils/idProvider/IdProvider.js';
 import { consoleLog } from '../utils/helper.js';
 import _ from 'lodash';
-import type { ConfigOperationContext, EntityConfig, FieldConfig } from '../migrations/configOperations/types.js';
+import type { ConfigOperationContext, EntityConfig, EntityFile, FieldConfig } from '../migrations/configOperations/types.js';
 import { findBundleHid, skipsMissingTarget } from '../migrations/configOperations/helpers.js';
-import { findEntity, writeEntityBack } from '../entities/entityFiles.js';
+import { createEntityFile, findEntity, writeEntityBack } from '../entities/entityFiles.js';
+import { systemEntityOf } from '../entities/systemEntities.js';
 import { ensureStandaloneField, addFieldToEntity, FIELD_EXCLUDE_KEYS } from './fieldFiles.js';
 import SystemConfigurationService from '../configurations/SystemConfigurationService.js';
 import { deliveryModeOf, featureKeyChanges } from '../configTypes/keyRules.js';
@@ -123,6 +124,22 @@ export async function ensureField(ctx: ConfigOperationContext, params: IMigratio
 
 
 /**
+ * The file of an entity the system provides in code, made when the first field is docked into it.
+ * The file holds the identity of the entity and nothing of its own fields or settings: it is laid
+ * over the system's entity when the entities are loaded (entities/systemEntities), so what the
+ * system gives the entity stays and follows later versions of the core.
+ *
+ * @returns the new file, or null when the system provides no such entity
+ */
+async function systemEntityFile(ctx: ConfigOperationContext, name: string, bundleName: string, bundleHid: string): Promise<EntityFile | null> {
+    const system = systemEntityOf({ bundle: bundleHid, name });
+    if (!system) { return null; }
+    await createEntityFile(ctx, { name, bundleName, bundleHid, label: String(system.label ?? name), hid: String(system._hid) });
+    return findEntity(ctx, name, bundleHid);
+}
+
+
+/**
  * Dock an already-created field (referenced by hid) into an entity under a given key.
  *
  * Purely additive and idempotent: it sets exactly `entityData.fields[key]` and never touches other
@@ -137,7 +154,7 @@ export async function ensureFieldInEntity(ctx: ConfigOperationContext, params: I
     const fieldHid = String(params.field);
     const bundleHid = await findBundleHid(ctx, bundle);
 
-    const entityFile = await findEntity(ctx, entity, bundleHid);
+    const entityFile = await findEntity(ctx, entity, bundleHid) ?? await systemEntityFile(ctx, String(entity), String(bundle), bundleHid);
     if (!entityFile) {
         const problem = `Entity "${entity}" not found in bundle "${bundle}"`;
         if (skipsMissingTarget(problem)) { return; }

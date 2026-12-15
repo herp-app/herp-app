@@ -1,0 +1,7 @@
+# The WebDAV app's own bundle. The app itself runs on the system bundle (manifest.yml); this bundle
+# only holds what the app ships to herp: the folder editor of its settings and its German texts.
+_hid: Bundle.6b1914c192451faa57fbeec3
+type: bundle
+name: webdav
+label: WebDAV Access
+icon: folder_shared

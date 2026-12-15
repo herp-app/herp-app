@@ -5,7 +5,7 @@ import { getHid } from '../../../../../utils/helper';
 import DisplayChooser from '../../displays/DisplayChooser';
 import panel from '../../_shared/panel/DesignerPanel.module.css';
 
-/** @file The card list's settings in the view designer (herp-ui, handover 10.10). */
+/** @file The card list's settings in the view designer (herp-ui). */
 
 /**
  * Card-list bindings: the Display rendered on every card plus the fixed

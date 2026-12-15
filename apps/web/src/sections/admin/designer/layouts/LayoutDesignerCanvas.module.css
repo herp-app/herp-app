@@ -2,7 +2,7 @@
  * @file Styles of the layout designer canvas: the page row (layout root and sidebar rail), the
  * dashed page-area frame with its caption, the placeholder a page area leaves in place in the
  * preview (view B), and the page preview frame (header media beside a title placeholder and the
- * meta line). A target without a page area in it takes no space. Also (herp-ui, handover 10.10)
+ * meta line). A target without a page area in it takes no space. Also (herp-ui)
  * the canvas and its root box, the drop lines between elements, the grid column resize handles,
  * droppable regions (empty: dashed with a hint; a drag over them tints them), the element boxes
  * (selected, advanced mode with a type line, dragging) and the cut slot name.

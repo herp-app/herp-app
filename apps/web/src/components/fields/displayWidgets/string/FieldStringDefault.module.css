@@ -1,7 +1,7 @@
 /**
  * @file Styles of the FieldStringDefault display widget: the last characters of a value cut at
  * `maxLength` fade out towards the end (a mask, so the text keeps its own colour); in a table cell
- * the text stops after two lines.
+ * the text stops after two lines, elsewhere it keeps its line breaks.
  */
 
 .fadeOut {
@@ -14,4 +14,8 @@
     -webkit-line-clamp: 2;
     line-clamp: 2;
     overflow: hidden;
+}
+
+.lines {
+    white-space: pre-line;
 }

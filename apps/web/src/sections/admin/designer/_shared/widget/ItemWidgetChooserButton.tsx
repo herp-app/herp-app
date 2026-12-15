@@ -18,8 +18,7 @@ import styles from './WidgetChooser.module.css';
 
 /**
  * @file The widget chooser for the items of a multiple field. It shows the default widget of the
- * items field or a widget that is set only for this multiple widget. Built on herp-ui (handover
- * 10.10), with the widget chooser's styles.
+ * items field or a widget that is set only for this multiple widget. Built on herp-ui, with the widget chooser's styles.
  */
 
 /**

@@ -1,0 +1,13 @@
+# The inquiry position an order position was copied from (set by the
+# inquiry-to-order workflow), so the two documents stay traceable.
+_hid: Field__reference.6aa7ed77a4b16ab1df0a5996
+type: field
+fieldType: reference
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: sourcePosition
+label: Inquiry position
+description: The inquiry position this order position was created from.
+optional: true
+reference:
+  type: Content__ordermanagement__inquiryPosition

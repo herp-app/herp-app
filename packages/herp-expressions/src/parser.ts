@@ -16,6 +16,7 @@ import type {
 } from './types.js';
 import { decodeBase64 } from './base64.js';
 import { normalizeContextTransform } from './contextTransforms.js';
+import { parseIndexScope } from './indexScope.js';
 
 /**
  * @file Parses template strings with `{{function(args)}}` expressions into typed Expression
@@ -60,8 +61,10 @@ const expressionParsers: Record<string, (paramString: string) => Expression> = {
   },
 
   index(paramString: string): IndexExpression {
-    const [indexName, lengthStr = '0'] = paramString.split(';');
-    return { type: 'index', indexName, length: parseInt(lengthStr, 10) };
+    // Syntax: index(<name>;<length>;scope:<key>:<path>,…) — the scope is optional.
+    const [indexName, lengthStr = '0', scopeParam] = paramString.split(';');
+    const scope = parseIndexScope(scopeParam);
+    return { type: 'index', indexName, length: parseInt(lengthStr, 10), ...(scope ? { scope } : {}) };
   },
 
   parentIndex(paramString: string): ParentIndexExpression {

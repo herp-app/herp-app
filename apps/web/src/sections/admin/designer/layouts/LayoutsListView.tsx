@@ -15,7 +15,7 @@ import mini from './MiniRegion.module.css';
 /**
  * @file Admin list of the layouts: a card per layout with a mini preview of its structure
  * (regions, tabs, fieldsets, wrappers, page areas, headings, slots); system layouts are locked.
- * Built on herp-ui (handover 10.10): the cards are native buttons inside the edit menu action.
+ * Built on herp-ui: the cards are native buttons inside the edit menu action.
  */
 
 const SYSTEM_BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';

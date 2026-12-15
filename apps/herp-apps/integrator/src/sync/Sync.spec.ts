@@ -8,6 +8,31 @@ import InMemoryAdapter from "../adapter/InMemoryAdapter.js";
 import { InMemoryHerpClient } from "./InMemoryHerpClient.js";
 import { ValueFunctions } from "../transformers/valueFnc.js";
 
+/**
+ * @file Specs of the sync orchestrator: syncAll runs the tables in syncOrder (with or without
+ * workflow triggers in herp), validates the yml configs, routes herp pushes, reports progress and
+ * exports to a CSV target.
+ */
+
+/** An in-memory herp that answers after a few milliseconds, like the real api over HTTP. */
+class SlowHerpClient extends InMemoryHerpClient {
+    private async _later(): Promise<void> {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    override async list(...args: Parameters<InMemoryHerpClient["list"]>): ReturnType<InMemoryHerpClient["list"]> {
+        await this._later();
+        return super.list(...args);
+    }
+    override async create(...args: Parameters<InMemoryHerpClient["create"]>): ReturnType<InMemoryHerpClient["create"]> {
+        await this._later();
+        return super.create(...args);
+    }
+    override async update(...args: Parameters<InMemoryHerpClient["update"]>): ReturnType<InMemoryHerpClient["update"]> {
+        await this._later();
+        return super.update(...args);
+    }
+}
+
 async function withTempConfigDir(
     contents: Record<string, unknown>,
 ): Promise<{ path: string; cleanup: () => Promise<void> }> {
@@ -82,6 +107,51 @@ describe("Sync orchestrator", () => {
         expect(results[0].status).toBe("done");
         expect(results[0].processedElements).toBe(2);
 
+        await sync.dispose();
+        await cleanup();
+    });
+
+    it("syncAll without workflow triggers hands the option to every table's writes", async () => {
+        const { path, cleanup } = await withTempConfigDir({
+            "people.yml": {
+                name: "people",
+                serviceName: "csvsrc",
+                table: "PEOPLE",
+                entity: "masterdata__people",
+                syncOrder: 1,
+                sync: {
+                    toHerp: {
+                        sources: {
+                            main: {
+                                all: "SELECT * FROM PEOPLE",
+                                count: "SELECT COUNT(*) FROM PEOPLE",
+                                id: "SELECT * FROM PEOPLE WHERE id = %id%",
+                            },
+                        },
+                        keys: { herp: "externalId", column: "ID" },
+                        mapping: [
+                            { herp: "externalId", column: "ID", mandatory: true },
+                            { herp: "name", column: "NAME", mandatory: true },
+                        ],
+                    },
+                },
+            },
+        });
+        await Fs.writeFile(Path.join(Path.dirname(path), "PEOPLE.csv"), `ID,NAME\n1,foo\n`);
+        const herp = new InMemoryHerpClient();
+        const create = jest.spyOn(herp, "create");
+        const sync = new Sync(
+            {
+                services: [{ name: "csvsrc", adapter: "csv", location: Path.dirname(path), header: true }],
+                hashTable: { dialect: "sqlite", storage: ":memory:" } as any,
+            },
+            { configurationPath: path, herp, valueFns: ValueFunctions.fromObject({}) },
+        );
+        await sync.init();
+
+        await sync.syncAll({ skipWorkflowTriggering: true });
+
+        expect(create.mock.calls.map((call) => call[3])).toEqual([{ skipWorkflowTriggering: true }]);
         await sync.dispose();
         await cleanup();
     });
@@ -917,6 +987,213 @@ describe("Sync run lifecycle & failure surfacing", () => {
         warn.mockRestore();
         expect(await sync.deadLetters()).toHaveLength(1);
         expect(mem.rows("THINGS")[0].NAME).toBe("table-v2");
+
+        await sync.dispose();
+        await cleanup();
+    });
+});
+
+describe("Sync aggregate tables that follow their parent (followParent)", () => {
+    // A head table and two child tables that collect their rows into the head's record. In the
+    // source the children are written BEFORE the head becomes visible to the head's id query (a
+    // record released after its positions exist), so only the head's change event says "now".
+    const heads = {
+        name: "heads",
+        serviceName: "mem",
+        table: "HEADS",
+        entity: "docs__record",
+        syncOrder: 1,
+        sync: {
+            toHerp: {
+                sources: { main: { all: "SELECT * FROM HEADS", count: "SELECT COUNT(*) FROM HEADS", id: "SELECT * FROM HEADS WHERE id = %id%" } },
+                keys: { herp: "externalId", column: "ID" },
+                mapping: [
+                    { herp: "externalId", column: "ID", mandatory: true },
+                    { herp: "title", column: "TITLE" },
+                ],
+            },
+        },
+    };
+    function child(name: string, table: string, herpField: string, syncOrder: number, followParent?: string) {
+        return {
+            name,
+            serviceName: "mem",
+            table,
+            entity: "docs__record",
+            syncOrder,
+            sync: {
+                toHerp: {
+                    sources: {
+                        main: {
+                            all: `SELECT * FROM ${table}`,
+                            count: `SELECT COUNT(*) FROM ${table}`,
+                            id: `SELECT * FROM ${table} WHERE id = %id%`,
+                            byGroup: `SELECT * FROM ${table} WHERE HEAD_ID = %value%`,
+                        },
+                    },
+                    keys: { herp: "externalId", column: "HEAD_ID", herpField },
+                    aggregate: { groupBy: "HEAD_ID", sort: "ID", ...(followParent ? { followParent } : {}), item: [{ herp: "text", column: "TEXT" }] },
+                },
+            },
+        };
+    }
+
+    async function build(files: Record<string, unknown>, herp = new InMemoryHerpClient()) {
+        const { path, cleanup } = await withTempConfigDir(files);
+        const sync = new Sync(
+            { services: [{ name: "mem", adapter: "inMemory" }], hashTable: { dialect: "sqlite", storage: ":memory:" } },
+            { configurationPath: path, herp, valueFns: ValueFunctions.fromObject({}) },
+        );
+        await sync.init();
+        const mem = sync.adapter("mem") as InMemoryAdapter;
+        mem.seed("LINES", [{ ID: "11", HEAD_ID: "1", TEXT: "second" }, { ID: "10", HEAD_ID: "1", TEXT: "first" }]);
+        mem.seed("CHARGES", [{ ID: "20", HEAD_ID: "1", TEXT: "freight" }]);
+        mem.lookupImpl = (query, params) => {
+            const table = /FROM\s+([A-Z0-9_]+)/i.exec(query)?.[1] ?? "";
+            return mem.rows(table).filter((row) => row.HEAD_ID === params.value);
+        };
+        const drain = async () => {
+            for (const table of sync.tables) await table.drainPendingChanges();
+        };
+        return { sync, mem, herp, cleanup, drain };
+    }
+
+    it("collects the children of a head right after the head's change event wrote it", async () => {
+        const { sync, mem, herp, cleanup, drain } = await build({
+            "heads.yml": heads,
+            "lines.yml": child("lines", "LINES", "document.lines", 2, "heads"),
+            "charges.yml": child("charges", "CHARGES", "document.charges", 3, "heads"),
+        });
+        const updates = jest.spyOn(herp, "update");
+
+        mem.seed("HEADS", [{ ID: "1", TITLE: "Record 1" }]);
+        mem.emit("HEADS", "1");
+        await drain();
+
+        const [record] = herp.all("docs", "record");
+        expect(record?.values).toEqual(expect.objectContaining({
+            externalId: "1",
+            title: "Record 1",
+            document: { lines: [{ text: "first" }, { text: "second" }], charges: [{ text: "freight" }] },
+        }));
+        // The head is created first, then the children write in their syncOrder: none misses its parent.
+        expect(updates.mock.calls.map((call) => Object.keys((call[1] as { document?: Record<string, unknown> }).document ?? {})))
+            .toEqual([["lines"], ["lines", "charges"]]);
+
+        await sync.dispose();
+        await cleanup();
+    });
+
+    it("leaves the children alone when the head's id query does not return the head", async () => {
+        const { sync, mem, herp, cleanup, drain } = await build({
+            "heads.yml": heads,
+            "lines.yml": child("lines", "LINES", "document.lines", 2, "heads"),
+        });
+        const lookups = jest.spyOn(mem, "lookup");
+
+        // Not visible yet (e.g. a record that is not released): the head's query filters it out.
+        mem.seed("HEADS", []);
+        mem.emit("HEADS", "1");
+        await drain();
+
+        expect(herp.size("docs", "record")).toBe(0);
+        expect(lookups).not.toHaveBeenCalled();
+
+        await sync.dispose();
+        await cleanup();
+    });
+
+    it("does not follow a head without followParent: the children wait for their own change events", async () => {
+        const { sync, mem, herp, cleanup, drain } = await build({
+            "heads.yml": heads,
+            "lines.yml": child("lines", "LINES", "document.lines", 2),
+        });
+
+        mem.seed("HEADS", [{ ID: "1", TITLE: "Record 1" }]);
+        mem.emit("HEADS", "1");
+        await drain();
+
+        expect(herp.all("docs", "record")[0]?.values.document).toBeUndefined();
+
+        await sync.dispose();
+        await cleanup();
+    });
+
+    it("reports at boot a followParent that names no row table, and keeps the table without following", async () => {
+        const errors: string[] = [];
+        const err = jest.spyOn(console, "error").mockImplementation((...args) => {
+            errors.push(args.join(" "));
+        });
+        const { sync, mem, herp, cleanup, drain } = await build({
+            "heads.yml": heads,
+            "lines.yml": child("lines", "LINES", "document.lines", 2, "headz"),
+            "charges.yml": child("charges", "CHARGES", "document.charges", 3, "lines"),
+        });
+        err.mockRestore();
+
+        expect(errors).toEqual(expect.arrayContaining([
+            expect.stringMatching(/lines.*followParent "headz".*no table/),
+            expect.stringMatching(/charges.*followParent "lines".*aggregate/),
+        ]));
+        expect(sync.tables.map((table) => table.name)).toEqual(["heads", "lines", "charges"]);
+
+        mem.seed("HEADS", [{ ID: "1", TITLE: "Record 1" }]);
+        mem.emit("HEADS", "1");
+        await drain();
+        expect(herp.all("docs", "record")[0]?.values.document).toBeUndefined();
+
+        await sync.dispose();
+        await cleanup();
+    });
+});
+
+describe("Sync change events of one record from several tables", () => {
+    /** Two tables that write the same record, like `orders` (V_BAUF) and `orders_status` (BAUF). */
+    const orderTable = (name: string, table: string, column: string, field: string) => ({
+        name,
+        serviceName: "mem",
+        table,
+        entity: "masterdata__things",
+        sync: {
+            toHerp: {
+                sources: {
+                    main: {
+                        all: `SELECT * FROM ${table}`,
+                        count: `SELECT COUNT(*) FROM ${table}`,
+                        id: `SELECT * FROM ${table} WHERE id = %id%`,
+                    },
+                },
+                keys: { herp: "externalId", column: "ID" },
+                mapping: [
+                    { herp: "externalId", column: "ID", mandatory: true },
+                    { herp: field, column },
+                ],
+            },
+        },
+    });
+
+    it("creates one record when a new source record reports a change in two tables at once", async () => {
+        const herp = new SlowHerpClient();
+        const { path, cleanup } = await withTempConfigDir({
+            "orders.yml": orderTable("orders", "ORDERS", "NAME", "name"),
+            "ordersStatus.yml": orderTable("orders_status", "ORDER_HEAD", "STATUS", "status"),
+        });
+        const sync = new Sync(
+            { services: [{ name: "mem", adapter: "inMemory" }], hashTable: { dialect: "sqlite", storage: ":memory:" } },
+            { configurationPath: path, herp, valueFns: ValueFunctions.fromObject({}), retry: { attempts: 2, baseDelayMs: 1 } },
+        );
+        await sync.init();
+        const mem = sync.adapter("mem") as InMemoryAdapter;
+        mem.seed("ORDERS", [{ ID: 5, NAME: "new order" }]);
+        mem.seed("ORDER_HEAD", [{ ID: 5, STATUS: "created" }]);
+
+        mem.emit("ORDERS", "5");
+        mem.emit("ORDER_HEAD", "5");
+        await Promise.all(sync.tables.map((table) => table.drainPendingChanges()));
+
+        const docs = herp.all("masterdata", "things");
+        expect(docs).toHaveLength(1);
+        expect(docs[0].values).toMatchObject({ externalId: 5, name: "new order", status: "created" });
 
         await sync.dispose();
         await cleanup();

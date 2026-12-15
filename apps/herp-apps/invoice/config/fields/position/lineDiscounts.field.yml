@@ -1,0 +1,9 @@
+_hid: Field__multiple.6b1670cfd0eea13f60504cf9
+type: field
+fieldType: multiple
+bundle: Bundle.6b166fc79df068864b25f42b
+name: lineDiscounts
+label: Discounts
+optional: true
+items: Field__document.6b1670cf8dcf55504ef80490
+defaultValue: []

@@ -20,7 +20,7 @@ import styles from './WidgetChooser.module.css';
 /**
  * @file The widget chooser of a field settings panel, one per role (input or display). It shows the
  * default widget of the field or a widget that is set only for this placement. Built on herp-ui
- * (handover 10.10).
+ *.
  */
 
 /**

@@ -4,14 +4,16 @@ import { ConfigIndex, IndexedConfig } from "../index/ConfigIndex";
 import { findHids } from "../index/HidParser";
 import { resolveAllTargetTypes } from "../schema/references";
 import { requiredFieldsFor } from "../schema/requiredFields";
+import { referenceKeyAt } from "../schema/yamlPath";
 
 const SOURCE = "herp";
 const DEBOUNCE_MS = 250;
 
 /**
- * Collects diagnostics across the workspace and per-document:
+ * @file Collects diagnostics across the workspace and per-document:
  *  - dangling `_hid` references (unknown to the index, when the type is one we expect to find in YAML)
- *  - reference whose target type doesn't match the rule for the parent yaml key (e.g. a `Bundle.*` under `entity:`)
+ *  - reference whose target type doesn't match the rule for the parent yaml key (e.g. a `Bundle.*` under `entity:`);
+ *    the key is read with its key path (`referenceKeyAt`), so `bundle` / `feature` below another key expect nothing
  *  - duplicate `_hid` declarations (same hid registered in multiple files)
  *  - missing required top-level fields per config type
  */
@@ -219,32 +221,15 @@ function computeDocRanges(text: string, docs: unknown[]): DocRange[] {
     return ranges;
 }
 
+/** The target types a hid at `column` of `line` may have: by the key whose value it is, at its key path. */
 function inferExpectedTargetTypes(
     text: string,
     line: number,
     column: number,
     docRanges: DocRange[],
 ): string[] {
-    const lines = text.split(/\r?\n/);
-    const currentLine = lines[line] ?? "";
-    const before = currentLine.slice(0, column);
-    const inlineKey = /(?:^|\s|-)\s*([A-Za-z_][A-Za-z0-9_]*)\s*:\s*$/.exec(before);
-    if (inlineKey) {
-        return resolveAllTargetTypes(inlineKey[1], configTypeAtLine(docRanges, line));
-    }
-    const isHyphen = /^\s*-\s*$/.test(before);
-    if (isHyphen) {
-        const indent = leadingSpaces(currentLine);
-        for (let i = line - 1; i >= 0; i--) {
-            const t = lines[i];
-            const ind = leadingSpaces(t);
-            if (ind >= indent) continue;
-            const m = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*:\s*$/.exec(t);
-            if (m) return resolveAllTargetTypes(m[1], configTypeAtLine(docRanges, line));
-            return [];
-        }
-    }
-    return [];
+    const at = referenceKeyAt(text.split(/\r?\n/), line, column);
+    return at ? resolveAllTargetTypes(at.key, configTypeAtLine(docRanges, line), at.path) : [];
 }
 
 function configTypeAtLine(docRanges: DocRange[], line: number): string | undefined {
@@ -257,11 +242,6 @@ function configTypeAtLine(docRanges: DocRange[], line: number): string | undefin
         }
     }
     return undefined;
-}
-
-function leadingSpaces(text: string): number {
-    const m = /^(\s*)/.exec(text);
-    return m ? m[1].length : 0;
 }
 
 function typeMatches(target: IndexedConfig, expected: string): boolean {

@@ -1,0 +1,11 @@
+_hid: Field__measure.6b1670c68a0f9c0a7642bb93
+type: field
+fieldType: measure
+bundle: Bundle.6b166fc79df068864b25f42b
+name: breakdownTaxable
+label: Taxable amount
+optional: false
+options:
+  dimension: "currency"
+  units:
+    - EUR

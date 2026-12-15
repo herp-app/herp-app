@@ -1,9 +1,9 @@
 import { contentTypeOf, toHid } from "herp-types";
-import type { HerpContent, HerpValues, IHerpClient, IHerpListOptions, IHerpRest } from "./HerpClient.js";
+import type { HerpContent, HerpValues, IHerpClient, IHerpListOptions, IHerpRest, IHerpWriteOptions } from "./HerpClient.js";
 
 /**
  * @file A herp client that keeps its documents in memory. Specs use it in place of a real herp
- * instance.
+ * instance. It takes the write options (start no workflow) and ignores them, so specs can spy on them.
  */
 
 interface StoredEntity {
@@ -124,12 +124,13 @@ export class InMemoryHerpClient implements IHerpClient {
         return undefined;
     }
 
-    async create(bundle: string, entity: string, values: HerpValues): Promise<HerpContent> {
+    // The write options (start no workflow) change nothing in memory; specs spy on them.
+    async create(bundle: string, entity: string, values: HerpValues, _options?: IHerpWriteOptions): Promise<HerpContent> {
         const doc = this._insert(bundle, entity, values);
         return { _hid: doc._hid, values: doc.values };
     }
 
-    async update(hid: string, values: HerpValues): Promise<HerpContent> {
+    async update(hid: string, values: HerpValues, _options?: IHerpWriteOptions): Promise<HerpContent> {
         for (const collection of this.store.values()) {
             const found = collection.get(hid);
             if (found) {
@@ -140,7 +141,7 @@ export class InMemoryHerpClient implements IHerpClient {
         throw new Error(`update: ${hid} not found`);
     }
 
-    async delete(hid: string): Promise<void> {
+    async delete(hid: string, _options?: IHerpWriteOptions): Promise<void> {
         for (const collection of this.store.values()) {
             if (collection.delete(hid)) return;
         }

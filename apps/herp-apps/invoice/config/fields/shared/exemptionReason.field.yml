@@ -1,0 +1,8 @@
+_hid: Field__string.6b1670ba94fddcf9371858e7
+type: field
+fieldType: string
+bundle: Bundle.6b166fc79df068864b25f42b
+name: exemptionReason
+label: Exemption reason
+description: Why no VAT is charged (BT-120), printed on the invoice. Needed for the categories E, AE, K, G and O.
+optional: true

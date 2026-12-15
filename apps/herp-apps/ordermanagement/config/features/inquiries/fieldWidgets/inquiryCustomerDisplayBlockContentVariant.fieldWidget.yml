@@ -1,0 +1,14 @@
+_hid: FieldWidget.6a3d084463fc4bd0c01f0efc
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: inquiryCustomerDisplayBlockContentVariant
+label: Blocks Content
+widgetType: FieldWidgetType.627cba49f965e3d5ebdb50ba
+configuration:
+  displayLabel: disable
+  variants:
+    - element: Field__reference.636a7c16e1e5ea864829a897
+      widget: FieldWidget.6a3d084363fc4bd0c01f0e46
+    - element: Field__document.61f7fe04345449a4467773fb
+      widget: FieldWidget.6a3d084363fc4bd0c01f0eb4

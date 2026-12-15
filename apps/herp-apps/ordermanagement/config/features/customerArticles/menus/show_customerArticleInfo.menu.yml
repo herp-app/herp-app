@@ -1,0 +1,13 @@
+_hid: Menu.6a9fdd9da7ba1453e733a393
+type: menu
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a077a7a6cc90c1e87e74
+name: show_customerArticleInfo
+label: View
+icon: remove_red_eye
+parent: Menu.6a8ff8f86ea28aab923a3ffa
+hiddenInLeftSidebar: true
+tabLabel: Customer Article Info
+action:
+  _hid: Field_block_619f681c87672b759323153f_display.6a9fdda1ef77cbcb11edb188
+  display: Display.6a9fdd978cd70c101aaa9700

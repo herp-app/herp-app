@@ -1,0 +1,76 @@
+_hid: Workflow.6ab103097e9bf96c775d00f7
+type: workflow
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: workflowInquiryTotals
+label: Inquiry totals
+description: >-
+  Keeps the inquiry's net, tax-per-rate and gross totals current: whenever one of its
+  positions is created, changed or deleted, the positions are summed and the
+  header updated (bookkeeping, outside the inquiry's history). Runs after the price
+  workflow's freeze as well, since that write is a position change too. Queued
+  per inquiry, so concurrent position writes cannot race.
+icon: functions
+concurrency:
+  policy: queue
+  key: '{{context(trigger:/content/inquiry;)}}'
+nodes:
+  - id: trigger
+    nodeType: workflow/trigger/contentEvent
+    label: Position written
+    position:
+      x: -300
+      'y': 0
+    config:
+      bundle: ordermanagement
+      entity: inquiryPosition
+      actions:
+        - create
+        - update
+        - delete
+  - id: load
+    nodeType: workflow/data/fetch
+    label: Load inquiry with positions
+    position:
+      x: 0
+      'y': 0
+    config:
+      bundle: ordermanagement
+      entity: inquiry
+      # One level: the positions with their frozen price and tax documents.
+      populateLevel: 1
+    inputs:
+      # The position names its inquiry also on delete — the event carries the record as written.
+      id: '{{context(trigger:/content/inquiry;)}}'
+  - id: totals
+    nodeType: workflow/app/ordermanagement.herp.app/nodes/documentTotals
+    label: Sum positions
+    position:
+      x: 300
+      'y': 0
+    inputs:
+      positions: '{{context(nodes:/load/content/positions;)}}'
+  - id: write
+    nodeType: workflow/data/update
+    label: Update totals
+    position:
+      x: 600
+      'y': 0
+    config:
+      bundle: ordermanagement
+      entity: inquiry
+      # Workflow bookkeeping, not an edit — it stays out of the inquiry's history.
+      skipVersion: true
+    inputs:
+      id: '{{context(trigger:/content/inquiry;)}}'
+      content:
+        netTotal: '{{context(nodes:/totals/netTotal;)}}'
+        taxTotals: '{{context(nodes:/totals/taxTotals;)}}'
+        grossTotal: '{{context(nodes:/totals/grossTotal;)}}'
+edges:
+  - from: trigger
+    to: load
+  - from: load
+    to: totals
+  - from: totals
+    to: write

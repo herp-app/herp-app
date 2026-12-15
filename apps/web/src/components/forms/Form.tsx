@@ -50,7 +50,8 @@ type Props = {
     onSubmit?: FormActionSubmit;
     onChange?: FormActionChange;
     /** false hides the built-in Save button — for hosts that persist through
-     *  onChange (e.g. designer sidebars). Default: shown. */
+     *  onChange (e.g. designer sidebars). Default: shown, unless the caller
+     *  takes the action through `actionRef` and saves by itself. */
     showSaveButton?: boolean;
     actionRef?: React.Ref<FormActionRef>;
     closeRef?: React.Ref<FormCloseRef>;
@@ -215,7 +216,7 @@ export default function Form(props: Props) {
                         </FieldPresentationBoundary>
                     </AppliesOnChangeContext.Provider>
                 </FieldReadOnlyContext.Provider>
-                <FormAction ref={mergedActionRef} onSubmit={onSubmit} onChange={onChange} onErrors={onErrors} contextKey={contextKey} showSaveButton={showSaveButton} />
+                <FormAction ref={mergedActionRef} onSubmit={onSubmit} onChange={onChange} onErrors={onErrors} contextKey={contextKey} showSaveButton={actionRef ? false : showSaveButton} />
             </FormComputeBarrierProvider>
         </SharedDocumentVersionProvider>
     </FormProvider>

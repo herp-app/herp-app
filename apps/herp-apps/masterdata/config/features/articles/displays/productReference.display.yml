@@ -1,0 +1,25 @@
+_hid: Display.636d16339cd7de2110496f61
+type: display
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a076cf6972be86c1c73e
+name: productReferenceDisplay
+label: Product Reference Display
+entity: Entity.6124a5058788c5b5028d3391
+layouts:
+  - layout: Layout.70866b7a6a08f4edbfecbd41
+    slots:
+      - slotId: left
+        _hid: Item.6aff1259b92193ca379c9b61
+        element:
+          field:
+            fieldReference: Field__serial.6124a54b8788c5b5028d34a1
+      - slotId: left
+        _hid: Item.6aff1259b92193ca379c9b62
+        element:
+          field:
+            fieldReference: Field__string.6124a6248788c5b5028d3931
+      - slotId: left
+        _hid: Item.6aff1259b92193ca379c9b63
+        element:
+          field:
+            fieldReference: Field__reference.61f29df17afd9f0d7c938638

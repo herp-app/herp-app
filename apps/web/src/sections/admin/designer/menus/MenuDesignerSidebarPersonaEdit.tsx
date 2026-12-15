@@ -13,7 +13,7 @@ import styles from './MenuDesignerSidebar.module.css';
 /**
  * @file Menu designer sidebar that edits the selected persona and its root menu. The persona form
  * shows every field of the persona schema, but not the ones the designer keeps itself and not
- * `feature`. Built on herp-ui (handover 10.10).
+ * `feature`. Built on herp-ui.
  */
 
 export default function MenuDesignerSidebarPersonaEdit() {

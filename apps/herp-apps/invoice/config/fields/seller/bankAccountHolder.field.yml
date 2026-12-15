@@ -1,0 +1,8 @@
+_hid: Field__string.6b1670d1154782f7f6c26420
+type: field
+fieldType: string
+bundle: Bundle.6b166fc79df068864b25f42b
+name: bankAccountHolder
+label: Account holder
+description: Only when it differs from the seller's name.
+optional: true

@@ -13,7 +13,7 @@ import dialog from '../_shared/save/SaveDialog.module.css';
  * the DesignerSave event stream. Two groups: Menus, Personas.
  *
  * @file Save dialog of the menu designer on the shared `SaveProgressView` and a kit Alert for the
- * errors of an aborted save (herp-ui, handover 10.10).
+ * errors of an aborted save (herp-ui).
  */
 export default function MenuDesignerSaveModal({
     open, saveState, onClose,

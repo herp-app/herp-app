@@ -1,0 +1,8 @@
+_hid: Field__string.6b1670d05db52332e6fc32e4
+type: field
+fieldType: string
+bundle: Bundle.6b166fc79df068864b25f42b
+name: sellerTaxNumber
+label: Tax number
+description: The German tax number (Steuernummer), needed when there is no VAT id.
+optional: true

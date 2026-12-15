@@ -2,7 +2,7 @@ _hid: Menu.6a9fed62fb8cb508f25d676a
 type: menu
 bundle: Bundle.6179165c20b32aa362bfba11
 name: show_taxRate
-label: Show
+label: View
 icon: remove_red_eye
 parent: Menu.6a9fed61fd3ac44e15a620b4
 hiddenInLeftSidebar: true

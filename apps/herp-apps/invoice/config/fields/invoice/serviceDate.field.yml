@@ -1,0 +1,8 @@
+_hid: Field__dateOnly.6b1670bd6212f1d4586c24bc
+type: field
+fieldType: dateOnly
+bundle: Bundle.6b166fc79df068864b25f42b
+name: serviceDate
+label: Delivery date
+description: The actual delivery or service date (BT-72).
+optional: true

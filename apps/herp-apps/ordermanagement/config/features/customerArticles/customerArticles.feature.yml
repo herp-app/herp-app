@@ -1,0 +1,14 @@
+_hid: Feature.6b12a077a7a6cc90c1e87e74
+type: feature
+bundle: Bundle.6179165c20b32aa362bfba11
+name: customerArticles
+label: Customer articles
+description: Customer-specific article information (end text, own price table, minimum order quantity) per product or variant, shown on customers, products and variants, and the customers a variant belongs to.
+enabledByDefault: false
+requires:
+  - bundle: Bundle.6124a4aa8788c5b5028d333b
+    feature: Feature.6b12a0766f38c5e88040e87a
+    label: "Masterdata › Customers"
+  - bundle: Bundle.6124a4aa8788c5b5028d333b
+    feature: Feature.6b12a076cf6972be86c1c73e
+    label: "Masterdata › Articles"

@@ -6,3 +6,9 @@ icon: list
 requires:
   - bundle: Bundle.6124a4aa8788c5b5028d333b
     label: Masterdata
+  - bundle: Bundle.6124a4aa8788c5b5028d333b
+    feature: Feature.6b12a0766f38c5e88040e87a
+    label: "Masterdata › Customers"
+  - bundle: Bundle.6124a4aa8788c5b5028d333b
+    feature: Feature.6b12a076cf6972be86c1c73e
+    label: "Masterdata › Articles"

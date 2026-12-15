@@ -1,0 +1,15 @@
+_hid: Field__document.6b1670c264dcfc69c369e07d
+type: field
+fieldType: document
+bundle: Bundle.6b166fc79df068864b25f42b
+name: paymentTerms
+label: Payment terms
+description: The payment terms as agreed for this invoice, frozen when it is made.
+optional: true
+fields:
+  paymentMeans: Field__enumeration.6b1670c073c9bae34901e924
+  paymentTermsText: Field__string.6b1670c1795afe471141ce62
+  paymentDueDays: Field__number.6b1670c1555c5157686395d3
+  paymentDiscounts: Field__multiple.6b1670c229ad7ee982894476
+  mandateReference: Field__string.6b1670c2242523a5e6651b83
+  debitedAccount: Field__string.6b1670c2a4a37b67175b5104

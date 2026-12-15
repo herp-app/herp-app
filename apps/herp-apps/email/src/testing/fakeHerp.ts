@@ -7,7 +7,8 @@ import { currentTenant } from "herp-connect";
  * @file An in-memory herp for the specs: content records per tenant with the
  * `fields` filters this app sends ($eq, $ne, $in, $exists), writes that record
  * their author, the unique `mailImapKey` (a second record with the same key is
- * refused with a 409, as the core's unique index does), and asset bytes. Calls
+ * refused with a 409, as the core's unique index does), asset bytes and the
+ * strings of a language's translation. Calls
  * resolve their tenant the way herp-connect does — the one named, `null` for
  * the default, else the tenant of the work in progress. The password fields
  * are secrets as in the core: their values go to a secret store, a read shows
@@ -110,6 +111,8 @@ export class FakeHerp {
 
     /** Secret values by `<hid>/<field>`, as the core's secret store keeps them. */
     public readonly secrets = new Map<string, string>();
+    /** The strings of a language's translation, as `GET /translations/:language` hands them out. */
+    public readonly translations = new Map<string, Record<string, string>>();
 
     /** Every reveal of a secret, as `<hid>/<field>`, in order. */
     public readonly reveals: string[] = [];
@@ -255,6 +258,13 @@ export class FakeHerp {
 
     public readonly rest: IMailRestClient = {
         get: async <T>(path: string): Promise<{ data: T }> => {
+            const [, language] = /^\/translations\/([^/]+)$/.exec(path) ?? [];
+            if (language !== undefined) {
+                // The core answers a language without a translation with an error.
+                const strings = this.translations.get(decodeURIComponent(language));
+                if (!strings) throw new Error(`500 ${path}`);
+                return { data: { language, strings } as T };
+            }
             const asset = this.assets.get(path.replace(/^\/assets\//, ""));
             if (!asset) throw new Error(`404 ${path}`);
             return { data: { _hid: path, filename: asset.filename, blob: { mimeType: asset.mimeType } } as T };

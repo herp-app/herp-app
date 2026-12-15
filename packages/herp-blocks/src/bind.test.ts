@@ -58,6 +58,11 @@ describe("bindFormatted", () => {
     it("prints a value that does not fit its format as it is", () => {
         assert.equal(bindFormatted("{{context(record:/total;)}}", { record: { total: "on request" } }, "currency", formatting), "on request");
     });
+
+    it("prints a date in the pattern of the formatting", () => {
+        const withPattern: IFormatting = { ...formatting, datePattern: "dd.MM.yyyy" };
+        assert.equal(bindFormatted("{{context(record:/date;)}}", { record: { date: "2026-08-04" } }, "date", withPattern), "04.08.2026");
+    });
 });
 
 describe("boundOrOverride", () => {

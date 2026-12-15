@@ -1,0 +1,10 @@
+_hid: Field__reference.6b1670c01cbb578239dd401c
+type: field
+fieldType: reference
+bundle: Bundle.6b166fc79df068864b25f42b
+name: invoicePaymentCondition
+label: Payment condition
+description: Its text, due days and cash discounts become the payment terms of the invoice.
+optional: true
+reference:
+  type: Content__ordermanagement__paymentConditions

@@ -1,0 +1,12 @@
+# The PDF documents of an order, made with the PDF Documents app. Off at a first install: it needs
+# that app, and the templates it renders come from the task "Create default PDF templates".
+_hid: Feature.6b181affcfd4fc378d48de46
+type: feature
+bundle: Bundle.6179165c20b32aa362bfba11
+name: pdfDocuments
+label: PDF documents
+description: The order confirmation of an order as a PDF, rendered from the template orderConfirmation of the PDF Documents app and filed in the order's documents.
+enabledByDefault: false
+requires:
+  - bundle: Bundle.6aaceb5a06354c0158ed3599
+    label: PDF Documents

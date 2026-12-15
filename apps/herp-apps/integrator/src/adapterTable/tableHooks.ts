@@ -19,7 +19,8 @@ import { clusterKeyForLabel } from "../cluster/clusterEngine.js";
  *    it returns is handed to every `deriveValues` call as `state`.
  *  - `deriveValues(input)` runs per source row AFTER the yml mapping. Returned
  *    `values` are merged over the mapped values (top-level keys, hook wins);
- *    `skip: true` drops the row entirely (counted as `hookSkips`).
+ *    `skip: true` drops the row entirely (counted as `hookSkips`). With
+ *    `keep: true` as well, a `deleteMissing` table keeps the row's record.
  *  - `finishRun(state, error?)` (optional) runs once per BULK run after the
  *    row loop, on success and on failure alike (`error` carries the run's
  *    error message on the failure path; `state` is undefined when prepareRun
@@ -85,6 +86,13 @@ export interface ITableHookDeriveResult {
     values?: HerpValues;
     /** True: drop this row entirely (no write, counted as hookSkips). */
     skip?: boolean;
+    /**
+     * With `skip: true` only: the row is dropped, but its herp record stays. For a table with
+     * `sync.toHerp.deleteMissing` the row's key counts as kept, so its record is not deleted. Use it
+     * for a transient miss (a referenced record is not in herp yet). A plain `skip: true` counts as
+     * missing: the row has moved elsewhere and its record is deleted.
+     */
+    keep?: boolean;
 }
 
 export interface ITableHooksModule {

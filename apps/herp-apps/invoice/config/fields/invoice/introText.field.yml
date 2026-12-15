@@ -1,0 +1,21 @@
+_hid: Field__string.6b1670c72b0a695ae81e3001
+type: field
+fieldType: string
+bundle: Bundle.6b166fc79df068864b25f42b
+name: introText
+label: Intro text
+description: The text above the lines. The invoice preview starts with it, there the intro and the closing text can be changed.
+optional: true
+defaultInputWidget: FieldWidget.6b1670c7b6485702b4cc0761
+
+---
+_hid: FieldWidget.6b1670c7b6485702b4cc0761
+type: fieldWidget
+bundle: Bundle.6b166fc79df068864b25f42b
+name: introTextInput
+label: Intro text input
+forField: Field__string.6b1670c72b0a695ae81e3001
+widgetType: FieldWidgetType.61b9e2a62bc24cb4aa9440e7
+configuration:
+  autoResize: true
+  minRows: 3

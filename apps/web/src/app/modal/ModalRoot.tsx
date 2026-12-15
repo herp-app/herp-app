@@ -8,6 +8,11 @@ import { modalStackAtom, updateModalAtom, type ModalEntry } from './modalStore';
 import { modalPaperSx } from './Modal';
 
 /**
+ * @file The one frame of the global modal stack: an MUI Dialog with the path bar and a slot per
+ * open modal, into which each `<Modal>` portals its content.
+ */
+
+/**
  * Single frame for the whole modal stack. Renders one MUI `<Dialog>`; the path
  * bar (tab/breadcrumb mix) shows the open chain, and each modal's content is
  * portalled into its slot (all kept mounted, only the top one visible, so
@@ -94,6 +99,11 @@ export default function ModalRoot() {
         <Dialog
             open
             maxWidth={false}
+            // The content of a modal is portalled in from its owner's React tree, so the focus
+            // events of a popup it portals to the body (a herp-ui Select's list, a menu) never pass
+            // through this Dialog. MUI's focus trap would pull the focus back and close the popup
+            // before a click lands. Like the DataInput popover, the trap does not enforce focus.
+            disableEnforceFocus
             // Whether a backdrop click closes is the *top* modal's choice (`closeOnBackdrop`) —
             // it is the one such a click would tear down. Escape and the X always reach closeTop,
             // which walks the stack's canClose guards.

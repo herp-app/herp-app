@@ -1,22 +1,18 @@
 import { describe, expect, it } from "@jest/globals";
 import type { IListResponse, IValues, RestApiQueryString } from "herp-types";
 import { asStored, loadContext, type PricingClient } from "./loadContext.js";
+import type { ProviderRanking } from "./providedPrices.js";
 import { resolvePrice } from "./resolve.js";
-import { eur, type ResolveResult } from "./types.js";
+import { eur, type ProvidedPrice, type ResolveResult } from "./types.js";
 
 /**
  * @file Specs of the pricing loader against a client that answers like the core: references as
  * hids, an order's and an inquiry's `positions` filled in from the positions naming them, and on
  * request populated `populateLevel` hops deep the way SchemaUtils.populateByLevel does (schema
- * driven, in schema order). Covers saved and inline positions, inquiry positions, computed prices,
+ * driven, in schema order). Covers saved and inline positions, inquiry positions, provided prices,
  * that one position is loaded with a request per record whatever the size of its order, and that
  * the loader hands the resolution the stored shape — so a populated shape reaching it neither moves
  * the context hash nor the frozen tax or chosen rules, and rule filters keep their contract.
- */
-
-/**
- * @file Specs of the context loader: which records it reads for a position and which price levels
- * it builds from them, the article's calculated price included.
  */
 
 const CUSTOMER = "Content__masterdata__customers.c1";
@@ -53,13 +49,13 @@ const PRICE: FakeField = { document: { rulesApplied: { list: { rule: "reference"
 const TAX: FakeField = { document: { taxClass: "reference" } };
 /** The schemas of the entities in play, cut to the fields the specs use, in the configuration's order. */
 const schemas: Record<string, FakeSchema> = {
-    orderPosition: { order: "reference", product: "reference", variant: "reference", qty: "value", price: PRICE, calculatedPrice: "value", tax: TAX, notes: "value" },
-    inquiryPosition: { inquiry: "reference", product: "reference", variant: "reference", qty: "value", price: PRICE, calculatedPrice: "value", tax: TAX },
+    orderPosition: { order: "reference", product: "reference", variant: "reference", qty: "value", unitPrice: "value", totalPrice: "value", price: PRICE, providedPrices: "value", tax: TAX, notes: "value" },
+    inquiryPosition: { inquiry: "reference", product: "reference", variant: "reference", qty: "value", price: PRICE, providedPrices: "value", tax: TAX },
     order: { status: "value", customer: "reference", positions: { backwards: "orderPosition", key: "order" }, createdAt: "value" },
     inquiry: { customer: { document: { existingCustomer: "reference", customerDetails: "value" } }, positions: { backwards: "inquiryPosition", key: "inquiry" }, createdAt: "value" },
     customers: { name: "value", taxScheme: "value" },
-    product: { title: "value", priceTable: "value", tax: "reference", productType: "reference" },
-    productVariant: { tax: "reference", priceTable: "value", product: "reference" },
+    product: { title: "value", priceTable: "value", providedPrices: "value", tax: "reference", productType: "reference" },
+    productVariant: { tax: "reference", priceTable: "value", providedPrices: "value", product: "reference" },
     productType: { code: "value" },
     taxes: { name: "value" },
     priceRule: { label: "value", operation: "value", value: "value", priority: "value", mode: "value", active: "value", filter: "value" },
@@ -217,9 +213,7 @@ describe("loadContext", () => {
             ["customerVariantTable", "", false],
             ["customerProductTable", "cai-product", true],
             ["variantTable", VARIANT, true],
-            ["variantCalculated", VARIANT, false],
             ["productTable", PRODUCT, true],
-            ["productCalculated", PRODUCT, false],
         ]);
         expect(context.rules.map((rule) => rule._hid)).toEqual(["rule-daimler"]);
         expect(context.taxClass).toBe(TAX_CLASS);
@@ -304,83 +298,307 @@ describe("inquiry positions", () => {
     });
 });
 
-describe("calculated price of a position", () => {
-    it("takes the form's calculated tiers as the most specific level of an unsaved position", async () => {
-        const client = fakeClient();
-        const context = await loadContext(client, {
-            position: { order: ORDER, variant: VARIANT, qty: 5, calculatedPrice: { tiers: [{ qty: 1, price: eur(7.5) }], providerRef: "Content__ordermanagement__calculationResult.r1", provider: "calculator" } },
-        }, new Date("2026-09-12T00:00:00Z"));
-        expect(context.levels[0]).toEqual({ source: "calculated", ref: "Content__ordermanagement__calculationResult.r1", table: { tiers: [{ qty: 1, price: eur(7.5) }], origin: "calculated" } });
-        // Without a provider hash the tiers themselves identify the computed price.
-        expect(context.calculatedHash).toBe(JSON.stringify([{ qty: 1, price: eur(7.5) }]));
-        const result = resolvePrice(context);
-        expect(result.price?.source).toBe("calculated");
-        expect(result.price?.listUnitPrice).toEqual(eur(7.5));
+const SUPPLIER = "App.6100000000000000000000a1";
+const CONTRACTS = "App.6a00000000000000000000b2";
+/** Both providers installed, the supplier app first (the older app). */
+const BOTH: ProviderRanking = { order: [SUPPLIER, CONTRACTS] };
 
-        // A recomputation with other tiers is a new price, even with the same quantity.
-        const recomputed = await loadContext(client, {
-            position: { order: ORDER, variant: VARIANT, qty: 5, calculatedPrice: { tiers: [{ qty: 5, price: eur(6.1) }], provider: "calculator", inputHash: "h2" } },
-        }, new Date("2026-09-12T00:00:00Z"));
-        expect(recomputed.calculatedHash).toBe("h2");
+const provided = (provider: string, key: string, amount: number, extra: Partial<ProvidedPrice> = {}): ProvidedPrice => ({
+    provider, key, tiers: [{ qty: 1, price: eur(amount) }], ...extra,
+});
+
+/** Sets values on stored records for one spec and puts the records back afterwards. */
+async function withRecords(changes: Record<string, Record<string, unknown>>, run: () => Promise<void>): Promise<void> {
+    const before = Object.fromEntries(Object.keys(changes).map((hid) => [hid, records[hid]]));
+    for (const [hid, values] of Object.entries(changes)) records[hid] = { ...records[hid], ...values } as IValues;
+    try {
+        await run();
+    } finally {
+        for (const [hid, values] of Object.entries(before)) records[hid] = values;
+    }
+}
+
+describe("provided prices of a position", () => {
+    it("takes the form's provided prices as the most specific level of an unsaved position", async () => {
+        const client = fakeClient();
+        const entry = provided(SUPPLIER, "k1", 7.5, { label: "Offer 1", providerRef: "Content__supplier__offer.o1" });
+        const context = await loadContext(client, { position: { order: ORDER, variant: VARIANT, qty: 5, providedPrices: [entry] } }, NOW, BOTH);
+        expect(context.levels[0]).toEqual({ source: "provided", ref: `${SUPPLIER}:k1`, table: { tiers: entry.tiers }, label: "Offer 1", providerRef: "Content__supplier__offer.o1" });
+        const result = resolvePrice(context);
+        expect(result.price?.source).toBe("provided");
+        expect(result.price?.sourceRef).toBe(`${SUPPLIER}:k1`);
+        expect(result.price?.sourceLabel).toBe("Offer 1");
+        expect(result.price?.listUnitPrice).toEqual(eur(7.5));
+        expect(result.candidates[0]).toMatchObject({ source: "provided", label: "Offer 1", providerRef: "Content__supplier__offer.o1", tiers: entry.tiers });
+
+        // A new computation with other tiers or another input hash is a new price, even with the same quantity.
+        const recomputed = await loadContext(client, { position: { order: ORDER, variant: VARIANT, qty: 5, providedPrices: [{ ...entry, inputHash: "h2" }] } }, NOW, BOTH);
         expect(resolvePrice(recomputed).price?.contextHash).not.toBe(result.price?.contextHash);
+        const other = await loadContext(client, { position: { order: ORDER, variant: VARIANT, qty: 5, providedPrices: [provided(SUPPLIER, "k1", 6.1)] } }, NOW, BOTH);
+        expect(resolvePrice(other).price?.contextHash).not.toBe(result.price?.contextHash);
     });
 
-    it("ranks the computed price by its basis: the position's own first, an article's behind that article's set tiers", async () => {
+    it("ranks an entry by its basis: the position's own first, an article's behind that article's set tiers", async () => {
         const client = fakeClient();
-        const tiers = [{ qty: 1, price: eur(1.11) }];
-        const at = async (basis: { level: "position" | "variant" | "product"; ref: string }) => {
-            const context = await loadContext(client, { position: { order: ORDER, variant: VARIANT, qty: 5, calculatedPrice: { tiers, provider: "calculator", basis } } });
-            return context.levels.map((level) => level.source);
+        const at = async (level: "position" | "variant" | "product" | "calculation") => {
+            const entry = provided(SUPPLIER, "k", 1.11, { basis: { level, ref: "offer-x" } });
+            const context = await loadContext(client, { position: { order: ORDER, variant: VARIANT, qty: 5, providedPrices: [entry] } }, NOW, BOTH);
+            return context.levels.map((entryLevel) => entryLevel.source);
         };
-        expect(await at({ level: "position", ref: "calc-pos" })).toEqual(["calculated", "customerVariantTable", "customerProductTable", "variantTable", "variantCalculated", "productTable", "productCalculated"]);
-        expect(await at({ level: "variant", ref: "calc-v" })).toEqual(["customerVariantTable", "customerProductTable", "variantTable", "calculated", "variantCalculated", "productTable", "productCalculated"]);
-        expect(await at({ level: "product", ref: "calc-p" })).toEqual(["customerVariantTable", "customerProductTable", "variantTable", "variantCalculated", "productTable", "calculated", "productCalculated"]);
+        expect(await at("position")).toEqual(["provided", "customerVariantTable", "customerProductTable", "variantTable", "productTable"]);
+        // An older provider's own record counts as the position's own.
+        expect(await at("calculation")).toEqual(["provided", "customerVariantTable", "customerProductTable", "variantTable", "productTable"]);
+        expect(await at("variant")).toEqual(["customerVariantTable", "customerProductTable", "variantTable", "provided", "productTable"]);
+        expect(await at("product")).toEqual(["customerVariantTable", "customerProductTable", "variantTable", "productTable", "provided"]);
 
-        // The computed level is addressed by its calculation, so a choice survives a recomputation.
-        const context = await loadContext(client, { position: { order: ORDER, variant: VARIANT, qty: 5, calculatedPrice: { tiers, provider: "calculator", providerRef: "result-1", basis: { level: "variant", ref: "calc-v", label: "K-7" } } } });
-        const computed = context.levels.find((level) => level.source === "calculated");
-        expect(computed?.ref).toBe("calc-v");
-        expect(computed?.basis?.label).toBe("K-7");
-        // The variant's set tiers win over its calculation computed for the position; the choice can still pick it.
+        // The entry is addressed by provider and key, so a choice survives a new computation.
+        const entry = provided(SUPPLIER, "offer-v", 1.11, { label: "Supplier offer 7", mode: "exact", basis: { level: "variant", ref: "offer-v", label: "Offer 7" } });
+        const context = await loadContext(client, { position: { order: ORDER, variant: VARIANT, qty: 5, providedPrices: [entry] } }, NOW, BOTH);
         const automatic = resolvePrice(context);
         expect(automatic.price?.source).toBe("customerProductTable");
-        expect(automatic.candidates.map((candidate) => candidate.source)).toEqual(["customerProductTable", "variantTable", "calculated", "productTable"]);
-        const picked = resolvePrice(context, { source: "calculated", sourceRef: "calc-v" });
+        expect(automatic.candidates.map((candidate) => candidate.source)).toEqual(["customerProductTable", "variantTable", "provided", "productTable"]);
+        const picked = resolvePrice(context, { source: "provided", sourceRef: `${SUPPLIER}:offer-v` });
         expect(picked.price?.listUnitPrice).toEqual(eur(1.11));
-        expect(picked.price?.basis).toEqual({ level: "variant", ref: "calc-v", label: "K-7" });
+        expect(picked.price?.manual).toBe(true);
+        // The frozen basis carries the quantity mode of the entry.
+        expect(picked.price?.basis).toEqual({ level: "variant", ref: "offer-v", label: "Offer 7", mode: "exact" });
     });
 
-    it("offers the calculation stored at an article as a source of its own, behind the article's set tiers", async () => {
-        const client = fakeClient();
-        const stored = { tiers: [{ qty: 1, price: eur(2.22) }], provider: "calculator", basis: { level: "product" as const, ref: "calc-p", label: "K-2" } };
-        records[PRODUCT] = { ...records[PRODUCT], priceTable: {}, calculatedPrice: stored };
-        try {
-            const context = await loadContext(client, { position: { order: ORDER, variant: VARIANT, qty: 5 } });
-            const level = context.levels.find((entry) => entry.source === "productCalculated");
-            expect(level).toEqual({ source: "productCalculated", ref: "calc-p", table: { tiers: stored.tiers, origin: "calculated" }, basis: stored.basis });
-            expect(context.levels.find((entry) => entry.source === "productTable")?.table?.tiers).toBeUndefined();
-            expect(context.levels.find((entry) => entry.source === "variantCalculated")?.table).toBeUndefined();
+    it("offers the entries stored at an article behind the article's set tiers", async () => {
+        const entry = provided(SUPPLIER, "p", 2.22, { label: "Product offer", basis: { level: "product", ref: "offer-p" } });
+        await withRecords({ [PRODUCT]: { priceTable: {}, providedPrices: [entry] } }, async () => {
+            const client = fakeClient();
+            const context = await loadContext(client, { position: { order: ORDER, variant: VARIANT, qty: 5 } }, NOW, BOTH);
+            expect(context.levels.map((level) => level.source)).toEqual(["customerVariantTable", "customerProductTable", "variantTable", "productTable", "provided"]);
+            expect(context.levels.find((level) => level.source === "productTable")?.table?.tiers).toBeUndefined();
+            expect(resolvePrice(context).candidates.map((candidate) => candidate.source)).toEqual(["customerProductTable", "variantTable", "provided"]);
+            // Without set tiers the product is priced by its provided price.
+            const noVariant = await loadContext(client, { position: { order: ORDER, product: PRODUCT, qty: 5 } }, NOW, BOTH);
+            const onlyProduct = resolvePrice({ ...noVariant, levels: noVariant.levels.filter((level) => !level.source.startsWith("customer")) });
+            expect(onlyProduct.price?.source).toBe("provided");
+            expect(onlyProduct.price?.sourceRef).toBe(`${SUPPLIER}:p`);
+            // An article's entries are not part of the context hash: like its tables they price later positions.
+            const before = resolvePrice(context).price?.contextHash;
+            records[PRODUCT] = { ...records[PRODUCT], providedPrices: [{ ...entry, inputHash: "new" }] };
+            expect(resolvePrice(await loadContext(client, { position: { order: ORDER, variant: VARIANT, qty: 5 } }, NOW, BOTH)).price?.contextHash).toBe(before);
+        });
+    });
+
+    it("ranks an entry with customers on the customer level of its article and offers it to those customers only", async () => {
+        const contract = provided(CONTRACTS, "contract-1", 1.5, { label: "Contract 4711", customers: [CUSTOMER] });
+        const foreign = provided(CONTRACTS, "contract-2", 0.1, { label: "Contract of another customer", customers: [OTHER_CUSTOMER] });
+        const productContract = provided(CONTRACTS, "contract-3", 1.7, { basis: { level: "product" }, customers: [CUSTOMER] });
+        await withRecords({ [VARIANT]: { providedPrices: [contract, foreign] }, [PRODUCT]: { providedPrices: [productContract] } }, async () => {
+            const context = await loadContext(fakeClient(), { positionHid: POSITION }, NOW, BOTH);
+            expect(context.levels.map((level) => [level.source, level.ref])).toEqual([
+                ["customerVariantTable", ""],
+                ["provided", `${CONTRACTS}:contract-1`],
+                ["customerProductTable", "cai-product"],
+                ["provided", `${CONTRACTS}:contract-3`],
+                ["variantTable", VARIANT],
+                ["productTable", PRODUCT],
+            ]);
+            // The contract of the variant beats the customer's product table.
             const result = resolvePrice(context);
-            expect(result.candidates.map((candidate) => candidate.source)).toEqual(["customerProductTable", "variantTable", "productCalculated"]);
-            // Without set tiers the product is priced by its stored calculation.
-            const noVariant = await loadContext(client, { position: { order: ORDER, product: PRODUCT, qty: 5 } });
-            const onlyProduct = resolvePrice({ ...noVariant, levels: noVariant.levels.filter((entry) => !entry.source.startsWith("customer")) });
-            expect(onlyProduct.price?.source).toBe("productCalculated");
-            expect(onlyProduct.price?.sourceRef).toBe("calc-p");
-        } finally {
-            records[PRODUCT] = { ...records[PRODUCT], priceTable: { tiers: [{ qty: 1, price: eur(3) }] } };
-            delete records[PRODUCT].calculatedPrice;
-        }
+            expect(result.price?.source).toBe("provided");
+            expect(result.price?.sourceLabel).toBe("Contract 4711");
+            expect(result.price?.listUnitPrice).toEqual(eur(1.5));
+            // A position without a customer is offered no customer entry.
+            const anonymous = await loadContext(fakeClient(), { position: { variant: VARIANT, qty: 5 } }, NOW, BOTH);
+            expect(anonymous.levels.filter((level) => level.source === "provided")).toEqual([]);
+        });
     });
 
-    it("ignores an empty calculated price and a cleared one (null) on a saved position", async () => {
+    it("takes a provided price with a condition by itself only where the position meets it, and offers it for a choice otherwise", async () => {
+        const condition = JSON.stringify({ _hid: "", fields: { category: { $eq: "contract" } } });
+        const contract = provided(CONTRACTS, "contract-1", 1.5, { label: "Contract 4711", customers: [CUSTOMER], filter: condition });
+        await withRecords({ [VARIANT]: { providedPrices: [contract] } }, async () => {
+            const client = () => fakeClient({ lists: { "ordermanagement/customerArticleInfo": [] } });
+            // A standard position: the contract is a candidate, but the variant's table prices it.
+            const standard = await loadContext(client(), { positionHid: POSITION }, NOW, BOTH);
+            expect(standard.levels.find((level) => level.source === "provided")).toMatchObject({ ref: `${CONTRACTS}:contract-1`, byChoice: true });
+            const standardPrice = resolvePrice(standard);
+            expect(standardPrice.price?.source).toBe("variantTable");
+            expect(standardPrice.candidates.find((candidate) => candidate.source === "provided")).toMatchObject({ byChoice: true, label: "Contract 4711" });
+            // Chosen by hand it prices the position, also without meeting the condition.
+            expect(resolvePrice(standard, { source: "provided", sourceRef: `${CONTRACTS}:contract-1` }).price).toMatchObject({ source: "provided", manual: true, listUnitPrice: eur(1.5) });
+
+            // The position of a contract order: the contract prices it by itself.
+            await withRecords({ [POSITION]: { category: "contract" } }, async () => {
+                const matching = await loadContext(client(), { positionHid: POSITION }, NOW, BOTH);
+                expect(matching.levels.find((level) => level.source === "provided")?.byChoice).toBeUndefined();
+                const matchingPrice = resolvePrice(matching);
+                expect(matchingPrice.price).toMatchObject({ source: "provided", manual: false, listUnitPrice: eur(1.5) });
+                // Meeting the condition is part of what the price depends on: the position is priced again when it changes.
+                expect(matchingPrice.price?.contextHash).not.toBe(standardPrice.price?.contextHash);
+            });
+        });
+        // Without any condition in play the hash is the one a position had before.
+        await withRecords({ [VARIANT]: { providedPrices: [provided(CONTRACTS, "contract-1", 1.5, { customers: [CUSTOMER] })] } }, async () => {
+            const plain = resolvePrice(await loadContext(fakeClient({ lists: { "ordermanagement/customerArticleInfo": [] } }), { positionHid: POSITION }, NOW, BOTH));
+            const none = resolvePrice(await loadContext(fakeClient({ lists: { "ordermanagement/customerArticleInfo": [] } }), { positionHid: POSITION }, NOW, { order: [] }));
+            expect(plain.price?.source).toBe("provided");
+            expect(plain.price?.contextHash).toBe(none.price?.contextHash);
+        });
+    });
+
+    it("prices an article by the entry its table is linked to, and keeps the table's tiers when the entry is gone", async () => {
+        const entry = provided(SUPPLIER, "k1", 4, { label: "Supplier offer 1" });
+        const linked = { origin: "provided", sourceRef: `${SUPPLIER}:k1`, tiers: [{ qty: 1, price: eur(9) }] };
+        await withRecords({ [VARIANT]: { priceTable: linked, providedPrices: [entry] } }, async () => {
+            const context = await loadContext(fakeClient(), { position: { variant: VARIANT, qty: 5 } }, NOW, BOTH);
+            expect(context.levels.find((level) => level.source === "variantTable")?.table).toEqual({ ...linked, tiers: entry.tiers });
+            expect(context.warnings).toEqual([]);
+            expect(resolvePrice(context).price).toMatchObject({ source: "variantTable", listUnitPrice: eur(4) });
+
+            // The supplier app is gone: the table keeps the tiers it was linked with, and says so.
+            const gone = await loadContext(fakeClient(), { position: { variant: VARIANT, qty: 5 } }, NOW, { order: [CONTRACTS] });
+            expect(gone.levels.find((level) => level.source === "variantTable")?.table).toEqual(linked);
+            expect(gone.warnings).toContain(`the price table of ${VARIANT} is linked to the provided price ${SUPPLIER}:k1, which is not there`);
+        });
+    });
+
+    it("prices a linked tier with the provided tier that applies at its quantity, and keeps the tiers set by hand", async () => {
+        const entry = provided(SUPPLIER, "k1", 4, { label: "Supplier offer 1", tiers: [{ qty: 1, price: eur(4) }, { qty: 10, price: eur(3) }] });
+        const table = { tiers: [{ qty: 1, price: eur(9), linked: true }, { qty: 5, price: eur(8) }, { qty: 20, price: eur(7), linked: true }] };
+        await withRecords({ [VARIANT]: { priceTable: table, providedPrices: [entry] } }, async () => {
+            const context = await loadContext(fakeClient({ lists: { "ordermanagement/customerArticleInfo": [] } }), { position: { variant: VARIANT, qty: 20 } }, NOW, BOTH);
+            expect(context.levels.find((level) => level.source === "variantTable")?.table?.tiers).toEqual([
+                { qty: 1, price: eur(4), linked: true }, { qty: 5, price: eur(8) }, { qty: 20, price: eur(3), linked: true },
+            ]);
+            expect(context.warnings).toEqual([]);
+            expect(resolvePrice(context).price).toMatchObject({ source: "variantTable", listUnitPrice: eur(3) });
+
+            // The supplier app is gone: the linked tiers keep the price they were linked with, and the loader says so.
+            const gone = await loadContext(fakeClient({ lists: { "ordermanagement/customerArticleInfo": [] } }), { position: { variant: VARIANT, qty: 20 } }, NOW, { order: [CONTRACTS] });
+            expect(gone.levels.find((level) => level.source === "variantTable")?.table?.tiers).toEqual(table.tiers);
+            expect(gone.warnings).toContain(`2 linked tiers of the price table of ${VARIANT} follow a provided price that is not there and keep the price they were linked with`);
+        });
+    });
+
+    it("lets a customer's price table follow the provided price of its article", async () => {
+        const entry = provided(SUPPLIER, "k1", 4);
+        const infos = [
+            { _hid: "cai-variant", product: PRODUCT, variant: VARIANT, customer: CUSTOMER, priceTable: { tiers: [{ qty: 1, price: eur(9), linked: true }] } },
+            { _hid: "cai-product", product: PRODUCT, customer: CUSTOMER, priceTable: { tiers: [{ qty: 1, price: eur(9), linked: true }] } },
+        ];
+        // The customer's table of the variant follows the variant's entry, the one of the product has no entry to follow.
+        await withRecords({ [VARIANT]: { providedPrices: [entry] } }, async () => {
+            const context = await loadContext(fakeClient({ lists: { "ordermanagement/customerArticleInfo": infos } }), { position: { order: ORDER, variant: VARIANT, qty: 5 } }, NOW, BOTH);
+            expect(context.levels.find((level) => level.source === "customerVariantTable")?.table?.tiers).toEqual([{ qty: 1, price: eur(4), linked: true }]);
+            expect(context.levels.find((level) => level.source === "customerProductTable")?.table?.tiers).toEqual([{ qty: 1, price: eur(9), linked: true }]);
+            expect(context.warnings).toContain("1 linked tier of the price table of cai-product follows a provided price that is not there and keeps the price it was linked with");
+            expect(resolvePrice(context).price).toMatchObject({ source: "customerVariantTable", listUnitPrice: eur(4) });
+        });
+    });
+
+    it("ignores an empty list, a cleared one (null) and the calculated price an older version stored", async () => {
+        await withRecords({ [POSITION]: { providedPrices: [provided(SUPPLIER, "k1", 9.9)], calculatedPrice: { tiers: [{ qty: 1, price: eur(8.8) }], provider: "old" } } }, async () => {
+            const client = fakeClient();
+            const saved = await loadContext(client, { positionHid: POSITION }, NOW, BOTH);
+            expect(saved.levels[0].source).toBe("provided");
+            expect(saved.levels.filter((level) => level.source === "provided")).toHaveLength(1);
+            const cleared = await loadContext(client, { positionHid: POSITION, position: { providedPrices: null } }, NOW, BOTH);
+            expect(cleared.levels.map((level) => level.source)).not.toContain("provided");
+            const empty = await loadContext(client, { positionHid: POSITION, position: { providedPrices: [] } }, NOW, BOTH);
+            expect(empty.levels.map((level) => level.source)).not.toContain("provided");
+        });
+    });
+
+    it("drops a manual choice of a source an older version froze, with a warning", async () => {
+        const legacy = { source: "calculated", sourceRef: "Content__supplier__offer.o1", manual: true, contextHash: "old", unitPrice: eur(3) };
+        await withRecords({ [POSITION]: { price: legacy } }, async () => {
+            const context = await loadContext(fakeClient(), { positionHid: POSITION }, NOW, BOTH);
+            const result = resolvePrice(context);
+            expect(result.price?.source).toBe("customerProductTable");
+            expect(result.changed).toBe(true);
+            expect(context.warnings).toContain("manual source calculated is no longer a candidate, fell back to customerProductTable");
+        });
+    });
+});
+
+describe("two providers", () => {
+    const supplierAtVariant = provided(SUPPLIER, "k1", 2.5, { label: "Supplier price", basis: { level: "variant" } });
+    const contractAtVariant = provided(CONTRACTS, "c1", 2.4, { label: "Frame contract" });
+    const supplierAtPosition = provided(SUPPLIER, "k2", 2.9, { label: "Position offer" });
+    /** The variant has no set tiers: its provided prices price it. */
+    const variantValues = { priceTable: {}, providedPrices: [contractAtVariant] };
+
+    const sourcesOf = async (ranking: ProviderRanking, positionEntries: Array<ProvidedPrice>): Promise<{ labels: Array<string | undefined>; chosen?: string }> => {
+        const context = await loadContext(fakeClient({ lists: { "ordermanagement/customerArticleInfo": [] } }), { position: { variant: VARIANT, qty: 5, providedPrices: positionEntries } }, NOW, ranking);
+        const result = resolvePrice(context);
+        return { labels: result.candidates.map((candidate) => candidate.label ?? candidate.source), chosen: result.price?.sourceLabel ?? result.price?.source };
+    };
+
+    it("on the same level: the provider order decides, the older app without the setting", async () => {
+        // Both entries were made for the position, at the variant level; the list order does not count.
+        const contractForPosition = { ...contractAtVariant, basis: { level: "variant" as const } };
+        await withRecords({ [VARIANT]: { priceTable: {} } }, async () => {
+            expect(await sourcesOf(BOTH, [contractForPosition, supplierAtVariant])).toEqual({ labels: ["Supplier price", "Frame contract", "productTable"], chosen: "Supplier price" });
+        });
+    });
+
+    it("on the same level: the record the entry sits on comes before the provider order", async () => {
+        await withRecords({ [VARIANT]: variantValues }, async () => {
+            // The supplier app's entry made for the position beats the contract stored at the variant.
+            expect(await sourcesOf({ order: [CONTRACTS, SUPPLIER] }, [supplierAtVariant])).toEqual({ labels: ["Supplier price", "Frame contract", "productTable"], chosen: "Supplier price" });
+        });
+    });
+
+    it("on the same level: the setting puts the other provider first", async () => {
+        await withRecords({ [VARIANT]: { priceTable: {}, providedPrices: [contractAtVariant, { ...supplierAtVariant, key: "k3", label: "Stored supplier price" }] } }, async () => {
+            expect(await sourcesOf({ order: [CONTRACTS, SUPPLIER] }, [])).toEqual({ labels: ["Frame contract", "Stored supplier price", "productTable"], chosen: "Frame contract" });
+            expect(await sourcesOf({ order: [SUPPLIER, CONTRACTS] }, [])).toEqual({ labels: ["Stored supplier price", "Frame contract", "productTable"], chosen: "Stored supplier price" });
+        });
+    });
+
+    it("on different levels: the level decides, whatever the provider order", async () => {
+        await withRecords({ [VARIANT]: variantValues }, async () => {
+            expect(await sourcesOf({ order: [CONTRACTS, SUPPLIER] }, [supplierAtPosition])).toEqual({ labels: ["Position offer", "Frame contract", "productTable"], chosen: "Position offer" });
+        });
+    });
+
+    it("does not offer the entries of an app that is no longer installed, and says so", async () => {
+        await withRecords({ [VARIANT]: variantValues }, async () => {
+            expect(await sourcesOf({ order: [SUPPLIER] }, [supplierAtVariant])).toEqual({ labels: ["Supplier price", "productTable"], chosen: "Supplier price" });
+            expect(await sourcesOf({ order: [CONTRACTS] }, [supplierAtPosition])).toEqual({ labels: ["Frame contract", "productTable"], chosen: "Frame contract" });
+            const context = await loadContext(fakeClient(), { position: { variant: VARIANT, qty: 5, providedPrices: [supplierAtPosition] } }, NOW, { order: [CONTRACTS] });
+            expect(context.warnings).toContain(`the provided price "Position offer" of ${SUPPLIER} is not offered: the app is not installed`);
+        });
+    });
+
+    it("offers the customer entries of both providers on the customer level, ranked by the provider order", async () => {
+        const supplierContract = provided(SUPPLIER, "k9", 2.0, { label: "Supplier contract", customers: [CUSTOMER] });
+        const frame = provided(CONTRACTS, "c9", 1.9, { label: "Contract 4711", customers: [CUSTOMER] });
+        await withRecords({ [VARIANT]: { priceTable: {}, providedPrices: [supplierContract, frame] } }, async () => {
+            const at = async (ranking: ProviderRanking) => resolvePrice(await loadContext(fakeClient({ lists: { "ordermanagement/customerArticleInfo": [] } }), { positionHid: POSITION }, NOW, ranking));
+            expect((await at(BOTH)).candidates.map((candidate) => candidate.label ?? candidate.source)).toEqual(["Supplier contract", "Contract 4711", "productTable"]);
+            expect((await at({ order: [CONTRACTS, SUPPLIER] })).price?.sourceLabel).toBe("Contract 4711");
+        });
+    });
+});
+
+describe("the plain unit and total numbers of an order position", () => {
+    it("are a change of their own when they differ from the frozen price, and only for an order position", async () => {
+        await withRecords({ [POSITION]: {} }, async () => {
+            const client = fakeClient();
+            const first = resolvePrice(await loadContext(client, { positionHid: POSITION }, NOW, BOTH));
+            records[POSITION] = { ...records[POSITION], price: first.price, tax: first.tax, unitPrice: first.unitPrice, totalPrice: first.totalPrice };
+            expect(resolvePrice(await loadContext(client, { positionHid: POSITION }, NOW, BOTH)).changed).toBe(false);
+
+            // A form saved the new price but not the numbers (the tax stays 0 for this customer).
+            records[POSITION] = { ...records[POSITION], unitPrice: 1.23 };
+            const stale = resolvePrice(await loadContext(client, { positionHid: POSITION }, NOW, BOTH));
+            expect(stale.changed).toBe(true);
+            expect(stale.unitPrice).toBe(first.unitPrice);
+        });
+        // An inquiry position has no such numbers.
+        records["Content__ordermanagement__inquiry.i9"] = { _hid: "Content__ordermanagement__inquiry.i9", customer: { existingCustomer: CUSTOMER } };
+        records["Content__ordermanagement__inquiryPosition.ip9"] = { _hid: "Content__ordermanagement__inquiryPosition.ip9", inquiry: "Content__ordermanagement__inquiry.i9", variant: VARIANT, qty: { amount: 120, unit: "piece" } };
         const client = fakeClient();
-        records[POSITION] = { ...records[POSITION], calculatedPrice: { tiers: [{ qty: 1, price: eur(9.9) }], provider: "calculator" } };
-        const saved = await loadContext(client, { positionHid: POSITION });
-        expect(saved.levels[0].source).toBe("calculated");
-        const cleared = await loadContext(client, { positionHid: POSITION, position: { calculatedPrice: null } });
-        expect(cleared.levels.map((level) => level.source)).not.toContain("calculated");
-        delete records[POSITION].calculatedPrice;
+        const first = resolvePrice(await loadContext(client, { positionHid: "Content__ordermanagement__inquiryPosition.ip9" }, NOW, BOTH));
+        records["Content__ordermanagement__inquiryPosition.ip9"] = { ...records["Content__ordermanagement__inquiryPosition.ip9"], price: first.price, tax: first.tax };
+        expect(resolvePrice(await loadContext(client, { positionHid: "Content__ordermanagement__inquiryPosition.ip9" }, NOW, BOTH)).changed).toBe(false);
     });
 });
 
@@ -439,7 +657,7 @@ describe("a populated shape reaching the loader", () => {
 
     /** What the workflow writes when the node answers changed. */
     function freeze(result: ResolveResult): void {
-        if (result.changed) records[SAVED] = { ...records[SAVED], price: result.price, tax: result.tax };
+        if (result.changed) records[SAVED] = { ...records[SAVED], price: result.price, tax: result.tax, unitPrice: result.unitPrice, totalPrice: result.totalPrice };
     }
 
     /** The context without the labels the core attaches to records it reads or populates. */

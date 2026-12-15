@@ -1,0 +1,23 @@
+---
+_hid: Field__reference.627a1b260c2676197e2f7bf0
+type: field
+fieldType: reference
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: responsibleUser
+label: Responsible
+optional: true
+defaultDisplayWidget: FieldWidget.627a25834ab3c641e6adfeb6
+reference:
+  type: Content__system__users
+
+---
+_hid: FieldWidget.627a25834ab3c641e6adfeb6
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: responsibleUserDisplay
+label: Reference User Display
+forField: Field__reference.627a1b260c2676197e2f7bf0
+widgetType: FieldWidgetType.627a2496d4c92b2920742dec
+configuration: {}

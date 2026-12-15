@@ -1,0 +1,182 @@
+_hid: Layout.69c116452a4a837b3942503c
+type: layout
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: inquiryLayout
+label: Inquiry Layout
+# Built like the order page (designer, 2026-11-17): the status under the title, a key-facts
+# strip, positions wide on the left with customer, team and documents beside them, and the activity
+# rail on the right.
+root:
+  id: root
+  layout: stack
+  gap: md
+  elements:
+    # Page header: the status as a chip under the title.
+    - pageArea:
+        id: header-meta
+        props:
+          area: headerMeta
+          region:
+            id: region-header-meta
+            layout: stack
+            gap: xs
+            elements:
+              - slot:
+                  id: header-chips
+                  layout: inline
+    # Key facts: the strip draws the cells and puts the labels on top; as many cells per row as fit.
+    - wrapper:
+        id: key-facts
+        props:
+          variant: strip
+          region:
+            id: region-top
+            layout: stack
+            elements:
+              - slot:
+                  id: top
+                  layout: grid
+                  gap: none
+                  minColumnWidth: 160
+    - region:
+        id: region-middle
+        layout: grid
+        columns:
+          - span: 8
+          - span: 4
+        gap: sm
+        elements:
+          - region:
+              id: region-left
+              layout: stack
+              gap: sm
+              elements:
+                # The title: edited here, shown as the page title.
+                - fieldset:
+                    id: fieldset-general
+                    props:
+                      label: General
+                      icon: edit_note
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-general
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: general
+                # The positions, the document totals below them and room for the actions of other apps.
+                - fieldset:
+                    id: fieldset-positions
+                    props:
+                      label: Positions
+                      icon: list
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-positions
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: positions
+                          - slot:
+                              id: totals
+                          - slot:
+                              id: app-actions
+                - fieldset:
+                    id: fieldset-notes
+                    props:
+                      label: Notes
+                      icon: notes
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-notes
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: notes
+          - region:
+              id: region-right
+              layout: stack
+              gap: sm
+              elements:
+                - fieldset:
+                    id: fieldset-customer
+                    props:
+                      label: Customer
+                      icon: person
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-customer
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: customer
+                - fieldset:
+                    id: fieldset-team
+                    props:
+                      label: Team
+                      icon: group
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-team
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: team
+                - fieldset:
+                    id: fieldset-documents
+                    props:
+                      label: Documents
+                      icon: attach_file
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-documents
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: documents
+                - fieldset:
+                    id: fieldset-record
+                    props:
+                      label: Record
+                      icon: info
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-record
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: metadata
+# Sidebar rail: the column right of the page (beside the page header), its sections as an accordion
+# and the record's created / updated lines as its footer. Each section is a slot.
+sidebarRail:
+  enabled: true
+  sections:
+    # The inquiry's workflows, first so the rail opens on them (designer, 2026-11-19).
+    - id: actions
+      label: Actions
+      icon: bolt
+    - id: timeline
+      label: Activity
+      icon: history

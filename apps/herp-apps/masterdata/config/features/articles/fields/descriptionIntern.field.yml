@@ -1,0 +1,12 @@
+---
+type: field
+fieldType: string
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a076cf6972be86c1c73e
+name: descriptionIntern
+label: Internal information
+description: >-
+  Internal notes on the product or variant, for the staff only. Plain text over several lines.
+optional: true
+defaultInputWidget: FieldWidget.6b181f38e4b08161c44bcb1f
+_hid: Field__string.6124a77d758748d6ebe9fd65

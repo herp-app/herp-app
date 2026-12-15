@@ -3,7 +3,7 @@ import palette from '../_shared/palette/PaletteLists.module.css';
 
 /**
  * @file Left-rail palette of the DashboardDesigner with the standalone layout
- * elements (herp-ui, handover 10.10).
+ * elements (herp-ui).
  */
 
 /**

@@ -1,0 +1,12 @@
+_hid: Menu.657871230bad0748a02c7f79
+type: menu
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a0776092132a80f3ed3e
+name: complaints
+label: Complaints
+tooltip: List all current complaints
+icon: report_problem
+parent: Menu.617a9b9a150a19e400f16757
+action:
+  _hid: Field__block__fields.65787160a34d72a1b2814bb0
+  link: View.65787169292728e1febb5ab4

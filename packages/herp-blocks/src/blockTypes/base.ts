@@ -18,7 +18,7 @@ export const blockBase = {
 export const valueFormat = {
     kind: "enum",
     label: "Format",
-    values: { currency: "Currency", number: "Number", percent: "Percent", date: "Date", dateLong: "Date (long)" },
+    values: { currency: "Currency", price: "Price (up to 4 decimals)", number: "Number", percent: "Percent", date: "Date", dateLong: "Date (long)" },
 } as const satisfies PropFor<ValueFormat>;
 
 export const align = {

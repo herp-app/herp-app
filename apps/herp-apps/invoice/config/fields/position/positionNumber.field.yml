@@ -1,0 +1,7 @@
+_hid: Field__number.6b1670cceb7082d6cf36837c
+type: field
+fieldType: number
+bundle: Bundle.6b166fc79df068864b25f42b
+name: positionNumber
+label: Pos.
+optional: true

@@ -1,0 +1,25 @@
+---
+fieldType: string
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a0776092132a80f3ed3e
+label: 3D - Complaint Correction
+name: 3dComplaintCorrectionDescription
+type: field
+optional: true
+options: {}
+_hid: Field__string.65d3253bacc46ae3b0a50ba8
+defaultInputWidget: FieldWidget.65d32545aec1b0e525f21454
+description: The immediate correction that limits the damage.
+
+---
+_hid: FieldWidget.65d32545aec1b0e525f21454
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a0776092132a80f3ed3e
+name: 3dComplaintCorrectionMultiLineWidget
+label: Complaint Correction Multiline
+forField: Field__string.65d3253bacc46ae3b0a50ba8
+widgetType: FieldWidgetType.61b9e2a62bc24cb4aa9440e7
+configuration:
+  autoResize: true
+  minRows: 2

@@ -9,7 +9,7 @@ import styles from './MenuDesignerLists.module.css';
 
 /**
  * @file One entry of the menu designer tree: a kit list row indented by its depth, with the expand
- * toggle, the menu icon and label, and a mark when it is not completely configured (handover 10.10).
+ * toggle, the menu icon and label, and a mark when it is not completely configured.
  */
 
 type Props = {

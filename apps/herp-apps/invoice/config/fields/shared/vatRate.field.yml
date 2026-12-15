@@ -1,0 +1,10 @@
+_hid: Field__percentage.6b1670b9236afd3278e7f001
+type: field
+fieldType: percentage
+bundle: Bundle.6b166fc79df068864b25f42b
+name: vatRate
+label: VAT rate
+optional: true
+options:
+  min: 0
+  precision: 6

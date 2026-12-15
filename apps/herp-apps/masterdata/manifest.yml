@@ -10,7 +10,7 @@ bundle: Bundle.6124a4aa8788c5b5028d333b
 
 # The version the core compares against what is installed: it decides whether an update is pending
 # and which migrations that update covers. Raise it in the same commit that adds the release notes.
-version: 0.1.0
+version: 0.2.1
 
 # The app runs no logic of its own: it delivers configuration. So it asks for no permissions,
 # and the key is left out.

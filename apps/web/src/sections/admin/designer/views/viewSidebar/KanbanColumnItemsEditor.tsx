@@ -13,7 +13,7 @@ import panel from '../../_shared/panel/DesignerPanel.module.css';
 /**
  * @file Editor of the kanban columns: the labels of the column-driver enumeration's items, in order.
  * Each row carries its whole item document, so it keeps its other fields (colour, icon) when its
- * label changes, its key follows the label, or it moves. Built on herp-ui (handover 10.10).
+ * label changes, its key follows the label, or it moves. Built on herp-ui.
  */
 
 /** A column: its key and its item document. */

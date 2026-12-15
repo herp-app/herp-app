@@ -2,7 +2,7 @@
  * @file Styles of the layout designer palette (its cards are the shared `PaletteCard`): a page-area
  * item whose area the root already holds is dimmed and cannot be grabbed (its tooltip says "Already
  * placed"), the legacy palette sidebar's column and header, a column of cards or settings blocks
- * and the line before the sidebar rail's settings (herp-ui, handover 10.10).
+ * and the line before the sidebar rail's settings (herp-ui).
  */
 
 .placed {

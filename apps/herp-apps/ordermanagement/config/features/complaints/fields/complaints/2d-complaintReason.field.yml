@@ -1,0 +1,25 @@
+---
+fieldType: string
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a0776092132a80f3ed3e
+label: 2D - Complaint Reason
+description: Describe the problem that leads to this complaint.
+name: 2dComplaintReason
+type: field
+optional: false
+options: {}
+_hid: Field__string.65786fb76fb110cc5743b2a6
+defaultInputWidget: FieldWidget.65834707a6d8bc3034161e3c
+
+---
+_hid: FieldWidget.65834707a6d8bc3034161e3c
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a0776092132a80f3ed3e
+name: 2dComplaintReasonMultiLineWidget
+label: Complaint Reason Multiline
+forField: Field__string.65786fb76fb110cc5743b2a6
+widgetType: FieldWidgetType.61b9e2a62bc24cb4aa9440e7
+configuration:
+  autoResize: true
+  minRows: 5

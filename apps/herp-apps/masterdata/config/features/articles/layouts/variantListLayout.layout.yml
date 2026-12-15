@@ -1,0 +1,215 @@
+_hid: Layout.6a54c0b1883611bc5ceac441
+type: layout
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a076cf6972be86c1c73e
+name: variantsListLayout
+label: Variants Layout
+root:
+  id: root
+  layout: stack
+  gap: md
+  elements:
+    - pageArea:
+        id: header-media
+        props:
+          area: headerMedia
+          region:
+            id: region-header-media
+            layout: stack
+            elements:
+              - slot:
+                  id: header-picture
+    - pageArea:
+        id: header-meta
+        props:
+          area: headerMeta
+          region:
+            id: region-header-meta
+            layout: stack
+            gap: xs
+            elements:
+              - slot:
+                  id: header-chips
+                  layout: inline
+    - wrapper:
+        id: key-facts
+        props:
+          variant: strip
+          region:
+            id: region-top
+            layout: stack
+            elements:
+              - slot:
+                  id: top
+                  layout: grid
+                  gap: none
+                  minColumnWidth: 160
+    - region:
+        id: region-middle
+        layout: grid
+        columns:
+          - span: 4
+          - span: 4
+          - span: 4
+        gap: sm
+        elements:
+          - region:
+              id: region-2
+              layout: stack
+              gap: sm
+              elements:
+                - fieldset:
+                    id: fieldset-1
+                    props:
+                      label: Product & variation
+                      icon: category
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-1
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: general
+                - fieldset:
+                    id: fieldset-7
+                    props:
+                      label: Text & Information
+                      icon: notes
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-11
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: text
+          - region:
+              id: region-9
+              layout: stack
+              gap: sm
+              elements:
+                - fieldset:
+                    id: fieldset-2
+                    props:
+                      label: Pricing
+                      icon: sell
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-3
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: price-data
+                          # Filled by the ordermanagement app: the provided prices of the variant
+                          # and the widgets of the apps that provide them.
+                          - slot:
+                              id: priceProviders
+                          # What else belongs to the price, below the price and its providers:
+                          # the packaging fields of the feature Packaging.
+                          - slot:
+                              id: price-details
+                # Shown for a variant with the role purchase (visibility group `ek` of form and
+                # page). Filled by whoever keeps purchase data of a variant; left out while empty.
+                - fieldset:
+                    id: fieldset-purchase
+                    props:
+                      label: Purchase
+                      icon: shopping_cart
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-purchase
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: purchase-data
+                # Shown for a variant with the role production (visibility group `produktion`).
+                # Filled by whoever keeps production data of a variant; left out while empty.
+                - fieldset:
+                    id: fieldset-production
+                    props:
+                      label: Production
+                      icon: precision_manufacturing
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-production
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: production-data
+          - region:
+              id: region-4
+              layout: stack
+              gap: sm
+              elements:
+                # Filled by the customer article infos of the ordermanagement app.
+                - fieldset:
+                    id: fieldset-1-a
+                    props:
+                      label: Customers & usage
+                      icon: groups
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-1-a
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: customer-data
+                # Filled by apps that keep contract prices of the variant. Temporary: once the
+                # slot table of a form or display takes fieldsets, the app brings this card itself.
+                - fieldset:
+                    id: fieldset-contract-prices
+                    props:
+                      label: Contract prices
+                      icon: handshake
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-contract-prices
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: contractPrices
+                - fieldset:
+                    id: fieldset-4
+                    props:
+                      label: Record
+                      icon: info
+                      variant: card
+                      collapsible: true
+                      defaultOpen: true
+                      region:
+                        id: region-6
+                        layout: stack
+                        gap: sm
+                        elements:
+                          - slot:
+                              id: metadata
+sidebarRail:
+  enabled: true
+  sections:
+    - label: Activity
+      icon: history
+      id: timeline
+    # The record's workflow actions; left out while there is none to start.
+    - label: Actions
+      icon: bolt
+      id: actions

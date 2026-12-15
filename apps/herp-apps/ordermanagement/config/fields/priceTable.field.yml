@@ -10,28 +10,9 @@ defaultDisplayWidget: FieldWidget.6aa7ea006bcae133d0d62235
 fields:
   tiers: Field__multiple.6a8ff6ec9f11adaea473c891
   origin: Field__enumeration.6aa547f0898d92dc125c9932
+  sourceRef: Field__string.6b15d6bacad85f5b94f66eca
   note: Field__string.6aa547f0ec2870a603533cbd
   deviationPercent: Field__number.6aa7ea00d2035a5e71a014fc
----
-_hid: Field__document.6aa7e9ff74a940930fecef79
-type: field
-fieldType: document
-bundle: Bundle.6179165c20b32aa362bfba11
-name: calculatedPrice
-label: Calculated price
-description: >-
-  Tiers another app computed for an article or a position, with that app and
-  its own record of the computation. It sits next to the price table of an
-  article and at a position. Ordermanagement only reads it.
-optional: true
-fields:
-  tiers: Field__multiple.6a8ff6ec9f11adaea473c891
-  sourceRef: Field__string.6aa94a8e1be74b561cfb3812
-  providerRef: Field__string.6aa7e9ffefe42249720ba99f
-  provider: Field__string.6aa7e9ff504ea36d6aa7de5d
-  calculatedAt: Field__date.6aa7e9ff522f4cec0e31bc11
-  inputHash: Field__string.6aa7ea00ebb269b65933a803
-  basis: Field__document.6aa913b3b46a33898db2edcf
 ---
 _hid: Field__multiple.6a8ff6ec9f11adaea473c891
 type: field
@@ -51,12 +32,15 @@ label: Origin
 optional: true
 description: >-
   Where the tier prices come from. A variant with origin "product" has no tiers
-  of its own and is priced by its product's table.
+  of its own and is priced by its product's table. "Linked to a provided price"
+  is how an older version linked a whole table: a tier is linked on its own now.
 defaultValue: manual
+# "calculated" was the name an older version gave a linked table. An installation that has it
+# keeps the item, so its stored tables stay valid.
 items:
   manual: Manual
   product: Product price table
-  calculated: Calculated
+  provided: Linked to a provided price
   imported: Imported
 ---
 _hid: Field__string.6aa547f0ec2870a603533cbd
@@ -68,24 +52,28 @@ label: Note
 description: Source of manually entered prices, e.g. "Excel 03/2026".
 optional: true
 ---
-_hid: Field__string.6aa94a8e1be74b561cfb3812
-type: field
-fieldType: string
-bundle: Bundle.6179165c20b32aa362bfba11
-name: calculatedPriceSourceRef
-label: Calculation source
-description: >-
-  At an article: the source the computing app shall use for this article. Empty
-  lets that app choose.
-optional: true
----
 _hid: Field__number.6aa7ea00d2035a5e71a014fc
 type: field
 fieldType: number
 bundle: Bundle.6179165c20b32aa362bfba11
 name: priceTableDeviationPercent
 label: Deviation (%)
-description: Largest relative deviation between the set tiers and the calculated price of the article.
+description: >-
+  What an older version stored as the deviation of the set tiers from a provided
+  price. No longer written or read: the price table widgets compute the deviation
+  from the provided prices, so it follows a recalculated entry.
+optional: true
+---
+_hid: Field__string.6b15d6bacad85f5b94f66eca
+type: field
+fieldType: string
+bundle: Bundle.6179165c20b32aa362bfba11
+name: priceTableLinkedEntry
+label: Linked provided price
+description: >-
+  The entry of the article's provided prices the linked tiers of the table
+  follow, as provider and key. Without one they follow the first entry that
+  applies to every customer.
 optional: true
 ---
 _hid: Field__document.6aa913b3b46a33898db2edcf
@@ -94,52 +82,15 @@ fieldType: document
 bundle: Bundle.6179165c20b32aa362bfba11
 name: calculatedPriceBasis
 label: Basis
-description: What the provider computed from and on which level it found it.
+description: >-
+  What a provided price was made from and the level it applies on. The frozen
+  price of a position keeps the basis of its source.
 optional: true
 fields:
   level: Field__enumeration.6aa913b3678be8d20134c8ae
   ref: Field__string.6aa913b44fd106d8773691d5
   label: Field__string.6aa913b4a52fc85657192790
   mode: Field__enumeration.6aa93f0651d2b150a219f837
----
-_hid: Field__string.6aa7e9ffefe42249720ba99f
-type: field
-fieldType: string
-bundle: Bundle.6179165c20b32aa362bfba11
-name: calculatedPriceProviderRef
-label: Provider record
-description: >-
-  Hid of the provider's own record of the computation (e.g. a calculation
-  result).
-optional: true
----
-_hid: Field__string.6aa7e9ff504ea36d6aa7de5d
-type: field
-fieldType: string
-bundle: Bundle.6179165c20b32aa362bfba11
-name: calculatedPriceProvider
-label: Provider
-description: The app that computed the tiers.
-optional: true
----
-_hid: Field__date.6aa7e9ff522f4cec0e31bc11
-type: field
-fieldType: date
-bundle: Bundle.6179165c20b32aa362bfba11
-name: calculatedPriceCalculatedAt
-label: Calculated at
-optional: true
----
-_hid: Field__string.6aa7ea00ebb269b65933a803
-type: field
-fieldType: string
-bundle: Bundle.6179165c20b32aa362bfba11
-name: calculatedPriceInputHash
-label: Input hash
-description: >-
-  The provider's hash of what the tiers depend on; a workflow recomputes only
-  when it changes.
-optional: true
 ---
 _hid: Field__document.6a9017b379ff0846d0b6b177
 type: field
@@ -150,6 +101,19 @@ label: Tier
 fields:
   qty: Field__number.6aa547f0736862c731bc1ee5
   price: Field__measure.6124a7058788c5b5028d3b39
+  linked: Field__boolean.6b17dfa2f853c7cd50c9d19a
+---
+_hid: Field__boolean.6b17dfa2f853c7cd50c9d19a
+type: field
+fieldType: boolean
+bundle: Bundle.6179165c20b32aa362bfba11
+name: priceTableTierLinked
+label: Follows the provided price
+description: >-
+  The tier follows a provided price of the article: it sells at the provided tier
+  that applies at its quantity. Its own price counts only while that provided
+  price is gone.
+optional: true
 ---
 _hid: Field__enumeration.6aa913b3678be8d20134c8ae
 type: field
@@ -157,12 +121,15 @@ fieldType: enumeration
 bundle: Bundle.6179165c20b32aa362bfba11
 name: calculatedPriceBasisLevel
 label: Level
+description: The level the price applies on. Without one it is the record's own.
 optional: true
+# "calculation" is the level an older provider wrote for its own record. It counts as the
+# position's own and stays for the prices frozen with it.
 items:
   position: Position
   variant: Variant
   product: Product
-  calculation: Calculation
+  calculation: Own record of the provider
 ---
 _hid: Field__string.6aa913b44fd106d8773691d5
 type: field
@@ -186,6 +153,7 @@ fieldType: enumeration
 bundle: Bundle.6179165c20b32aa362bfba11
 name: calculatedPriceBasisMode
 label: Quantity mode
+description: How an older provider stored the quantity mode. A provided price keeps it in its own field.
 optional: true
 items:
   tiers: Tiers

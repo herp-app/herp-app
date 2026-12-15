@@ -1,0 +1,14 @@
+_hid: Menu.613a1f33df9e98f5311ee5c2
+type: menu
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a076cf6972be86c1c73e
+name: edit_variant
+label: Edit
+icon: edit
+parent: Menu.6124ab7e4dd894d836839f1c
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_edit.69be3f735f19807aa4729916
+  edit: Form.6124a85a758748d6ebe9fe83
+tabLabel: '{{context(formValues:/sku;defaultValue:Product)}}'
+weight: 3

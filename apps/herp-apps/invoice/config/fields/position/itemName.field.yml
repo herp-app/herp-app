@@ -1,0 +1,7 @@
+_hid: Field__string.6b1670cc8087b13556b289ee
+type: field
+fieldType: string
+bundle: Bundle.6b166fc79df068864b25f42b
+name: itemName
+label: Name
+optional: true

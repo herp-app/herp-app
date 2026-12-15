@@ -1,0 +1,16 @@
+_hid: Field__enumeration.6b1670bdfe35eb6090d1a936
+type: field
+fieldType: enumeration
+bundle: Bundle.6b166fc79df068864b25f42b
+name: invoiceSource
+label: Source
+description: Made in herp, or imported from another system that keeps the numbers and amounts. An imported invoice is never recalculated.
+optional: false
+items:
+  herp:
+    label: herp
+    color: primary
+  external:
+    label: Imported
+    color: secondary
+defaultValue: herp

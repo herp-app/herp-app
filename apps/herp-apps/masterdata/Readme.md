@@ -19,13 +19,42 @@ What is not here on purpose: prices, tax rates, customer conditions and everythi
 These come with the ordermanagement app, which adds its fields to the products, variants and
 customers of this app.
 
+## Features
+
+The app is a small core and three features. The core is the bundle, the persona, the main menus and
+two shared layouts. Everything else belongs to a feature:
+
+| Feature | hid | On at a first install | What it brings |
+| --- | --- | --- | --- |
+| Customers | `Feature.6b12a0766f38c5e88040e87a` | yes | customers and their addresses |
+| Articles | `Feature.6b12a076cf6972be86c1c73e` | yes | products, variants, product types and tax classes |
+| Packaging | `Feature.6b12a076454f702e5f6da15b` | no | packaging unit and rounding on the variants, needs Articles |
+
+The install review offers the choice. Switch on a feature later on the app page. An installation
+that had this configuration before the app keeps it: the features whose objects lie on the instance
+are taken as already there.
+
+An app that builds on a feature names it in its `requires`:
+
+```yaml
+requires:
+  - bundle: Bundle.6124a4aa8788c5b5028d333b
+    feature: Feature.6b12a0766f38c5e88040e87a    # Customers
+    label: Masterdata › Customers
+```
+
+Some cards of the layouts stay empty until another app fills their slots: "Latest orders",
+"Latest inquiries" and "Article infos" on the customer, "Customers" on the product and "Customers &
+usage" on the variant.
+
 ## Adding to it
 
 Other apps and the installation add to what this app delivers, and an update keeps what they added:
 
 - **Fields** are docked into the entities (an entity's `fields` map only grows).
 - **Placements** go into the forms and displays. The layouts have named slots for this, for example
-  `price-data` on the variant form.
+  `price-data` on the variant form. The price cards of variant and product also have the slot
+  `priceProviders`, for the prices other apps provide (see the ordermanagement app).
 - **Columns, actions, enum items and timeline sources** are merged the same way.
 
 An app docks by shipping a config object with the hid, type, name and bundle of the object here and
@@ -41,7 +70,8 @@ the app keeps them.
 
 ```
 manifest.yml     identity, version, what every user gets on the content
-config/          the delivered bundle as plain yml
+config/          the delivered bundle as plain yml: the core at the top,
+                 each feature in features/<name>/
 releases/        one markdown note per version
 src/index.ts     the process: registers with the core, nothing else
 ```

@@ -5,7 +5,7 @@ import styles from './ViewTypeTilePreview.module.css';
 /**
  * @file The schematic SVG preview of a view type for the view type chooser tiles. The picture
  * of every view type comes from the view type registry (viewTypeDesigner.ts). Its frame is a CSS
- * module class (herp-ui, handover 10.10).
+ * module class (herp-ui).
  */
 
 /** The kind of a tile is the key of its view type. */

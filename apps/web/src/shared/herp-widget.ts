@@ -19,6 +19,7 @@ export {
 
 export { useSharedDocumentVersion } from "../utils/sharedDocumentVersionContext";
 export { useMergedDataContext } from "../app/dataContext/DataContext";
+export { useContextChannel, useSetContextChannel } from "../app/dataContext/contextChannel";
 export { useDisplayTimeZone } from "../utils/displayTimeZone";
 export { default as useConfiguration } from "../utils/useConfiguration";
 export { t, useT, default as T } from "../components/translation/Translation";

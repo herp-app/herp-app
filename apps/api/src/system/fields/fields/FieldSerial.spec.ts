@@ -14,7 +14,9 @@ import type { ICounterDraw } from '../../counters/CounterService.js';
  * (`existingRecord`), a serial whose path reaches what that read withholds stays missing: no number
  * is drawn, no fallback stands in, and the write is not refused for it. A path never reads a
  * credential (a sensitive field or a secret). A sensitive serial is a credential itself. It is made
- * only when the record is created, never by a later write.
+ * only when the record is created, never by a later write. A counter with a scope draws from the
+ * counter of the record's scope values (one per product), a missing scope value fails the create,
+ * and a scope that cannot pick a counter is refused in the configuration.
  */
 
 // Counter draws go through CounterService (lazily imported by counterDraws) — mocked so every
@@ -603,6 +605,67 @@ describe('FieldSerial Tests', () => {
 
             expect(value).toBe('WF-WF-13');
             expect(resolvePath).toHaveBeenCalledTimes(1);
+        });
+
+        describe('a counter with a scope', () => {
+            /** The his variant format: one running number per Herp-Artikel (type code + product code). */
+            const SCOPED_FORMAT = '{{context(record:/product.productType.code;defaultValue:)}}{{context(record:/product.code;defaultValue:X)}}'
+                + '{{index(productSku;4;scope:record:/product.productType.code,record:/product.code)}}';
+            const OTHER_PRODUCT_HID = 'Content__masterdata__product.6124a5058788c5b5028d3399';
+            const OTHER_TYPE_HID = 'Content__masterdata__productType.6124a5058788c5b5028d3398';
+
+            beforeEach(() => {
+                getByHerpId.mockImplementation(async (id: unknown) => {
+                    const hid = String(id);
+                    if (hid === PRODUCT_HID) { return loadedProduct({ productType: PRODUCT_TYPE_HID, code: '00' }); }
+                    if (hid === PRODUCT_TYPE_HID) { return { values: { code: '10' } }; }
+                    if (hid === OTHER_PRODUCT_HID) { return loadedProduct({ productType: OTHER_TYPE_HID, code: '12' }); }
+                    if (hid === OTHER_TYPE_HID) { return { values: { code: '20' } }; }
+                    return undefined;
+                });
+            });
+
+            it('draws each product from its own counter', async () => {
+                expect(await generate(makeField(SCOPED_FORMAT), { product: PRODUCT_HID })).toBe('10000013');
+                expect(await generate(makeField(SCOPED_FORMAT), { product: OTHER_PRODUCT_HID })).toBe('20120013');
+
+                expect(next.mock.calls.map(([name]) => name)).toEqual(['productSku:10:00', 'productSku:20:12']);
+            });
+
+            it('keys the drawn value by the scoped draw key, apart from the bare counter', async () => {
+                const field = makeField(`${SCOPED_FORMAT}-{{index(other;2)}}`);
+                const result = await field.prepare({ values: { product: PRODUCT_HID }, allocateCounters: true, fieldOf: recordFieldOf }) as IPreparedSerialContext;
+
+                expect(result.indices).toEqual({ 'productSku;scope:record:/product.productType.code,record:/product.code': 13, other: 13 });
+                expect(result.counterDraws.map((draw) => draw.name)).toEqual(['productSku:10:00', 'other']);
+            });
+
+            it('takes the printed default for a missing scope value: a product without type counts under its code alone', async () => {
+                getByHerpId.mockResolvedValue(loadedProduct({ code: '9900' }));
+
+                expect(await generate(makeField(SCOPED_FORMAT), { product: PRODUCT_HID })).toBe('99000013');
+                expect(next).toHaveBeenCalledWith('productSku::9900');
+            });
+
+            it('fails the create when a scope value is missing, and draws nothing', async () => {
+                const field = makeField('V-{{index(productSku;4;scope:record:/product.code)}}');
+
+                await expect(generate(field, {})).rejects.toThrow(/scope.*record:\/product\.code/);
+                await expect(generate(field, { product: PRODUCT_HID }, () => undefined)).rejects.toThrow(/scope/);
+                expect(next).not.toHaveBeenCalled();
+            });
+
+            it('is refused in the configuration when it cannot pick a counter', () => {
+                for (const format of [
+                    '{{index(productSku;4;scope:formValues:/code)}}',
+                    '{{index(productSku;4;record:/code)}}',
+                    '{{index(product:Sku;4)}}',
+                    '{{index(productSku;4)}}{{index(productSku;4;scope:record:/code)}}',
+                ]) {
+                    expect(() => makeField(format)).toThrow();
+                }
+                expect(() => makeField(SCOPED_FORMAT)).not.toThrow();
+            });
         });
     });
 

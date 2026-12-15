@@ -24,6 +24,12 @@ import {
     xmlEscape,
 } from "./xml.js";
 
+/**
+ * @file The WebDAV verbs on the app's public listener: every request is resolved against the folder
+ * tree of the app settings and signed with the end user's api key. The request trace and the
+ * notifier follow the settings while the app runs.
+ */
+
 const DAV_PREFIX = "/dav";
 const ALLOWED_METHODS = "OPTIONS, GET, HEAD, PUT, DELETE, PROPFIND, PROPPATCH, MKCOL, COPY, MOVE, LOCK, UNLOCK";
 const XML_CONTENT_TYPE = "application/xml; charset=utf-8";
@@ -37,7 +43,7 @@ export interface IDavDependencies {
     log: { info: (obj: unknown, msg?: string) => void; warn: (obj: unknown, msg?: string) => void; error: (obj: unknown, msg?: string) => void };
     /** Pushes failure reasons back to herp (user bell + admin log). */
     notifier?: Notifier;
-    /** Log every request (method/path/status/ms) — off by default. */
+    /** Log every request (method/path/status/ms) — off by default. Read per request. */
     traceRequests?: boolean;
 }
 
@@ -235,14 +241,15 @@ export function registerDavRoutes(fastify: FastifyInstance, deps: IDavDependenci
 
     // Request trace (opt-in): the full client sequence with status + timing.
     // The one reliable way to see WHY a DAV client bails — Finder etc. hide
-    // the response body and only show an opaque OS error.
-    if (deps.traceRequests) {
-        const started = new WeakMap<FastifyRequest, number>();
-        fastify.addHook("onRequest", (request, _reply, done) => {
-            started.set(request, Date.now());
-            done();
-        });
-        fastify.addHook("onResponse", (request, reply, done) => {
+    // the response body and only show an opaque OS error. The switch is read
+    // per request, so saving the app settings turns it on and off.
+    const started = new WeakMap<FastifyRequest, number>();
+    fastify.addHook("onRequest", (request, _reply, done) => {
+        if (deps.traceRequests) started.set(request, Date.now());
+        done();
+    });
+    fastify.addHook("onResponse", (request, reply, done) => {
+        if (deps.traceRequests) {
             deps.log.info(
                 {
                     method: request.method,
@@ -259,9 +266,9 @@ export function registerDavRoutes(fastify: FastifyInstance, deps: IDavDependenci
                 },
                 "dav request",
             );
-            done();
-        });
-    }
+        }
+        done();
+    });
 
     fastify.removeAllContentTypeParsers();
     fastify.addContentTypeParser("*", (_request, payload, done) => {

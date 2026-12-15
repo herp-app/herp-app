@@ -1,0 +1,27 @@
+_hid: View.613b57495e91cb2b3663ba99
+type: view
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a0766f38c5e88040e87a
+name: customers
+label: Customers List
+description: All active customers
+viewType:
+  table:
+    columns:
+      - sortable: true
+        field: Field__string.613a74c26e698a08f5c25104
+      - sortable: true
+        field: Field__enumeration.613b202230fe551c77823181
+      - sortable: true
+        field: Field__phone.613b205b880b621d3a802611
+      - sortable: true
+        field: Field__string.613b2398a874a61f4d0aa6fa
+      - sortable: true
+        field: Field__string.613b2408a7c3fb2008e1c365
+    rowActions:
+      - Menu.6a324cb35fe08a435dc6c9c0
+      - Menu.613b58cd2f29fa2c78197e98
+      - Menu.61a4a6103cbc49565ea0c37d
+entity: Entity.6124b609efc4eedce5fe3aa1
+actions:
+  - Menu.613b59017b92f12cb4e393c7

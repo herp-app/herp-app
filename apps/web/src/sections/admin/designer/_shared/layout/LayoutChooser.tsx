@@ -13,7 +13,7 @@ import styles from './LayoutChooser.module.css';
  * caller's responsibility — see FormDesignerInner.
  *
  * @file The layout chooser dialog of the designers: one tile per template (a miniature and its
- * name) and the custom layout tile, as native buttons styled by a CSS module (handover 10.10).
+ * name) and the custom layout tile, as native buttons styled by a CSS module.
  */
 export default function LayoutChooser({
     open, onClose, templates, currentTemplateHid, onSelectTemplate, onSelectCustom,

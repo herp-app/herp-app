@@ -9,7 +9,7 @@ hid: App.637cb3403a08a75b4489f798
 bundle: Bundle.60225c7f7b6d3248e45a5f00
 
 # The version the core compares against what is installed: it decides whether an update is pending.
-version: 1.1.7
+version: 1.2.1
 
 # What the app asks to be allowed to do; the operator sees this before installing.
 permissions:
@@ -21,6 +21,11 @@ permissions:
     type: allow
     schema: Content__masterdata
     actions: [all]
+  # Takes effect only after the app installation is updated in herp.
+  - label: Invoices
+    type: allow
+    schema: Content__invoice
+    actions: [read, create, update]
   - label: Users
     type: allow
     schema: Content__system__users
@@ -36,3 +41,10 @@ permissions:
     type: allow
     schema: Special__content__createdFields
     actions: [update, create, all]
+  # The task "Sync everything without workflows" (the night sync) writes without starting
+  # workflows in herp. Needs a core with this permission. Takes effect only after the app
+  # installation is updated in herp.
+  - label: Write without starting workflows
+    type: allow
+    schema: Special__content__skipWorkflowTriggering
+    actions: [create, update, delete]

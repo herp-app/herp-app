@@ -1,5 +1,35 @@
 # herp-app-backup
 
+## 1.0.13
+
+### Patch Changes
+
+- 👁️ A form whose record has a page shows a "View" button before "Save" and "Save & back". It opens the page without saving. The menus that open a record page are named "View" now, they were named "Show".
+- Updated dependencies [ebe0118]
+  - herp-connect@1.3.1
+  - herp-app@1.4.1
+
+## 1.0.12
+
+### Patch Changes
+
+- Updated dependencies [3a647fd]
+- Updated dependencies [a0aa87c]
+- Updated dependencies [13489d2]
+- Updated dependencies [21a928d]
+- Updated dependencies [1a6e4a2]
+- Updated dependencies [f57bceb]
+- Updated dependencies [716faa0]
+- Updated dependencies [b9940c2]
+- Updated dependencies [96e148c]
+- Updated dependencies [a681616]
+- Updated dependencies [36fde33]
+- Updated dependencies [1c7de18]
+- Updated dependencies [89c0f20]
+  - herp-types@0.4.0
+  - herp-app@1.4.0
+  - herp-connect@1.3.0
+
 ## 1.0.11
 
 ### Patch Changes

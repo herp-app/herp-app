@@ -21,18 +21,18 @@ vi.mock("../../translation/Translation", () => ({
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 
 const title: IField = { _hid: "Field__string.6526b7e0f1c2a3b4c5d6e721", type: "field", bundle: BUNDLE, fieldType: "string", label: "title", name: "title" };
-// A percentage input is still MUI and cannot drop its own label.
-const amount: IField = { _hid: "Field__percentage.6526b7e0f1c2a3b4c5d6e722", type: "field", bundle: BUNDLE, fieldType: "percentage", label: "amount", name: "amount", optional: true };
+// A phone input is still MUI and cannot drop its own label.
+const amount: IField = { _hid: "Field__phone.6526b7e0f1c2a3b4c5d6e722", type: "field", bundle: BUNDLE, fieldType: "phone", label: "amount", name: "amount", optional: true };
 const schema: ISchema = { title, amount };
 
-/** A percentage input widget instance asking for a left label. */
-const leftNumberWidget: IFieldWidget = {
+/** A phone input widget instance asking for a left label. */
+const leftPhoneWidget: IFieldWidget = {
     _hid: "FieldWidget.6ae796182adee2564774d7b2",
     type: "fieldWidget",
     bundle: BUNDLE,
-    name: "leftNumber",
-    label: "leftNumber",
-    widgetType: "FieldWidgetType.6a8dfe2b95f86ef2632e99ca",
+    name: "leftPhone",
+    label: "leftPhone",
+    widgetType: "FieldWidgetType.6a8dfff4932cf39a6be115f1",
     configuration: { _hid: "", labelPlacement: "left" },
 };
 
@@ -64,7 +64,7 @@ function renderForm(placement: LabelPlacement | null, amountWidget?: IFieldWidge
         name="probe"
         schema={schema}
         layouts={layouts(placement, amountWidget)}
-        values={{ _hid: "", title: "Hello", amount: 3 }}
+        values={{ _hid: "", title: "Hello", amount: "+49 30 1234" }}
         configuration={{ mode: FormValidationModes.edit }}
     />);
 }
@@ -89,14 +89,14 @@ describe("Field: label placement", () => {
     it("keeps the label on top for an input widget that cannot drop its own", async () => {
         const { container } = renderForm("left");
         await screen.findByLabelText(/^title/);
-        // One row only: the string field's; the number input keeps its own label.
+        // One row only: the string field's; the phone input keeps its own label.
         expect(container.querySelectorAll("[data-field-label-row]")).toHaveLength(1);
         const amountInput = await screen.findByLabelText(/^amount/);
         expect(amountInput.closest("[data-field-label-row]")).toBeNull();
     });
 
     it("keeps the label on top for such a widget even when its instance asks for left", async () => {
-        const { container } = renderForm(null, leftNumberWidget);
+        const { container } = renderForm(null, leftPhoneWidget);
         const amountInput = await screen.findByLabelText(/^amount/);
         expect(amountInput.closest("[data-field-label-row]")).toBeNull();
         expect(container.querySelectorAll("[data-field-label-row]")).toHaveLength(0);

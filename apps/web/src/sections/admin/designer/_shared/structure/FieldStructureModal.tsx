@@ -15,7 +15,7 @@ import styles from './FieldStructureModal.module.css';
  * DesignerStore. Closing the modal therefore does nothing destructive:
  * the edits are already in the store and can be undone through the
  * top-level history. No Apply/Cancel split, no mergeChanges, no dirty
- * tracking. Its boxes are a CSS module (herp-ui, handover 10.10).
+ * tracking. Its boxes are a CSS module (herp-ui).
  */
 
 export interface FieldStructureModalProps {

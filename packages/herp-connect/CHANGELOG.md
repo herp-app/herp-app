@@ -1,5 +1,38 @@
 # herp-connect
 
+## 1.3.1
+
+### Patch Changes
+
+- ebe0118: 🕓 An import that writes side data onto a record, such as price tiers or texts on an article, no longer makes the import user the last editor. The record keeps the editor and save time it had.
+  🕓 New `?keepAuditFields=true` on `PUT /api/content/:bundle/:entity/:id`: the update leaves `updatedBy` and `updatedAt` as they are. A value the request sends itself still wins. It needs the permission `Special__content__createdFields` with `update`, otherwise the answer is 403 and nothing is written.
+  🕓 herp-connect: `updateRaw` and `update` take `keepAuditFields` in their options. It is sent as `?keepAuditFields=true` in the signed request target, after the other flags.
+  🕓 Integrator: new `keepAuditFields: true` under `sync.toHerp` for a table that writes side data onto records another table owns. Every update of the table, rows and aggregated groups, sends the flag. Creates are stamped as before. A run without workflows keeps the flag next to its own. validateSyncTable checks that it is a boolean. The integrator already holds the permission.
+
+## 1.3.0
+
+### Minor Changes
+
+- f57bceb: ✨ Every REST call (`get`, `getBinary`, `post`, `put`, `delete`, and the content calls that take options such as `getRaw`, `listRaw`, `createRaw`, `updateRaw`, `deleteRaw`, and now `getLabel` and `revealSecret` as well) takes an optional `signal` (an `AbortSignal`) in its options. When it fires, the HTTP request is closed and the call rejects with axios' cancel error. A signal that has already fired sends no request. What the server did with a request it already received is not undone.
+- b9940c2: 🔕 The integrator has a new task "Sync everything without workflows". It is the same run as "Sync everything", but herp starts no workflow for its writes. It is meant for a nightly rebuild whose derived values are rebuilt afterwards on purpose. The integrator asks for the new permission "Write without starting workflows". Update the app in herp to grant it, on a core that knows the permission.
+  🔕 herp-connect: `createRaw`, `create`, `updateRaw`, `update`, `deleteRaw` and `delete` take `skipWorkflowTriggering` in their options. It is sent as `?skipWorkflowTriggering=true` in the signed request target, next to `skipVersion` on an update (new type `ContentWriteOptions`).
+  🔕 Integrator: `SyncAllOptions` and `SyncRunOptions` take `skipWorkflowTriggering`. During such a bulk run every create and update goes through `withoutWorkflowTriggering(herp)`, the writes of the table hooks included. A connector without `updateRaw` refuses such a write.
+
+### Patch Changes
+
+- Updated dependencies [3a647fd]
+- Updated dependencies [a0aa87c]
+- Updated dependencies [13489d2]
+- Updated dependencies [21a928d]
+- Updated dependencies [716faa0]
+- Updated dependencies [96e148c]
+- Updated dependencies [13489d2]
+- Updated dependencies [36fde33]
+- Updated dependencies [1c7de18]
+- Updated dependencies [89c0f20]
+  - herp-types@0.4.0
+  - herp-expressions@0.2.0
+
 ## 1.2.3
 
 ### Patch Changes

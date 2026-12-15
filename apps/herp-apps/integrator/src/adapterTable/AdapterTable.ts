@@ -7,7 +7,8 @@ import type {
     Transformers,
 } from "../interfaces/interfaces.js";
 import type { HashModel } from "../sync/HashTable.js";
-import type { HerpContent, IHerpClient } from "../sync/HerpClient.js";
+import type { HerpContent, IHerpClient, IHerpWriteOptions } from "../sync/HerpClient.js";
+import { withoutWorkflowTriggering } from "../sync/HerpClient.js";
 import type RunReport from "../sync/RunReport.js";
 import type { IReportSink } from "../sync/RunReport.js";
 import type { ValueFunctions } from "../transformers/valueFnc.js";
@@ -16,7 +17,17 @@ import _ from "lodash";
 import Adapter from "../adapter/Adapter.js";
 import HashTable from "../sync/HashTable.js";
 import { tableHookEngine } from "./tableHooks.js";
+import ChangeRuns from "./changeRuns.js";
 import transform, { type TransformContext } from "../transformers/index.js";
+
+/**
+ * @file One sync table: reads rows from an adapter and writes them into herp (and back), with hash
+ * baselines, conflict handling, skip filters and the child-table aggregation into a parent field.
+ * A bulk run may write without starting workflows in herp (`skipWorkflowTriggering`, the night sync).
+ * After a complete bulk run a table with `deleteMissing` deletes the herp records whose row is gone.
+ * A single row that synced hands its key to the aggregate tables that follow it (`followParent`).
+ * A side-data table (`keepAuditFields`) updates its records without changing their editor and save time.
+ */
 
 export interface ISyncTableStatus {
     name: string;
@@ -44,6 +55,8 @@ export interface ISyncTableStatus {
     hookSkips?: number;
     /** rows / groups left untouched because their herp record matched `sync.toHerp.skip.filter` */
     filterSkips?: number;
+    /** herp records deleted by `sync.toHerp.deleteMissing` after the last run */
+    deletes?: number;
     /** path of the run-report CSV, when the last run produced report rows */
     reportPath?: string;
     /** number of rows in the run-report CSV */
@@ -75,6 +88,12 @@ export interface SyncRunOptions {
      * without touching herp or the baselines.
      */
     skipHashShortcut?: boolean;
+    /**
+     * Start no workflow in herp for the writes of this bulk run (the night sync, whose derived values
+     * are rebuilt afterwards). Every create and update of the run asks for it, the writes of the
+     * table hooks included. Needs the special permission `Special__content__skipWorkflowTriggering`.
+     */
+    skipWorkflowTriggering?: boolean;
 }
 
 /** Thrown by the mapping step when a `mandatory: true` field ends up missing. */
@@ -106,6 +125,12 @@ export interface AdapterTableOptions {
      * and CDC single-item); aggregate item mappings do not invoke it.
      */
     hooks?: ITableHooksModule;
+    /**
+     * Runs the change events one record at a time. Sync shares one between all its tables, so two
+     * tables writing the same record (a view and its base table) wait for each other too. Default:
+     * one of the table's own.
+     */
+    changeRuns?: ChangeRuns;
 }
 
 /**
@@ -119,6 +144,16 @@ export interface AdapterTableOptions {
  *  - `skipped`: no fromHerp block or no extractable sync key.
  */
 export type SyncItemToTableOutcome = "written" | "unchanged" | "conflict" | "skipped";
+
+/**
+ * What a bulk run with `deleteMissing` saw of its source: how many rows it read, the herp keys those
+ * rows keep, and how many rows had no readable key (which makes the run delete nothing).
+ */
+interface IRunPresence {
+    rows: number;
+    kept: Set<string>;
+    unreadableKeys: number;
+}
 
 /**
  * Encapsulates one logical sync (one yml file = one SyncTable).
@@ -146,6 +181,7 @@ export default class AdapterTable {
     protected _status: ISyncTableStatus;
     private _changeUnsubscribe?: () => void;
     private _pendingChanges: Array<Promise<unknown>> = [];
+    private readonly _changeRuns: ChangeRuns;
     private _installFailed = false;
     /** Hook state: whatever prepareRun returned, valid for the current run. */
     private _hookState: unknown;
@@ -154,6 +190,13 @@ export default class AdapterTable {
     private _skipKeys: Set<string> | undefined;
     /** The target entity's documents by herp-side sync key, prefetched for the duration of a bulk run. */
     private _docsByKey: Map<string, HerpContent> | undefined;
+    /**
+     * The herp client of a bulk run without workflow triggers, for the duration of that run. A
+     * single-row sync that comes in while the run is in flight writes the same way.
+     */
+    private _quietHerp: IHerpClient | undefined;
+    /** The aggregate tables whose `followParent` names this table, in syncOrder (wired by Sync). */
+    private _followers: AdapterTable[] = [];
 
     constructor(
         definition: ISyncTable,
@@ -177,6 +220,7 @@ export default class AdapterTable {
             onConflict: options.onConflict ?? "skip",
         };
         this.hooks = options.hooks;
+        this._changeRuns = options.changeRuns ?? new ChangeRuns();
 
         // Initial state is "done" — "never run yet" must not look like
         // "currently busy" to the herp task UI, which polls every status and
@@ -208,9 +252,12 @@ export default class AdapterTable {
         // its change feed would only poll a dead source into console spam.
         if (this.adapter.capabilities.changeFeed && this.definition.sync.toHerp && !this._installFailed) {
             this._changeUnsubscribe = this.adapter.onChange(this.tableName, (ev) => {
-                const p = this.syncItemToHerp(ev.id).catch((e) =>
-                    console.error(`syncItemToHerp(${ev.id}) failed`, e),
-                );
+                // One record at a time: several events of a new source record must not each create it.
+                const scheduled = this._changeRuns.schedule(this._changeLockKey(ev.id), `${this.name}:${ev.id}`, async () => {
+                    await this.syncItemToHerp(ev.id);
+                });
+                if (!scheduled) return;
+                const p = scheduled.catch((e) => console.error(`syncItemToHerp(${ev.id}) failed`, e));
                 this._pendingChanges.push(p);
                 p.finally(() => {
                     const i = this._pendingChanges.indexOf(p);
@@ -218,6 +265,15 @@ export default class AdapterTable {
                 });
             });
         }
+    }
+
+    /**
+     * The record a change event of this table writes: the target entity and the source id, so the
+     * tables of one entity keyed by the same id share it. An aggregate table writes its parent,
+     * which the child id does not name; its rows only update and wait for their own table.
+     */
+    private _changeLockKey(id: string): string {
+        return this.definition.sync.toHerp?.aggregate ? `${this.name}:${id}` : `${this.entity}:${id}`;
     }
 
     /**
@@ -272,6 +328,7 @@ export default class AdapterTable {
             skips: 0,
             hookSkips: 0,
             filterSkips: 0,
+            deletes: 0,
             reportPath: undefined,
             reportRows: undefined,
         };
@@ -424,7 +481,7 @@ export default class AdapterTable {
         const ctx: TransformContext = {
             direction,
             adapter: this.adapter,
-            herp: this.herp,
+            herp: this._writer,
             valueFns: this.valueFns,
             mandatory,
             report: hooks.report,
@@ -465,7 +522,45 @@ export default class AdapterTable {
             return this._syncGroupToHerp(groupKey, rows, opts);
         }
 
-        return this._syncRowToHerp(String(id), row, opts);
+        const written = await this._syncRowToHerp(String(id), row, opts);
+        await this._syncFollowers(row[toHerp.keys.column], opts);
+        return written;
+    }
+
+    /**
+     * Lets an aggregate table follow this row table (`aggregate.followParent`): after a single row
+     * of this table synced, the follower collects the group of that row's key. Sync wires the
+     * followers in their syncOrder.
+     */
+    public addFollower(table: AdapterTable): void {
+        this._followers.push(table);
+    }
+
+    /** Collect one group of this aggregate table again, fetched through `byGroup`. */
+    public async syncGroupToHerp(
+        groupKey: unknown,
+        opts: SyncRunOptions = {},
+    ): Promise<Record<string, unknown> | undefined> {
+        const toHerp = this.definition.sync.toHerp;
+        if (!toHerp?.aggregate) throw new Error(`SyncTable "${this.name}" has no aggregate, so it has no groups to collect`);
+        const rows = await this._fetchGroupRows(toHerp, groupKey);
+        return this._syncGroupToHerp(groupKey, rows, opts);
+    }
+
+    /**
+     * The followers collect the children of the row that just synced, one after the other, so
+     * each finds the parent written. A failing follower is logged and does not stop the next one:
+     * one child table must not wait for another.
+     */
+    private async _syncFollowers(key: unknown, opts: SyncRunOptions): Promise<void> {
+        if (key === undefined || key === null || this._followers.length === 0) return;
+        for (const follower of this._followers) {
+            try {
+                await follower.syncGroupToHerp(key, opts);
+            } catch (e) {
+                console.error(`[${follower.name}] following ${this.name} ${String(key)} failed:`, e);
+            }
+        }
     }
 
     public async syncItemToTable(
@@ -601,7 +696,7 @@ export default class AdapterTable {
         if (this._hookStatePrepared) return this._hookState;
         this._hookState = await this.hooks.prepareRun({
             adapter: this.adapter,
-            herp: this.herp,
+            herp: this._writer,
             report: opts.report?.scoped(this.name, "toHerp", "prepareRun"),
             params: opts.hookParams ?? {},
             engine: tableHookEngine,
@@ -619,7 +714,14 @@ export default class AdapterTable {
         id: string,
         row: Record<string, unknown>,
         opts: SyncRunOptions = {},
-        flags: { bypassConflictCheck?: boolean } = {},
+        flags: {
+            bypassConflictCheck?: boolean;
+            /**
+             * Called when the hooks drop the row (`skip: true`), for the bulk run's `deleteMissing`.
+             * `keep` is the hook's `keep: true`: the row's record stays.
+             */
+            onHookSkip?: (keep: boolean) => void;
+        } = {},
     ): Promise<Record<string, unknown> | undefined> {
         const toHerp = this.definition.sync.toHerp;
         if (!toHerp) return undefined;
@@ -683,6 +785,7 @@ export default class AdapterTable {
                 });
                 if (derived?.skip) {
                     this._status.hookSkips = (this._status.hookSkips ?? 0) + 1;
+                    flags.onHookSkip?.(derived.keep === true);
                     return undefined;
                 }
                 if (derived?.values) mapped = { ...mapped, ...derived.values };
@@ -803,6 +906,8 @@ export default class AdapterTable {
         // per-run facts); a failing prepareRun fails the whole run loudly.
         this._hookState = undefined;
         this._hookStatePrepared = false;
+        // Before the hooks prepare: they keep the client they get for the writes of the run.
+        this._quietHerp = opts.skipWorkflowTriggering ? withoutWorkflowTriggering(this.herp) : undefined;
 
         try {
             await this._ensureHookState(opts);
@@ -812,11 +917,16 @@ export default class AdapterTable {
             // … and the target documents (one paged list instead of a key
             // lookup per row / group).
             this._docsByKey = await this._collectDocsByKey(toHerp);
+            const presence: IRunPresence | undefined = this._deletesMissing(toHerp, opts)
+                ? { rows: 0, kept: new Set(), unreadableKeys: 0 }
+                : undefined;
             if (toHerp.aggregate) {
                 await this._syncAggregatedBulk(toHerp, toHerp.aggregate, opts);
             } else {
-                await this._syncRowsBulk(toHerp, opts);
+                await this._syncRowsBulk(toHerp, opts, presence);
             }
+            // Reached only when every source row was read: a failing page throws past this point.
+            if (presence) await this._deleteMissing(toHerp, presence, opts);
 
             this._status.status = "done";
             this._status.syncEnd = new Date();
@@ -834,10 +944,12 @@ export default class AdapterTable {
             this._skipKeys = undefined;
             this._docsByKey = undefined;
             await this._finishHookRun();
+            this._quietHerp = undefined;
             // A dry run / probe prepared its state with its own parameters
-            // (e.g. `probe: true`); drop it so a later CDC-driven single-item
-            // sync prepares again with real parameters instead of reusing it.
-            if (opts.dryRun || opts.skipHashShortcut) {
+            // (e.g. `probe: true`), a quiet run with the client that starts no
+            // workflow; drop it so a later CDC-driven single-item sync prepares
+            // again with real parameters instead of reusing it.
+            if (opts.dryRun || opts.skipHashShortcut || opts.skipWorkflowTriggering) {
                 this._hookState = undefined;
                 this._hookStatePrepared = false;
             }
@@ -894,8 +1006,11 @@ export default class AdapterTable {
         }
     }
 
-    /** The classic row-by-row bulk loop (non-aggregated tables). */
-    private async _syncRowsBulk(toHerp: ISyncTableToHerp, opts: SyncRunOptions): Promise<void> {
+    /**
+     * The classic row-by-row bulk loop (non-aggregated tables). With `presence` (a `deleteMissing`
+     * run) every row read is noted, see {@link _notePresence}.
+     */
+    private async _syncRowsBulk(toHerp: ISyncTableToHerp, opts: SyncRunOptions, presence?: IRunPresence): Promise<void> {
         const numberOfElements = this._status.numberOfElements;
         let rowNr = 0;
 
@@ -913,13 +1028,127 @@ export default class AdapterTable {
                     : 0;
 
                 const id = String(row[toHerp.keys.column]);
+                let hookDropped = false;
                 try {
-                    await this._syncRowToHerp(id, row, opts);
+                    await this._syncRowToHerp(id, row, opts, {
+                        onHookSkip: (keep) => {
+                            hookDropped = !keep;
+                        },
+                    });
                 } catch {
                     // row error already recorded by _syncRowToHerp;
                     // the bulk sync continues with the next row.
                 }
+                if (presence) await this._notePresence(toHerp, presence, row, hookDropped);
             }
+        }
+    }
+
+    // ── deleteMissing ────────────────────────────────────────────────────
+
+    /**
+     * Whether this bulk run deletes the records whose row is gone: a real run of a row table with
+     * `deleteMissing`. Never a dry run, and never a run without the hash short-circuit (a probe
+     * re-evaluates, it does not sync). Single-row syncs never get here.
+     */
+    private _deletesMissing(toHerp: ISyncTableToHerp, opts: SyncRunOptions): boolean {
+        return (
+            toHerp.deleteMissing === true &&
+            !toHerp.aggregate &&
+            toHerp.createOnly !== true &&
+            !!toHerp.keys.herp &&
+            !opts.dryRun &&
+            !opts.skipHashShortcut
+        );
+    }
+
+    /**
+     * Note one source row read by a `deleteMissing` run. The row keeps its herp key whatever its sync
+     * did (written, unchanged, filter-skipped, in conflict, in error), because its source row is
+     * there. A row the hooks dropped (`skip: true`) keeps nothing: its record counts as missing.
+     * A row dropped with `keep: true` as well keeps its key like any other row.
+     */
+    private async _notePresence(
+        toHerp: ISyncTableToHerp,
+        presence: IRunPresence,
+        row: Record<string, unknown>,
+        hookDropped: boolean,
+    ): Promise<void> {
+        presence.rows++;
+        if (hookDropped) return;
+        const key = await this._herpKeyOfRow(toHerp, row);
+        if (key === undefined) presence.unreadableKeys++;
+        else presence.kept.add(key);
+    }
+
+    /**
+     * The herp key of one source row, from the mapping entries that write `keys.herp` (an unchanged
+     * row never runs the full mapping). Undefined when it has no value or its mapping fails.
+     */
+    private async _herpKeyOfRow(toHerp: ISyncTableToHerp, row: Record<string, unknown>): Promise<string | undefined> {
+        const keyField = toHerp.keys.herp;
+        if (!keyField) return undefined;
+        const entries = (toHerp.mapping ?? []).filter((entry) => entry.herp === keyField);
+        try {
+            // No report sink: the row's own sync already reported whatever went wrong with it.
+            const value = (await this._mapEntries(entries, row))[keyField];
+            return isPresent(value) ? String(value) : undefined;
+        } catch {
+            return undefined;
+        }
+    }
+
+    /**
+     * The `deleteMissing` step after a complete bulk run: delete every active record of the entity
+     * that carries the sync key when no row of the run kept that key. Records without the key and
+     * records matching `skip.filter` stay. A run that read no row, or a row whose key could not be
+     * read, deletes nothing and says why in the run report. The deletes go through the run's writer,
+     * so a run without workflows deletes without them too. Each one is counted and reported.
+     */
+    private async _deleteMissing(toHerp: ISyncTableToHerp, presence: IRunPresence, opts: SyncRunOptions): Promise<void> {
+        const keyField = toHerp.keys.herp;
+        if (!keyField) return;
+        const refuse = (message: string) => {
+            console.warn(`[${this.name}] deleteMissing: ${message}`);
+            opts.report?.add({ table: this.name, direction: "toHerp", rowId: "", kind: "deleteMissingSkipped", field: keyField, message });
+        };
+        if (presence.rows === 0) {
+            refuse("no source rows were read in this run, nothing deleted");
+            return;
+        }
+        if (presence.unreadableKeys > 0) {
+            const count = presence.unreadableKeys;
+            refuse(`${count} row${count === 1 ? "" : "s"} without a readable ${keyField}, nothing deleted`);
+            return;
+        }
+
+        // Collect first, delete afterwards: deleting while paging would shift the pages.
+        const missing = new Map<string, string>();
+        await this._forEachRawDoc(keyField, undefined, (doc) => {
+            const value = doc.values?.[keyField];
+            if (!isPresent(value)) return;
+            const key = String(value);
+            if (presence.kept.has(key) || this._skipKeys?.has(key)) return;
+            missing.set(doc._hid, key);
+        });
+
+        for (const [hid, key] of missing) {
+            try {
+                await this._writer.delete(hid);
+            } catch (e) {
+                this._recordRowError(key, e);
+                continue;
+            }
+            this._status.deletes = (this._status.deletes ?? 0) + 1;
+            opts.report?.add({
+                table: this.name,
+                direction: "toHerp",
+                rowId: key,
+                kind: "deleteMissing",
+                field: keyField,
+                value: hid,
+                message: `record deleted: no source row of this run kept ${keyField} ${key}`,
+            });
         }
     }
 
@@ -1111,12 +1340,15 @@ export default class AdapterTable {
 
             const merged = _.cloneDeep(doc.values);
             _.set(merged, targetField, aggregated);
+            for (const [path, value] of Object.entries(aggregate.parentValues ?? {})) {
+                _.set(merged, path, value);
+            }
             this._status.updates = (this._status.updates ?? 0) + 1;
             if (opts.dryRun) return merged;
 
             // The api's write response is the stored document — the baseline,
             // matching the row-level write path (see _writeHerp).
-            const saved = await this.herp.update(doc._hid, merged);
+            const saved = await this._writer.update(doc._hid, merged, this._updateOptions);
             const storedValues = saved?.values ?? merged;
             this._rememberDoc(saved?.values ? saved : { _hid: doc._hid, values: merged });
             if (this.hashTableModel) {
@@ -1164,23 +1396,36 @@ export default class AdapterTable {
         const keyField = toHerp.keys.herp;
         const filter = toHerp.skip?.filter;
         if (!filter || !keyField) return undefined;
-        const [bundle, entity] = this.definition.entity.split("__");
         const keys = new Set<string>();
+        await this._forEachRawDoc(keyField, filter, (doc) => {
+            const value = doc.values?.[keyField];
+            if (value !== undefined && value !== null) keys.add(String(value));
+        });
+        return keys;
+    }
+
+    /**
+     * Page through the raw documents of the table's entity, sorted by `sortKey` for stable pages,
+     * 500 per page (the api's largest), and hand each one to `visit`. Without a filter that names
+     * `deleted`, the api lists the active documents only.
+     */
+    private async _forEachRawDoc(
+        sortKey: string,
+        filter: Record<string, unknown> | undefined,
+        visit: (doc: HerpContent) => void,
+    ): Promise<void> {
+        const [bundle, entity] = this.definition.entity.split("__");
         const pageSize = 500;
         for (let skip = 0; ; skip += pageSize) {
             const page = await this.herp.listRaw(bundle, entity, {
-                filter: JSON.stringify(filter),
+                ...(filter ? { filter: JSON.stringify(filter) } : {}),
                 limit: pageSize,
                 skip,
-                sort: JSON.stringify({ [keyField]: 1 }),
+                sort: JSON.stringify({ [sortKey]: 1 }),
             });
-            for (const doc of page.data) {
-                const value = doc.values?.[keyField];
-                if (value !== undefined && value !== null) keys.add(String(value));
-            }
-            if (page.data.length < pageSize) break;
+            for (const doc of page.data) visit(doc);
+            if (page.data.length < pageSize) return;
         }
-        return keys;
     }
 
     /**
@@ -1218,32 +1463,31 @@ export default class AdapterTable {
     private async _collectDocsByKey(toHerp: NonNullable<ISyncTable["sync"]["toHerp"]>): Promise<Map<string, HerpContent> | undefined> {
         const keyField = toHerp.keys.herp;
         if (!keyField || toHerp.createOnly === true) return undefined;
-        const [bundle, entity] = this.definition.entity.split("__");
         const docs = new Map<string, HerpContent>();
-        const pageSize = 500;
         // Active documents first, soft-deleted ones only where no active
         // document carries the key — mirrors _findHerpDoc's precedence.
         for (const filter of [undefined, { fields: { deleted: { $eq: true } } }]) {
-            for (let skip = 0; ; skip += pageSize) {
-                const page = await this.herp.listRaw(bundle, entity, {
-                    ...(filter ? { filter: JSON.stringify(filter) } : {}),
-                    limit: pageSize,
-                    skip,
-                    sort: JSON.stringify({ [keyField]: 1 }),
-                });
-                for (const doc of page.data) {
-                    const value = doc.values?.[keyField];
-                    if (value === undefined || value === null) continue;
-                    const key = String(value);
-                    if (!docs.has(key)) docs.set(key, doc);
-                }
-                if (page.data.length < pageSize) break;
-            }
+            await this._forEachRawDoc(keyField, filter, (doc) => {
+                const value = doc.values?.[keyField];
+                if (value === undefined || value === null) return;
+                const key = String(value);
+                if (!docs.has(key)) docs.set(key, doc);
+            });
         }
         return docs;
     }
 
     /** Keep the bulk-run document map current after a write, so later rows / groups see it. */
+    /** The client the writes go through: the quiet one during a run without workflow triggers. */
+    private get _writer(): IHerpClient {
+        return this._quietHerp ?? this.herp;
+    }
+
+    /** The options of the table's updates: a side-data table (`keepAuditFields`) keeps the record's audit fields. */
+    private get _updateOptions(): IHerpWriteOptions | undefined {
+        return this.definition.sync.toHerp?.keepAuditFields === true ? { keepAuditFields: true } : undefined;
+    }
+
     private _rememberDoc(doc: HerpContent | undefined): void {
         const keyField = this.definition.sync.toHerp?.keys.herp;
         if (!this._docsByKey || !doc || !keyField) return;
@@ -1290,7 +1534,7 @@ export default class AdapterTable {
             if (dryRun) return merged;
             // The api answers the update with the stored document (server-
             // computed fields included) — that is the hash baseline, no re-fetch.
-            const saved = await this.herp.update(existing._hid, merged);
+            const saved = await this._writer.update(existing._hid, merged, this._updateOptions);
             const doc = saved?.values ? saved : { _hid: existing._hid, values: merged };
             this._rememberDoc(doc);
             return doc.values;
@@ -1298,7 +1542,7 @@ export default class AdapterTable {
         this._status.creates = (this._status.creates ?? 0) + 1;
         const payload = { ...(defaultData ?? {}), ...values };
         if (dryRun) return payload;
-        const created = await this.herp.create(bundle, entity, payload);
+        const created = await this._writer.create(bundle, entity, payload);
         this._rememberDoc(created);
         return created.values;
     }

@@ -15,6 +15,9 @@
 #   - optionally `aggregate.keyFnc` (a sync.cjs value function) normalises the
 #     raw group key before the parent lookup; without it the engine applies
 #     `String(key).trim()` (Firebird CHAR keys are space-padded).
+#   - `keys.herpField` may be a nested path (`priceTable.tiers`); the rest of
+#     the parent document stays. `aggregate.parentValues` writes fixed values
+#     next to it (field path → value), here the origin of the price table.
 #
 # Parents are matched only — a group whose parent does not exist is recorded
 # as a `parentMiss` in the run report, never created.
@@ -35,10 +38,12 @@ sync:
     keys:
       column:    ARTICLE_KEY   # groups the child rows
       herp:      sku           # parent lookup field
-      herpField: fixedPrices   # parent array field replaced by the aggregation
+      herpField: priceTable.tiers   # parent array field replaced by the aggregation
     aggregate:
       groupBy: ARTICLE_KEY
       sort:    MIN_QTY
+      parentValues:
+        priceTable.origin: imported
       item:
         - herp: minQty
           column: MIN_QTY

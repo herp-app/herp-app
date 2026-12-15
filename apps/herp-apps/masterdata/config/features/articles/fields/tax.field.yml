@@ -1,0 +1,10 @@
+_hid: Field__reference.6374caa077ff6e3a82181564
+fieldType: reference
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a076cf6972be86c1c73e
+name: tax
+type: field
+label: Tax class
+description: The article's tax class. The rate itself follows from class × customer tax scheme × document date and is frozen on the document position.
+reference:
+  type: Content__masterdata__taxes

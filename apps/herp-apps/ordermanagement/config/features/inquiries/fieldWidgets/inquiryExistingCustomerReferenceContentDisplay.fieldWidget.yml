@@ -1,0 +1,10 @@
+_hid: FieldWidget.6a3cff57b55c3371ba5b7ed1
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: inquiryExistingCustomerReferenceContentDisplay
+label: Display Content
+widgetType: FieldWidgetType.627cb090a66a6b8aabda1533
+configuration:
+  displayLabel: disable
+  display: Display.6a3285c6f20e4ab4e74101eb

@@ -1,0 +1,7 @@
+_hid: Field__number.6b1670cd029a751bb9f22c96
+type: field
+fieldType: number
+bundle: Bundle.6b166fc79df068864b25f42b
+name: quantity
+label: Quantity
+optional: true

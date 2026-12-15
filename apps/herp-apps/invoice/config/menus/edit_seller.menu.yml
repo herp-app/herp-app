@@ -1,0 +1,11 @@
+_hid: Menu.6b167131b64645d47e9023c9
+type: menu
+bundle: Bundle.6b166fc79df068864b25f42b
+name: edit_seller
+label: Edit
+icon: edit
+parent: Menu.6b167130b551202d4fad531b
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_edit.6b167132aecd4687426baffb
+  edit: Form.6b167131ebcd790624f527b3

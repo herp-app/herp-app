@@ -1,7 +1,8 @@
 /**
  * @file Shared contracts of the counters behind `{{index(name;length)}}`: the yml definition
  * (`<bundle>/counters/<name>.counter.yml`, configuration, with the feature it belongs to when it has
- * one), the stored state (`_herp_counters`, database) and the shapes the counter admin api returns.
+ * one), the stored state (`_herp_counters`, database) and the shapes the counter admin api returns,
+ * with the scoped counters (`<name>:<value>…`) listed under their base name.
  */
 
 /** The period after which a counter starts again at 1. Weeks are ISO weeks (Monday start). */
@@ -61,6 +62,11 @@ export interface ICounterInfo {
     label?: string;
     /** The hid of the yml definition; absent for counters without one. */
     definitionHid?: string;
+    /**
+     * The scoped counters of this base name (`{{index(name;length;scope:…)}}` draws from
+     * `<name>:<value>…`), sorted by name. They take this counter's definition. Absent when there is none.
+     */
+    scopes?: Array<ICounterInfo>;
 }
 
 /** `PUT /api/system/counters/:name` — sets the last handed-out value. */

@@ -4,6 +4,7 @@ import { bundleToEnsureOperations } from '../../migrations/bundleToEnsureOperati
 import { ownedBundlesOf, selectionEntriesOf, unitKey, unitOfKey, type DeliveryRole, type IDeliveryUnit, type ISelectedEntry } from '../../features/deliveryUnits.js';
 import { allowedUnitsOf, requirementSourceOf } from '../../features/requirementGraph.js';
 import { FEATURE_TYPE } from 'herp-types';
+import { systemBundleOf } from '../../bundles/systemBundles.js';
 
 /**
  * @file Groups the configurations an app ships into the groups it is applied in. Each group gets
@@ -145,7 +146,8 @@ export async function appConfigurationGroups(
             knownBundles ??= await ConfigurationService.getInstance().getConfigurationsByType('bundle');
         }
         const knownBundle = knownBundles?.find((bundle) => String(bundle._hid) === bundleHid);
-        const bundleName = String(shippedBundle?.name ?? knownBundle?.name ?? '');
+        // A bundle the system provides in code has no yml on an instance: its name comes from the system.
+        const bundleName = String(shippedBundle?.name ?? knownBundle?.name ?? systemBundleOf({ hid: bundleHid })?.name ?? '');
 
         if (!bundleName) {
             if (!reported.has(bundleHid)) {

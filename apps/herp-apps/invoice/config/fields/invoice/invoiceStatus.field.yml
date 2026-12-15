@@ -1,0 +1,30 @@
+_hid: Field__enumeration.6b1670bd4337db1dbf695736
+type: field
+fieldType: enumeration
+bundle: Bundle.6b166fc79df068864b25f42b
+name: invoiceStatus
+label: Status
+optional: false
+items:
+  draft:
+    label: Draft
+    color: grey
+  imported:
+    label: Imported
+    color: primary
+  ready:
+    label: Ready
+    color: teal
+  blocked:
+    label: Blocked
+    color: red
+  sent:
+    label: Sent
+    color: amber
+  paid:
+    label: Paid
+    color: green
+  cancelled:
+    label: Cancelled
+    color: grey
+defaultValue: draft

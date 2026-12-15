@@ -22,7 +22,7 @@ interface DashboardListResponse {
  * the corresponding hid. "+ Create" button in the header opens the
  * `dashboardCreate` form.
  *
- * @file Admin list of the dashboards; the cards are native buttons (herp-ui, handover 10.10).
+ * @file Admin list of the dashboards; the cards are native buttons (herp-ui).
  */
 export default function DashboardsListView() {
     const t = useT();

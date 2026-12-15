@@ -4,10 +4,10 @@ bundle: Bundle.6124a4aa8788c5b5028d333b
 name: product
 fields:
   priceTable: Field__document.6aa547f0f5da60ff48269719
-  calculatedPrice: Field__document.6aa7e9ff74a940930fecef79
+  providedPrices: Field__multiple.6b15d6b751566c409ad74536
 search:
   fields:
     - path: priceTable
       indexed: false
-    - path: calculatedPrice
+    - path: providedPrices
       indexed: false

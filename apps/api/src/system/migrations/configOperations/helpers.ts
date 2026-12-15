@@ -7,6 +7,7 @@ import { generateNewId } from '../../utils/idProvider/IdProvider.js';
 import { consoleLog } from '../../utils/helper.js';
 import { isConfigName, shown } from '../../configTypes/configNameRule.js';
 import type { ConfigOperationContext, BundleConfig } from './types.js';
+import { systemBundleOf } from '../../bundles/systemBundles.js';
 import { CONFIG_TYPES, FEATURE_TYPE } from 'herp-types';
 import type { ConfigChangeKind, IConfigTypeInfo, IMigrationOperationParams } from 'herp-types';
 
@@ -31,6 +32,9 @@ export async function findBundleHid(ctx: ConfigOperationContext, bundleName: str
         { type: 'bundle', name: bundleName },
     );
     if (!bundleFile) {
+        // A bundle the system provides in code has no yml on an instance.
+        const system = systemBundleOf({ name: bundleName });
+        if (system) { return system.hid; }
         throw new Error(`Bundle "${bundleName}" not found`);
     }
     return bundleFile.data._hid;

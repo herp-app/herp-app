@@ -7,7 +7,7 @@ import styles from './DeleteDropZone.module.css';
 /**
  * @file The designers' delete drop zone (dnd-kit droppable `delete-zone`): a dashed box with a bin
  * icon and a label; an element dragged over it tints it in the error colours. `grow` lets it fill
- * the row (layout palette, layout bottom bar). Built on herp-ui (handover 10.10).
+ * the row (layout palette, layout bottom bar). Built on herp-ui.
  */
 export function DeleteDropZone({ label = 'Drop here to delete', grow = true }: {
     /** Untranslated label; translated here. */

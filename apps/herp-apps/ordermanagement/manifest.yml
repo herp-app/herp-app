@@ -1,17 +1,18 @@
 # What this app is. Read by herp-app at startup and by anyone opening the file.
 name: ordermanagement.herp.app
 label: Ordermanagement
-description: Orders and their positions, with price tables, price rules and the tax matrix. Builds on the masterdata app and resolves position prices.
+description: Orders and their positions, with price tables, price rules and the tax matrix, and inquiries, complaints and customer articles as features. Builds on the masterdata app and resolves position prices.
 
 hid: App.6aa547fa7394c45746b951f4
 bundle: Bundle.6179165c20b32aa362bfba11
 
 # The version the core compares against what is installed: it decides whether an update is pending
 # and which migrations that update covers. Raise it in the same commit that adds the release notes.
-version: 0.2.7
+version: 0.3.1
 
-# What the app asks to be allowed to do. It only reads: the workflow writes the resolved price with
-# the identity of the user (or runAs) that triggered it.
+# What the app asks to be allowed to do. It reads, the workflow writes the resolved price with the
+# identity of the user (or runAs) that triggered it. The one write of its own is the task "Create
+# default PDF templates", which creates templates in the pdf app.
 permissions:
   - label: Masterdata
     type: allow
@@ -26,6 +27,19 @@ permissions:
     type: allow
     schema: Entity
     actions: [read]
+  # The installed apps: the price resolution offers only the provided prices of apps that are
+  # still installed, and ranks the providers by the setting "Price providers in order".
+  - label: List apps
+    type: allow
+    schema: App
+    actions: [read]
+  # The task "Create default PDF templates" reads which template keys are taken and creates the
+  # missing templates of the pdf app. It never changes or removes a template. Without the pdf app
+  # installed the permission grants nothing.
+  - label: PDF templates
+    type: allow
+    schema: Content__pdf__pdfTemplate
+    actions: [read, create]
 
 # What every user gets on the content of this app. The first install adds it to the default user
 # role, the operator sees it in the install review and can switch it off there.
@@ -34,3 +48,18 @@ userRolePermissions:
     type: allow
     schema: Content__ordermanagement
     actions: [all]
+
+# What an admin decides on the app page. The values are kept by the core.
+settings:
+  fields:
+    priceProviderOrder:
+      fieldType: multiple
+      label: Price providers in order
+      description: >-
+        When two apps provide a price on the same level, the app named first here wins. Name an
+        app by its name (for example prices.example.com) or by its hid. Apps not named come
+        after, the older app first.
+      optional: true
+      items:
+        fieldType: string
+        label: App

@@ -1,0 +1,7 @@
+_hid: Field__dateOnly.6b1670be6726ee11469ac2f4
+type: field
+fieldType: dateOnly
+bundle: Bundle.6b166fc79df068864b25f42b
+name: dueDate
+label: Due date
+optional: true

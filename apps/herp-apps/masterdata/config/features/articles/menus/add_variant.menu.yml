@@ -1,0 +1,13 @@
+_hid: Menu.613a6eb53d7e10050e7d5958
+type: menu
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a076cf6972be86c1c73e
+name: add_variant
+label: Add
+icon: add
+parent: Menu.6124ab7e4dd894d836839f1c
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.69be3f735f19807aa47298e5
+  link: Form.6124a85a758748d6ebe9fe83
+weight: 1

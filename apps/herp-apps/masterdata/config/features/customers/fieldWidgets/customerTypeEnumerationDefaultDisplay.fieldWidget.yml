@@ -1,0 +1,10 @@
+_hid: FieldWidget.6a3ce897d324010af17c5686
+type: fieldWidget
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a0766f38c5e88040e87a
+name: customerTypeEnumerationDefaultDisplay
+label: Enumeration Default Display
+widgetType: FieldWidgetType.6283a9f7ab7ea5c06a410dfb
+configuration:
+  _hid: .6a3ce897d324010af17c5688
+  displayLabel: aboveHide

@@ -173,7 +173,8 @@ describe("MailService.send", () => {
         }));
 
         const wire = String(sent[0]?.message.text);
-        expect(wire).toContain("Guten Tag,\ngern machen wir ein Angebot.\n\nOn 02/11/2026, Max Muster <kunde@example.org> wrote:");
+        // English has no translation here, so the date reads in herp's default pattern dd.MM.yyyy.
+        expect(wire).toContain("Guten Tag,\ngern machen wir ein Angebot.\n\nOn 02.11.2026, Max Muster <kunde@example.org> wrote:");
         expect(wire).toContain("ich brauche 500 Flyer.");
         const stored = herp.get(result.mail)!;
         expect(stored.mailText).toBe("Guten Tag,\ngern machen wir ein Angebot.");
@@ -514,6 +515,33 @@ describe("MailService.send: the link to the data record", () => {
             expect(herp.get(result.mail)?.mailAssignment).toBe("none");
             expect(herp.get(result.mail)?.mailLinks).toBeUndefined();
         }
+    });
+});
+
+describe("MailService dates", () => {
+
+    const dated = (locale: string) => JSON.stringify({
+        locale, subject: "Invoice", blocks: [{ type: "text", value: "{{context(record:/date;)}}", format: "date" }],
+    });
+
+    it("prints a date in the pattern the translation of the template's language sets", async () => {
+        const { herp, service } = setup();
+        herp.add("emailTemplate", { templateKey: "dated", templateActive: true, templateDocument: dated("en-US") }, TENANT);
+        herp.translations.set("en", { dateInputFormat: "MM/dd/yyyy" });
+
+        const preview = await service.preview({ template: { key: "dated" }, tenant: TENANT, data: { date: "2026-12-03" } });
+
+        expect(preview.html).toContain("12/03/2026");
+    });
+
+    it("prints dd.MM.yyyy in a sent mail when the language has no translation", async () => {
+        const { herp, sent, service } = setup();
+        herp.add("emailTemplate", { templateKey: "dated", templateActive: true, templateDocument: dated("de-DE") }, TENANT);
+
+        await inJob(() => service.send({ ...request, template: { key: "dated" }, data: { date: "2026-12-03" } }));
+
+        expect(String(sent[0]?.message.html)).toContain("03.12.2026");
+        expect(String(sent[0]?.message.text)).toContain("03.12.2026");
     });
 });
 

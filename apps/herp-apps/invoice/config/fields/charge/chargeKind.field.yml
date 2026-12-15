@@ -1,0 +1,15 @@
+_hid: Field__enumeration.6b1670c30236aadfe00cd7a6
+type: field
+fieldType: enumeration
+bundle: Bundle.6b166fc79df068864b25f42b
+name: chargeKind
+label: Kind
+optional: false
+items:
+  charge:
+    label: Charge
+    color: amber
+  allowance:
+    label: Allowance
+    color: green
+defaultValue: charge

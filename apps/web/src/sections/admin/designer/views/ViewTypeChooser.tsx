@@ -8,7 +8,7 @@ import styles from './ViewTypeChooser.module.css';
 /**
  * @file The view type chooser: one tile per view type, as an inline grid or in a modal.
  * The tiles and their order come from the view type registry (viewTypeDesigner.ts). A tile is a
- * native button styled by a CSS module (herp-ui, handover 10.10).
+ * native button styled by a CSS module (herp-ui).
  */
 
 /**

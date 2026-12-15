@@ -1,6 +1,6 @@
 {
     "name": "herp-app-shipping",
-    "version": "1.3.10",
+    "version": "1.3.12",
     "description": "Calculates shipping costs and manages parcels.",
     "main": "build/index.js",
     "type": "module",

@@ -1,0 +1,17 @@
+_hid: Layout.69c11d174fc4f9308910c4d7
+type: layout
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: inquiryCustomerNewLayout
+label: New Customer Layout
+root:
+  id: root
+  layout: stack
+  gap: sm
+  elements:
+    - slot:
+        id: main
+        layout: grid
+        columns:
+          - span: 6
+          - span: 6

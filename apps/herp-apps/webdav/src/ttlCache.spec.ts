@@ -1,5 +1,10 @@
 import TtlCache from "./ttlCache.js";
 
+/**
+ * @file Specs of the short listing cache: callers at the same time share one load, a value is reused
+ * for the window, and the window starts when the load is done, so a slow load is never started twice.
+ */
+
 function tick(ms: number): Promise<void> {
     return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -39,6 +44,39 @@ describe("TtlCache", () => {
         await tick(45); // past the TTL
         expect(await cache.get("k", factory)).toBe(2); // re-queried
         expect(calls).toBe(2);
+    });
+
+    it("shares a load that takes longer than the window", async () => {
+        const cache = new TtlCache<number>(20);
+        let calls = 0;
+        const factory = async (): Promise<number> => {
+            calls += 1;
+            await tick(60);
+            return calls;
+        };
+
+        const first = cache.get("k", factory);
+        await tick(35); // past the window, the load still runs
+        const second = cache.get("k", factory);
+        expect(await Promise.all([first, second])).toEqual([1, 1]);
+        expect(calls).toBe(1);
+    });
+
+    it("starts the window when the load is done", async () => {
+        const cache = new TtlCache<number>(30);
+        let calls = 0;
+        const factory = async (): Promise<number> => {
+            calls += 1;
+            await tick(50);
+            return calls;
+        };
+
+        expect(await cache.get("k", factory)).toBe(1);
+        expect(await cache.get("k", factory)).toBe(1); // 50 ms after the start, but just done
+        expect(calls).toBe(1);
+
+        await tick(45);
+        expect(await cache.get("k", factory)).toBe(2);
     });
 
     it("keeps distinct keys independent", async () => {

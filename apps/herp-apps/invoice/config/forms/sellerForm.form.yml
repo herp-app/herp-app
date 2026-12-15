@@ -1,0 +1,43 @@
+_hid: Form.6b167131ebcd790624f527b3
+type: form
+bundle: Bundle.6b166fc79df068864b25f42b
+name: sellerForm
+label: Seller
+headerTitle: "{{context(formValues:/title;defaultValue:Seller)}}"
+defaultLabelPlacement: left
+entity: Entity.69f0e00100000000000000b1
+layouts:
+  - layout: Layout.6affe724992187e33f949e59
+    slots:
+      - slotId: general
+        _hid: Item.6b190fe5ba4fa86ce2c045ee
+        element:
+          field:
+            fieldReference: Field__document.6b190fe56c2271d25e40fe0a
+        labelPlacement: top
+      - slotId: metadata
+        _hid: Item.6b167184fd9ccc5e5f07689b
+        element:
+          field:
+            fieldReference: Field__reference.6075957b7867c07d94d7c841
+      - slotId: metadata
+        _hid: Item.6b167184531c910290b82d65
+        element:
+          field:
+            fieldReference: Field__date.6075958f7f15687dd627c75e
+      - slotId: metadata
+        _hid: Item.6b1671848b69a8aab8e31bf6
+        element:
+          field:
+            fieldReference: Field__reference.607599f7fab2fd835017bd59
+      - slotId: metadata
+        _hid: Item.6b1671851ae4d8ea60e1ae0d
+        element:
+          field:
+            fieldReference: Field__date.60759a42b274fe83b67b6671
+actions:
+  - Menu.6b1671316a0cffc408261fdc
+actionLayout:
+  - Menu.6b1671316a0cffc408261fdc
+  - save
+  - saveBack

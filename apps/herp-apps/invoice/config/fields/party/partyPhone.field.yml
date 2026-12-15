@@ -1,0 +1,7 @@
+_hid: Field__string.6b1670bc6eb7b7a8a7ca5e18
+type: field
+fieldType: string
+bundle: Bundle.6b166fc79df068864b25f42b
+name: partyPhone
+label: Phone
+optional: true

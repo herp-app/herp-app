@@ -1,0 +1,618 @@
+# The German texts of the ordermanagement app: its entities, fields, forms, displays, layouts, menus,
+# workflows, workflow nodes, settings and widgets. herp merges them with the other translations of
+# the bundle on install; the app wins for the keys it ships.
+_hid: Translation.6b18207e61180177ac51e198
+type: translation
+bundle: Bundle.6179165c20b32aa362bfba11
+language: de
+strings:
+  "$price per $unit": "$price je $unit"
+  $source$ could not compute, so its price is left out. Check the price before you save.: $source$ konnte nicht rechnen, deshalb bleibt sein Preis außen vor. Prüfe den Preis vor dem Speichern.
+  $source$ gives no price.: $source$ liefert keinen Preis.
+  1D - Team: 1D - Team
+  2D - Complaint Reason: 2D - Problembeschreibung
+  2D - Reason Tags: 2D - Problemherkunft als Tags
+  3D - Complaint Correction: 3D - Sofortmaßnahmen
+  4D - Complaint Causes: 4D - Grundursache(n) identifizieren
+  4D Complaint Causes (markdown): Ursachen der Reklamation nach 4D (Markdown)
+  5D - Corrective Actions: 5D - Planen von Abstellmaßnahmen
+  6D - Introducing Measures: 6D - Einführen der Abstellmaßnahmen
+  7D - Prevent Failure Repetition: 7D - Fehlerwiederholung verhindern
+  8D - Conclusion: 8D - Zusammenfassung
+  8D Report: 8D Report
+  A complaint about an order, worked through the 8D steps.: Eine Reklamation zu einer Bestellung, bearbeitet in den 8D-Schritten.
+  "A customer article info on its article, with its customer, end text, minimum order quantity and tiers": "Eine Kundenartikel-Info an ihrem Artikel, mit Kunde, Endtext, Mindestbestellmenge und Staffel"
+  "A customer article info with its article, end text, minimum order quantity and tiers": "Eine Kundenartikel-Info mit Artikel, Endtext, Mindestbestellmenge und Staffel"
+  A customer order with its positions, conditions, documents and delivery dates.: Eine Kundenbestellung mit ihren Positionen, Bedingungen, Dokumenten und Lieferterminen.
+  A delivery condition for orders: Eine Lieferbedingung für Bestellungen
+  "A filter-based adjustment of a position's unit price: customer conditions, regional rules, promotions, surcharges, discounts. All active rules whose filter matches the position context are applied in priority order; a rule with `stop` ends the chain. There is no best-price logic: the most specific price table is the source, rules stack on top of it.": "Eine filterbasierte Anpassung des Stückpreises einer Position: Kundenkonditionen, regionale Regeln, Aktionen, Zuschläge, Rabatte. Alle aktiven Regeln, deren Filter zum Kontext der Position passt, werden nach Priorität angewendet; eine Regel mit `stop` beendet die Kette. Es gibt keine Bestpreis-Logik: Quelle ist die spezifischste Preisstaffel, die Regeln setzen darauf auf."
+  A list of latest orders a user touched or should have an eye on: Eine Liste der letzten Bestellungen, die ein Benutzer bearbeitet hat oder im Blick behalten soll
+  A payment condition for orders: Eine Zahlungsbedingung für Bestellungen
+  A pre-configured version of the product. Its values come in as an editable default.: Eine vorkonfigurierte Version des Herp-Artikels. Ihre Werte kommen als bearbeitbarer Standard herein.
+  A price provider could not compute, so its price is left out. Check the price before you save.: Ein Preisanbieter konnte nicht rechnen, deshalb bleibt sein Preis außen vor. Prüfe den Preis vor dem Speichern.
+  A single position of an order: Eine einzelne Position einer Bestellung
+  Actions: Aktionen
+  Active: Aktiv
+  Activity: Aktivität
+  Add: Hinzufügen
+  Add new customer details with minimal effort: Füge einen Kunden mit kleinstem Aufwand hinzu.
+  Address: Adresse
+  Address addition: Adresszusatz
+  Address changed — rederive tax schemes: Adresse geändert — Steuerschemata neu ableiten
+  Address saved: Adresse gespeichert
+  Address selection: Adressauswahl
+  Addresses of the customer: Adressen des Kunden
+  Advanced: Erweitert
+  All actions done with a complaint: Alle Aktionen an einer Reklamation
+  All actions done with an inquiry: Alle Aktionen an einer Anfrage
+  All actions done with an order: Alle Aktionen an einer Bestellung
+  All to manage orders: Alles zur Verwaltung von Bestellungen
+  Allow promotions: Aktionen erlauben
+  Alternate: Alternativ
+  Amount: Betrag
+  An inquiry of a customer with its positions, before it becomes an order.: Eine Anfrage eines Kunden mit ihren Positionen, bevor sie zur Bestellung wird.
+  Any similar ones?: Gibt es ähnliche?
+  App: App
+  App not installed, not offered: App nicht installiert, wird nicht angeboten
+  Applies when: Gilt wenn
+  Apply: Übernehmen
+  Article: Artikel
+  Assigned automatically when left empty.: Wird automatisch vergeben, wenn das Feld leer bleibt.
+  Assignment: Zuordnung
+  Automatic: Automatisch
+  Automatic rules apply on their own, optional rules are offered in the price widget.: Automatische Regeln greifen von selbst, optionale werden im Preis-Widget angeboten.
+  Basis: Grundlage
+  Behaviour: Verhalten
+  Bleeding: Anschnitt
+  Bleeding Layout: Anschnitt-Layout
+  Blocks Content: Inhalt der Blöcke
+  Calculated for this position: Für diese Position kalkuliert
+  Calculation: Kalkulation
+  Cancel: Abbrechen
+  Cancelled: Abgesagt
+  Category: Kategorie
+  Changed: Geändert
+  Changed?: Geändert?
+  Changes and comments of a customer article info: Änderungen und Kommentare einer Kundenartikel-Info
+  Check address: Adresse prüfen
+  Choose price source: Preisquelle wählen
+  City: Ort
+  Compact inquiry position row used on the inquiry's positions field: Kompakte Zeile einer Anfrageposition im Positionsfeld der Anfrage
+  Compact order position row used on the order's positions field and in timelines: Kompakte Zeile einer Bestellposition im Positionsfeld der Bestellung und in Zeitleisten
+  Compact search result row for complaints: Kompakte Suchergebnis-Zeile für Reklamationen
+  Compact search result row for orders: Kompakte Suchergebnis-Zeile für Bestellungen
+  Complaint: Reklamation
+  Complaint Accepted: Reklamation Akzeptiert
+  Complaint Causes Multiline: Ursachen der Reklamation (mehrzeilig)
+  Complaint Correction Multiline: Korrektur der Reklamation (mehrzeilig)
+  Complaint Layout: Reklamations-Layout
+  Complaint Reason Multiline: Grund der Reklamation (mehrzeilig)
+  Complaint Search Result: Suchergebnis Reklamation
+  Complaint Solution: Reklamationslösung
+  Complaint Solution Multiline: Lösung der Reklamation (mehrzeilig)
+  Complaints: Reklamationen
+  Complaints about orders, worked through the 8D steps, with their list and page and an entry on the order timeline.: Reklamationen zu Bestellungen, bearbeitet in den 8D-Schritten, mit Liste und Seite und einem Eintrag in der Zeitleiste der Bestellung.
+  Complete the address.: Vervollständige die Adresse.
+  Conclusion Multiline: Abschluss (mehrzeilig)
+  Condition: Bedingung
+  Context hash: Kontext-Hash
+  Corrective Actions Multiline: Korrekturmaßnahmen (mehrzeilig)
+  Costs: Kosten
+  Country: Land
+  Country (ISO code): Land (ISO-Code)
+  Create Order: Bestellung anlegen
+  Create PDF: PDF erstellen
+  Create a new customer: Neuen Kunden anlegen
+  Create a new one anyway: Trotzdem neu anlegen
+  Create order: Bestellung anlegen
+  Create order confirmation PDF: Auftragsbestätigung als PDF erstellen
+  Creates a new order from inquiry: Legt aus der Anfrage eine Bestellung an
+  Creates the order confirmation PDF and files it in the order's documents: Erstellt die Auftragsbestätigung als PDF und legt sie in den Dokumenten der Bestellung ab
+  Credit: Gutschrift
+  Current scheme: Aktuelles Schema
+  Customer: Kunde
+  customer: Kunde
+  Customer Article Info: Kundenartikel-Info
+  Customer Article Info Card: Kundenartikel-Info-Karte
+  Customer Article Info Card (on the article): Kundenartikel-Info-Karte (am Artikel)
+  Customer Article Info Card Layout: Kundenartikel-Info-Kartenlayout
+  Customer Article Info Customer Input: Kunden-Eingabe der Kundenartikel-Info
+  Customer Article Info Layout: Kundenartikel-Info-Layout
+  Customer Article Info Widget: Kundenartikel-Info-Widget
+  Customer Article Infos: Kundenartikel-Infos
+  Customer number and name: Kundennummer und Name
+  Customer Order Number: Kunden Bestellnummer
+  Customer articles: Kundenartikel
+  Customer conditions, promotions, surcharges and discounts on position prices: Kundenkonditionen, Aktionen, Zuschläge und Rabatte auf Positionspreise
+  Customer inquiries with their positions, a kanban board, totals and prices, the step that turns an inquiry into an order, and the inquiries of a customer on the customer page.: Kundenanfragen mit ihren Positionen, einem Kanban-Board, Summen und Preisen, dem Schritt, der aus einer Anfrage eine Bestellung macht, und den Anfragen eines Kunden auf der Kundenseite.
+  Customer of the inquiry: Kunde der Anfrage
+  Customer price table (product): Kundenstaffel (Herp-Artikel)
+  Customer price table (variant): Kundenstaffel (Artikel-Variante)
+  Customer rule, region, promotion, surcharge, discount, express …: Kundenregel, Region, Aktion, Zuschlag, Rabatt, Express …
+  Customer saved: Kunde gespeichert
+  Customer type (business | private): Kundenart (Unternehmen | Privat)
+  Customer type of an inquiry: Kundenart einer Anfrage
+  Customer-specific article information: Kundenspezifische Artikelinformationen
+  Customer-specific article information (end text, own price table, minimum order quantity) per product or variant, shown on customers, products and variants, and the customers a variant belongs to.: Kundenspezifische Artikelinformationen (Endtext, eigene Preisstaffel, Mindestbestellmenge) je Herp-Artikel oder Artikel-Variante, angezeigt an Kunden, Herp-Artikeln und Artikel-Varianten, dazu die Kunden, zu denen eine Artikel-Variante gehört.
+  Customer-specific article information like end texts: Kundenspezifische Artikelinformationen wie Endtexte
+  Customer-specific information for a product or one of its variants, e.g. the end text composed into order and document texts. A record without a customer is the default record; a record with a customer overrides it. A record with a variant applies to that variant only and wins over product-level records. Logically unique per product, variant and customer. A price table here is the customer's own tier list and replaces the article's table completely.: Kundenspezifische Informationen zu einem Herp-Artikel oder einer seiner Artikel-Varianten, z. B. der Endtext, der in Bestell- und Dokumenttexte übernommen wird. Ein Datensatz ohne Kunde ist der Standarddatensatz, einer mit Kunde überschreibt ihn. Ein Datensatz mit Artikel-Variante gilt nur für diese und geht Datensätzen auf Ebene des Herp-Artikels vor. Je Herp-Artikel, Artikel-Variante und Kunde logisch eindeutig. Eine Preisstaffel hier ist die eigene Staffel des Kunden und ersetzt die Staffel des Artikels vollständig.
+  Customers: Kunden
+  customers: Kunden
+  Customers billing to this address: Kunden, die an diese Adresse abrechnen
+  Damaged: Beschädigt
+  Delete: Löschen
+  Delivered: Versendet
+  Delivery: Versand
+  Delivery Condition: Lieferbedingung
+  Delivery Conditions: Lieferbedingungen
+  Delivery Date: Liefertermin
+  Delivery address for both: Lieferadresse für beide
+  Delivery and Payment conditions for orders: Liefer- und Zahlungsbedingungen für Bestellungen
+  Derive customer tax scheme: Steuerschema des Kunden ableiten
+  Derive scheme: Schema ableiten
+  Derive tax scheme: Steuerschema ableiten
+  Describe how the new measures are implemented.: Beschreibe, wie die Abstellmaßnahmen umgesetzt werden.
+  Describe the actions that keep the same failure from happening again.: Beschreibe die Maßnahmen, die denselben Fehler künftig verhindern.
+  Describe the planned actions that remove the root causes.: Beschreibe die geplanten Maßnahmen, die die Grundursachen beseitigen.
+  Describe the problem that leads to this complaint.: Beschreibe das Problem das zu dieser Reklamation geführt hat.
+  Describe the root causes that generated the problem.: Beschreibe die Grundursache(n) die zu diesem Problem geführt haben
+  Description: Beschreibung
+  Description intern: Beschreibung für Interne Zwecke
+  Details: Details
+  Deviation: Abweichung
+  Deviation (%): Abweichung (%)
+  Different conditions for delivery to set to an order: Verschiedene Lieferbedingungen für eine Bestellung
+  Differs from the current scheme: Weicht vom aktuellen Schema ab
+  Discount: Ermäßigung
+  Display Content: Inhalt anzeigen
+  Display for Inquiry Card in View Kanban: Anzeige der Anfragekarte in der Kanban-Ansicht
+  Displays an order position in timelines: Zeigt eine Bestellposition in Zeitleisten
+  Displays inquiry information in timelines: Zeigt Anfrageinformationen in Zeitleisten
+  Displays order information in timelines: Zeigt Bestellinformationen in Zeitleisten
+  Do you mean one of these existing customers?: Meinst du einen dieser bestehenden Kunden?
+  Document: Dokument
+  Document totals: Belegsummen
+  Documents: Dokumente
+  Domestic: Inland
+  Done: Erledigt
+  Drop a manual choice: Manuelle Auswahl verwerfen
+  Due Date: Erledigt bis
+  End text of a customer article info card: Endtext einer Kundenartikel-Info-Karte
+  EU business (reverse charge): EU-Unternehmen (Reverse Charge)
+  EU consumer: EU-Verbraucher
+  Edit: Bearbeiten
+  Edits the tiers of a price table or links it to a provided price. Shows the provided price of the article next to the tiers, with the deviation.: Bearbeitet die Staffeln einer Preisstaffel oder verknüpft sie mit einem bereitgestellten Preis. Zeigt den bereitgestellten Preis des Artikels neben den Staffeln, mit der Abweichung.
+  Effect: Wirkung
+  End Text: Endtext
+  End Text Markdown: Endtext (Markdown)
+  End Text Markdown Display: Endtext (Markdown-Anzeige)
+  Ends the chain, e.g. an exclusive customer rule.: Beendet die Kette, z. B. eine exklusive Kundenregel.
+  Entry: Eintrag
+  Exact: Stückgenau
+  Exchange lessons learned in the team.: Austausch im Team der gewonnenen Erkenntnisse
+  Execution: Durchführung
+  Existing Customer: Bestehender Kunde
+  File in documents: In Dokumenten ablegen
+  Filter over the order position (with order, customer, variant and product populated).: Filter über die Bestellposition (mit Auftrag, Kunde, Artikel-Variante und Herp-Artikel aufgelöst).
+  First day this rate applies. Add a new row instead of editing an old one when a rate changes.: Erster Tag, ab dem dieser Satz gilt. Bei einer Satzänderung eine neue Zeile anlegen, statt eine alte zu bearbeiten.
+  Fixed price: Festpreis
+  "Follow the provided price: this tier always sells at it.": "Dem bereitgestellten Preis folgen: diese Staffel verkauft immer zu ihm."
+  follows: folgt
+  Follows the provided price: Folgt dem bereitgestellten Preis
+  Follows the provided price. Click to set this tier by hand again.: Folgt dem bereitgestellten Preis. Klicken, um diese Staffel wieder von Hand zu setzen.
+  For a provided price the label its entry had when the price was frozen.: Bei einem bereitgestellten Preis die Beschriftung, die sein Eintrag beim Einfrieren des Preises hatte.
+  "For customer rules: may promotion rules apply on top.": "Für Kundenregeln: dürfen Aktionsregeln zusätzlich greifen."
+  For each customer: Für jeden Kunden
+  For each position: Für jede Position
+  Form fields: Formularfelder
+  Freeze price: Preis einfrieren
+  "Freezes price and tax of an inquiry position. Two triggers, one per branch: a position created or changed resolves that position; an inquiry changed (its customer block — an existing customer, or the country and VAT id of a new one — and with it the tax scheme and the customer tables) resolves every position of the inquiry. The app node answers changed=false when nothing moved, so the writes this workflow performs — and the totals workflow's write to the inquiry header — do not start a second resolution.": "Friert Preis und Steuer einer Anfrageposition ein. Zwei Auslöser, je ein Zweig: Eine angelegte oder geänderte Position löst diese Position auf; eine geänderte Anfrage (ihr Kundenblock — ein bestehender Kunde oder Land und USt-IdNr. eines neuen — und damit das Steuerschema und die Kundenstaffeln) löst jede Position der Anfrage auf. Der App-Knoten antwortet changed=false, wenn sich nichts bewegt hat, sodass die Schreibvorgänge dieses Workflows — und der des Summen-Workflows in den Anfragekopf — keine zweite Auflösung starten."
+  "Freezes price and tax of an order position. Two triggers, one per branch: a position created or changed resolves that position; an order changed (its customer, and with it the tax scheme and the customer tables) resolves every position of the order. The app node compares a context hash (variant, quantity, customer, document date, rule state, manual choice) plus the tax with the stored ones and answers changed=false when nothing moved, so the writes this workflow performs — and the totals workflow's write to the order header — do not start a second resolution. Orders in status invoice or done are locked.": "Friert Preis und Steuer einer Bestellposition ein. Zwei Auslöser, je ein Zweig: Eine angelegte oder geänderte Position löst diese Position auf; eine geänderte Bestellung (ihr Kunde und damit das Steuerschema und die Kundenstaffeln) löst jede Position der Bestellung auf. Der App-Knoten vergleicht einen Kontext-Hash (Artikel-Variante, Menge, Kunde, Belegdatum, Regelstand, manuelle Auswahl) und die Steuer mit den gespeicherten und antwortet changed=false, wenn sich nichts bewegt hat, sodass die Schreibvorgänge dieses Workflows — und der des Summen-Workflows in den Bestellkopf — keine zweite Auflösung starten. Bestellungen im Status Rechnung oder Erledigt sind gesperrt."
+  from $qty: ab $qty
+  from $qty $unit: ab $qty $unit
+  From quantity: Ab Menge
+  General: Allgemein
+  Gross total: Bruttosumme
+  Has a billing address?: Hat eine Rechnungsadresse?
+  Has positions?: Hat Positionen?
+  Hash of variant, quantity, customer, document date and rule state; the resolution only writes when it changes.: Hash aus Artikel-Variante, Menge, Kunde, Belegdatum und Regelstand; die Ermittlung schreibt nur bei Änderung.
+  Hid of the record the price table was taken from; for a provided price the entry, as provider and key.: Hid des Datensatzes, aus dem die Preisstaffel stammt; bei einem bereitgestellten Preis der Eintrag, als Anbieter und Schlüssel.
+  How an older provider stored the quantity mode. A provided price keeps it in its own field.: Wie ein älterer Anbieter den Mengenmodus gespeichert hat. Ein bereitgestellter Preis führt ihn in einem eigenen Feld.
+  How several tiers are shown. One price from the first unit on is always one line.: Wie mehrere Staffeln gezeigt werden. Ein Preis ab der ersten Einheit steht immer in einer Zeile.
+  How the source is called in the price chooser.: Wie die Quelle im Preiswähler heißt.
+  Imported: Importiert
+  In Delivery: Auf dem Postweg
+  In production: In Produktion
+  In progress: In Bearbeitung
+  Input hash: Eingabe-Hash
+  Inquiries: Anfragen
+  Inquiries Board: Anfragen
+  Inquiries List: Anfragen
+  Inquiry: Anfrage
+  Inquiry Card: Anfragekarte
+  Inquiry Card Layout: Anfragekarten-Layout
+  Inquiry Card Responsible Avatar: Avatar des Verantwortlichen auf der Anfragekarte
+  Inquiry Layout: Anfrage-Layout
+  Inquiry Number: Anfragenummer
+  Inquiry Position: Anfrageposition
+  Inquiry Position Layout: Anfragepositions-Layout
+  Inquiry Position Reference: Anfrageposition (Kurz)
+  Inquiry Positions: Anfragepositionen
+  Inquiry Search Result: Suchergebnis Anfrage
+  Inquiry Sidebar: Anfrage-Seitenleiste
+  Inquiry Sidebar Layout: Anfrage-Seitenleisten-Layout
+  Inquiry Specification Values Input: Eingabe der Spezifikationswerte der Anfrage
+  Inquiry Timeline Display: Zeitleisten-Anzeige der Anfrage
+  Inquiry Variation Values Input: Eingabe der Variationswerte der Anfrage
+  Inquiry by user: Anfrage nach Benutzer
+  Inquiry changed: Anfrage geändert
+  Inquiry from Customer: Anfrage vom Kunden
+  Inquiry kanban weight: Kanban-Gewicht der Anfrage
+  Inquiry number: Anfragenummer
+  Inquiry position: Anfrageposition
+  Inquiry position created or changed: Anfrageposition angelegt oder geändert
+  Inquiry totals: Anfragesummen
+  Introducing Measures Multiline: Einführung der Maßnahmen (mehrzeilig)
+  Invoice: Rechnung
+  Is the address right?: Stimmt die Adresse?
+  Items Text: Positionstext
+  "Keeps the inquiry's net, tax-per-rate and gross totals current: whenever one of its positions is created, changed or deleted, the positions are summed and the header updated (bookkeeping, outside the inquiry's history). Runs after the price workflow's freeze as well, since that write is a position change too. Queued per inquiry, so concurrent position writes cannot race.": "Hält Netto-, Steuer-je-Satz- und Bruttosummen der Anfrage aktuell: Sobald eine ihrer Positionen angelegt, geändert oder gelöscht wird, werden die Positionen summiert und der Kopf aktualisiert (Buchhaltung, außerhalb des Verlaufs der Anfrage). Läuft auch nach dem Einfrieren durch den Preis-Workflow, denn dieser Schreibvorgang ist ebenfalls eine Positionsänderung. Je Anfrage in einer Warteschlange, sodass gleichzeitige Positionsschreibvorgänge nicht kollidieren."
+  "Keeps the order's net, tax-per-rate and gross totals current: whenever one of its positions is created, changed or deleted, the positions are summed and the header updated (bookkeeping, outside the order's history). Runs after the price workflow's freeze as well, since that write is a position change too. Queued per order, so concurrent position writes cannot race.": "Hält Netto-, Steuer-je-Satz- und Bruttosummen der Bestellung aktuell: Sobald eine ihrer Positionen angelegt, geändert oder gelöscht wird, werden die Positionen summiert und der Kopf aktualisiert (Buchhaltung, außerhalb des Verlaufs der Bestellung). Läuft auch nach dem Einfrieren durch den Preis-Workflow, denn dieser Schreibvorgang ist ebenfalls eine Positionsänderung. Je Bestellung in einer Warteschlange, sodass gleichzeitige Positionsschreibvorgänge nicht kollidieren."
+  Key: Schlüssel
+  Label: Bezeichnung
+  Leave empty for a rate that applies to every class, e.g. EU business or third country.: Leer lassen für einen Satz, der für jede Kategorie gilt, z. B. EU-Unternehmen oder Drittland.
+  Leave empty to make this the default record for the product.: Leer lassen, um diesen Eintrag zum Standard-Eintrag des Herp-Artikels zu machen.
+  Let all tiers follow the provided price: Alle Staffeln dem bereitgestellten Preis folgen lassen
+  Level: Ebene
+  Linked (older version): Verlinkt (ältere Version)
+  Linked provided price: Verknüpfter bereitgestellter Preis
+  Linked to a provided price: Mit einem bereitgestellten Preis verknüpft
+  List all current complaints: Alle aktuellen Reklamationen auflisten
+  List all delivery conditions: Alle Lieferbedingungen auflisten
+  List all payment conditions: Alle Zahlungsbedingungen auflisten
+  List of all open inquiries in a kanban: Liste aller offenen Anfragen als Kanban
+  List of all open inquiries in a table: Liste aller offenen Anfragen als Tabelle
+  List of all orders: Liste aller Bestellungen
+  List unit price: Listen-Stückpreis
+  Load customer with billing address: Kunde mit Rechnungsadresse laden
+  Load inquiry: Anfrage laden
+  Load inquiry with positions: Anfrage mit Positionen laden
+  Load order: Bestellung laden
+  Load order with positions: Bestellung mit Positionen laden
+  Load position: Position laden
+  Look for similar customers: Nach ähnlichen Kunden suchen
+  Made at: Erstellt am
+  Manual: Manuell
+  Masterdata: Stammdaten
+  Masterdata › Articles: Stammdaten › Artikel
+  Masterdata › Customers: Stammdaten › Kunden
+  Material: Material
+  "Menu action on an inquiry: creates the order for it. The customer comes from the inquiry's customer block — an existing record, a similar one the user picks, or a new customer with an address the user confirms — and the order takes the inquiry's delivery date, notes and conditions. Every inquiry position becomes an order position with its frozen price, tax and provided prices; the price workflow re-resolves them for the order and keeps a manual choice.": "Menüaktion an einer Anfrage: legt die Bestellung dazu an. Der Kunde kommt aus dem Kundenblock der Anfrage — ein bestehender Datensatz, ein ähnlicher, den der Benutzer auswählt, oder ein neuer Kunde mit einer Adresse, die der Benutzer bestätigt —, und die Bestellung übernimmt Liefertermin, Notizen und Bedingungen der Anfrage. Jede Anfrageposition wird eine Bestellposition mit ihrem eingefrorenen Preis, ihrer Steuer und ihren bereitgestellten Preisen; der Preis-Workflow löst sie für die Bestellung neu auf und behält eine manuelle Auswahl."
+  "Menu action on an order position: resolves the price again from scratch, dropping a manual choice.": "Menüaktion an einer Bestellposition: löst den Preis von Grund auf neu auf und verwirft eine manuelle Auswahl."
+  "Menu action on an order: renders the order confirmation PDF from the order with its positions and totals and files it in the order's documents. The PDF calculates nothing: the totals node does. The texts the template marks as editable can be adjusted in the preview before the PDF is created.": "Menüaktion an einer Bestellung: erstellt das PDF der Auftragsbestätigung aus der Bestellung mit ihren Positionen und Summen und legt es in den Dokumenten der Bestellung ab. Das PDF rechnet nichts, das tut der Summen-Knoten. Die Texte, die die Vorlage als änderbar markiert, lassen sich vor dem Erstellen in der Vorschau anpassen."
+  Message: Nachricht
+  Messages: Meldungen
+  Minimum order quantity inline: Mindestbestellmenge (inline)
+  Mode: Modus
+  Multiple Default Display: Standardanzeige für Listen
+  My Inquiries: Meine Anfragen
+  Name: Name
+  Name of the app answering /price/resolve (defaults to ordermanagement.herp.app).: "Name der App, die /price/resolve beantwortet (Standard: ordermanagement.herp.app)."
+  Needed participants and their skills to manage the complaint: Benötigte Teilnehmer um diese Reklamation zu managen.
+  Net: Netto
+  Net total: Nettosumme
+  New Customer: Neuer Kunde
+  New Customer Layout: Layout für neue Kunden
+  New Order from Inquiry: Neue Bestellung aus Anfrage
+  New customer: Neuer Kunde
+  New customer?: Neuer Kunde?
+  No price resolved yet: Noch kein Preis ermittelt
+  No price table: Keine Preisstaffel
+  "No set tiers: the article is priced by its provided price.": "Keine gesetzten Staffeln: der Artikel wird mit seinem bereitgestellten Preis bepreist."
+  No tiers: Keine Stufen
+  Note: Notiz
+  Notes: Notizen
+  Notes Display Widget: Notiz-Anzeige
+  Notes widget: Notiz-Widget
+  Nothing to do: Nichts zu tun
+  On Hold: Wartend
+  One Column: Einspaltig
+  One line: Eine Zeile
+  One position of an inquiry: Eine Position einer Anfrage
+  "One position of an inquiry - a product (with the values the customer asks about) or a variant, the expected quantity and the price. A record of its own like an order position: it carries the same price documents and is copied into the order position when the inquiry becomes an order.": "Eine Position einer Anfrage – ein Herp-Artikel (mit den Werten, nach denen der Kunde fragt) oder eine Artikel-Variante, die erwartete Menge und der Preis. Ein eigener Datensatz wie eine Bestellposition: Er trägt dieselben Preisdokumente und wird in die Bestellposition übernommen, wenn die Anfrage zur Bestellung wird."
+  One position of an order - a product or variant with quantity, values and prices.: Eine Position einer Bestellung – ein Herp-Artikel oder eine Artikel-Variante mit Menge, Werten und Preisen.
+  One price rule: Eine Preisregel
+  One row of the tax matrix: Eine Zeile der Steuermatrix
+  Open: Offen
+  Open order: Bestellung öffnen
+  Open source: Kalkulation öffnen
+  Operation: Operation
+  Optional: Optional
+  Optional rules: Optionale Regeln
+  Order: Bestellung
+  Order Conditions: Bestellbedingungen
+  Order Customer Billing Address: Rechnungsadresse
+  Order Customer Delivery Address: Lieferadresse
+  Order From Customers: Bestellungen von Kunden
+  Order Layout: Bestell-Layout
+  Order Number: Bestellnummer
+  Order Position: Bestellposition
+  Order Position Layout: Bestellpositions-Layout
+  Order Position Reference: Bestellposition Referenz
+  Order Position Reference Display: Bestellpositions-Verweisanzeige
+  Order Position Select: Bestellpositions-Auswahl
+  Order Position Timeline Display: Zeitleisten-Anzeige der Bestellposition
+  Order Positions: Bestellpositionen
+  Order Positions (no label): Bestellpositionen (ohne Beschriftung)
+  Order Reference Display: Bestellungs-Verweisanzeige
+  Order Search Result: Suchergebnis Bestellung
+  Order Select: Bestellungs-Auswahl
+  Order Timeline Display: Zeitleisten-Anzeige der Bestellung
+  Order changed: Bestellung geändert
+  Order confirmation: Auftragsbestätigung
+  Order confirmation preview: Vorschau der Auftragsbestätigung
+  Order created: Bestellung angelegt
+  Order documents like confirmations, delivery notes etc.: Bestelldokumente wie Bestätigungen, Lieferscheine usw.
+  Order locked: Bestellung gesperrt
+  Order locked?: Bestellung gesperrt?
+  Order number: Bestellnummer
+  Order of stacking, lower runs first. Unique per category.: Reihenfolge des Stapelns, kleiner läuft zuerst. Je Kategorie eindeutig.
+  Order position: Bestellposition
+  Order position hid: Hid der Bestellposition
+  Order totals: Auftragssummen
+  Ordermanagement: Bestellmanagement
+  Orders: Bestellungen
+  Orders List: Bestellungen
+  Origin: Herkunft
+  Other: Anderes
+  Own record of the provider: Eigener Datensatz des Anbieters
+  pc: Stk
+  PDF Documents: PDF-Dokumente
+  PDF documents: PDF-Dokumente
+  Package: Verpackung
+  Paid at: Bezahlt am
+  Payment Condition: Zahlungsbedingung
+  Payment Conditions: Zahlungsbedingungen
+  Payment conditions that can be set on orders.: Zahlungsbedingungen, die an Bestellungen gesetzt werden können.
+  per $unit: je $unit
+  Percent: Prozent
+  Percent (e.g. -10 for a 10 % discount) or an amount in EUR per unit.: Prozent (z. B. -10 für 10 % Rabatt) oder ein Betrag in EUR je Einheit.
+  Position: Position
+  Position Image: Positionsbild
+  Position Price: Positionspreis
+  Position Specification Values Input: Eingabe der Spezifikationswerte der Position
+  Position Type: Positionstyp
+  Position Variation Values Input: Eingabe der Variationswerte der Position
+  Position calculation: Positions-Kalkulation
+  Position created or changed: Position angelegt oder geändert
+  Position price: Positionspreis
+  Position written: Position geschrieben
+  Positions: Positionen
+  Positions counted: Positionen gezählt
+  Positions of an inquiry: Positionen einer Anfrage
+  Positions of an order: Positionen einer Bestellung
+  Positions of the inquiry: Positionen der Anfrage
+  Positions of the order: Positionen der Bestellung
+  Positions with display prices: Positionen mit Anzeigepreisen
+  Prevent Failure Repetition Multiline: Wiederholung des Fehlers verhindern (mehrzeilig)
+  Price: Preis
+  Price per $unit: Preis je $unit
+  Price Rule: Preisregel
+  Price Rule Layout: Preisregel-Layout
+  Price Rules: Preisregeln
+  Price Table: Preisstaffel
+  Price document: Preisdokument
+  Price for the whole position, the total of the frozen price. The price workflow writes it with the price.: Preis der ganzen Position, die Summe des eingefrorenen Preises. Der Preis-Workflow schreibt ihn mit dem Preis.
+  Price mode (gross | net): Preismodus (brutto | netto)
+  Price per: Preis je
+  Price per unit, the unit price of the frozen price. The price workflow writes it with the price.: Preis je Einheit, der Stückpreis des eingefrorenen Preises. Der Preis-Workflow schreibt ihn mit dem Preis.
+  Price providers in order: Preisanbieter in Reihenfolge
+  Price table: Preisstaffel
+  Priced by a provided price: Preis aus einem bereitgestellten Preis
+  Priced by the product's table: Preis aus der Herp-Artikel-Staffel
+  Primary: Primär
+  Priority: Priorität
+  Product: Herp-Artikel
+  Product calculation: Herp-Artikel-Kalkulation
+  Product calculation (as stored at the product): Herp-Artikel-Kalkulation (Stand am Herp-Artikel)
+  Product of a customer article info card: Herp-Artikel einer Kundenartikel-Info-Karte
+  Product price table: Preisstaffel Herp-Artikel
+  Provided price: Bereitgestellter Preis
+  Provided prices: Bereitgestellte Preise
+  Provider: Provider
+  Provider record: Provider-Datensatz
+  Qty: Menge
+  Quantity: Anzahl
+  Quantity mode: Mengenlogik
+  Rate: Satz
+  Readable name, e.g. "Daimler +10 % administration".: Lesbarer Name, z. B. „Daimler +10 % Verwaltung“.
+  Reason when nothing was resolved: Grund, wenn nichts aufgelöst wurde
+  Recalculate position price: Positionspreis neu berechnen
+  Recalculate price: Preis neu ermitteln
+  Record: Datensatz
+  Reference Text: Verweistext
+  Reference User Display: Benutzerverweis-Anzeige
+  Reference Users Display: Anzeige mehrerer Benutzerverweise
+  Relative Date: Relatives Datum
+  Remove: Entfernen
+  Remove the entry: Den Eintrag entfernen
+  Render order confirmation: Auftragsbestätigung erstellen
+  Replacement: Austausch
+  Required when the price was set manually.: Pflicht, wenn der Preis manuell gesetzt wurde.
+  Resolve inquiry position price: Preis der Anfrageposition auflösen
+  Resolve position price: Positionspreis auflösen
+  Resolve price: Preis auflösen
+  Resolved at: Ermittelt am
+  Resolves the frozen price and tax of an order position from price tables, provided prices, price rules and the tax matrix: Löst den eingefrorenen Preis und die Steuer einer Bestellposition aus Preisstaffeln, bereitgestellten Preisen, Preisregeln und der Steuermatrix auf
+  Resolves the price of this position again, dropping a manual choice: Ermittelt den Preis dieser Position neu und verwirft eine manuelle Wahl
+  Responsible: Verantwortlich
+  Review order confirmation: Auftragsbestätigung prüfen
+  Review order confirmation texts: Texte der Auftragsbestätigung prüfen
+  Rule: Regel
+  Rules applied: Angewandte Regeln
+  Scheme differs?: Schema weicht ab?
+  Scheme unchanged: Schema unverändert
+  Search for an existing customer in the database: Suche in der Datenbank einen existierenden Kunden.
+  Serial Default Display: Standardanzeige für laufende Nummern
+  Set all tiers by hand again: Alle Staffeln wieder von Hand setzen
+  Set customerHid: customerHid setzen
+  Set manually: Manuell gesetzt
+  "Set price against the provided price that applies at the same quantity, worst tier: below zero the article is sold under the provided price, above zero over it, zero means they are equal.": "Gesetzter Preis gegen den bereitgestellten Preis, der bei derselben Menge gilt, schlechteste Staffel: unter null wird der Artikel unter dem bereitgestellten Preis verkauft, über null darüber, null heißt gleich."
+  Set provided price: Bereitgestellten Preis setzen
+  Set tax scheme: Steuerschema setzen
+  Sets a customer's tax scheme whenever the customer is saved. The rule lives in the ordermanagement node deriveTaxScheme (billing address country, customer type, VAT id). Written only when the scheme differs, so the write this workflow performs cannot start it again. Positions of a customer whose scheme changed are re-resolved in bulk later.: Setzt das Steuerschema eines Kunden bei jedem Speichern des Kunden. Die Regel steckt im ordermanagement-Knoten deriveTaxScheme (Land der Rechnungsadresse, Kundenart, USt-IdNr.). Geschrieben wird nur, wenn das Schema abweicht, sodass der Schreibvorgang dieses Workflows ihn nicht erneut startet. Positionen eines Kunden, dessen Schema sich geändert hat, werden später gesammelt neu aufgelöst.
+  Shipping Date: Versanddatum
+  Short Title: Kurztitel
+  Show: Anzeigen
+  "Shows a price table: the tiers with the unit of the article as a small table or in one line, the origin or the linked provided price, and the deviation from the provided price.": "Zeigt eine Preisstaffel: die Staffeln mit der Einheit des Artikels als kleine Tabelle oder in einer Zeile, die Herkunft oder den verknüpften bereitgestellten Preis und die Abweichung vom bereitgestellten Preis."
+  Shows a small list of inquiries of a user: Zeigt eine kleine Liste der Anfragen eines Benutzers
+  Shows all inquiries of a customer by contentId: Zeigt alle Anfragen eines Kunden nach contentId
+  Shows all orders of a customer: Zeigt alle Bestellungen eines Kunden
+  Shows the frozen price of a position and resolves it on request (candidates, optional rules, manual price).: Zeigt den eingefrorenen Preis einer Position und löst ihn auf Wunsch auf (Kandidaten, optionale Regeln, manueller Preis).
+  "Shows the frozen price of a position: unit price, source, applied rules and tax.": "Zeigt den eingefrorenen Preis einer Position: Stückpreis, Quelle, angewendete Regeln und Steuer."
+  "Shows the prices other apps provide for a record: per entry its label, app, level, customers and tiers.": "Zeigt die Preise, die andere Apps für einen Datensatz bereitstellen: je Eintrag Beschriftung, App, Ebene, Kunden und Staffeln."
+  Shows the prices other apps provide for a record; an entry of an app that is no longer installed can be removed.: Zeigt die Preise, die andere Apps für einen Datensatz bereitstellen; ein Eintrag einer App, die nicht mehr installiert ist, lässt sich entfernen.
+  Similar customers: Ähnliche Kunden
+  Similar customers found: Ähnliche Kunden gefunden
+  Size Layout: Größen-Layout
+  Small table: Kleine Tabelle
+  Solution Tags: Lösung in Schlagwörter
+  Solution for Customer: Lösung für den Kunden
+  Source: Quelle
+  Source label: Beschriftung der Quelle
+  Source of manually entered prices, e.g. "Excel 03/2026".: Quelle manuell eingetragener Preise, z. B. „Excel 03/2026“.
+  Source record: Quelldatensatz
+  Specifications: Spezifikationen
+  Specifications known at inquiry time - e.g. a size the customer already named. Anything left open is settled on the order.: Spezifikationen, die zum Zeitpunkt der Anfrage bekannt sind - z. B. eine Größe, die der Kunde bereits genannt hat. Alles Offene wird auf der Bestellung geklärt.
+  Status: Status
+  Status Tag: Status-Etikett
+  Status Weight: Status Gewichtung
+  Stop after this rule: Nach dieser Regel stoppen
+  Street: Straße
+  Streetnumber: Hausnummer
+  String Default Display: Standardanzeige für Text
+  Subfields as String: Unterfelder als Text
+  Subfields in a Display: Unterfelder in einer Anzeige
+  Subsequent delivery: Nachlieferung
+  Sum of the primary and optional positions.: Summe der Haupt- und Optionalpositionen.
+  Sum positions: Positionen summieren
+  Table View: Tabellenansicht
+  Tags: Schlagwörter
+  Tags Display Widget: Schlagwort-Anzeige
+  Tags widget: Schlagwort-Widget
+  Tax: Steuer
+  Tax Class: Umsatzsteuerkategorie
+  Tax Key: Steuerschlüssel
+  Tax Rate: Steuersatz
+  Tax Rates: Steuersätze
+  Tax Scheme: Steuerschema
+  Tax amount: Steuerbetrag
+  Tax document: Steuerdokument
+  Tax on the total price.: Steuer auf den Gesamtpreis.
+  Tax per rate: Steuer je Satz
+  Tax rate in percent of the net price. Enter 19 for 19 %.: Steuersatz in Prozent des Nettopreises. Für 19 % gib 19 ein.
+  Tax scheme: Steuerschema
+  Team: Team
+  Text composed into position and document texts for this product.: Text, der in Positions- und Dokumenttexte dieses Herp-Artikels übernommen wird.
+  "The entry applies to these customers only and ranks on their customer level. Empty: it applies to every customer.": "Der Eintrag gilt nur für diese Kunden und rangiert auf ihrer Kundenebene. Leer: Er gilt für jeden Kunden."
+  The entry of the article's provided prices the linked tiers of the table follow, as provider and key. Without one they follow the first entry that applies to every customer.: Der Eintrag der bereitgestellten Preise des Artikels, dem die verlinkten Staffeln der Tabelle folgen, als Anbieter und Schlüssel. Ohne ihn folgen sie dem ersten Eintrag, der für jeden Kunden gilt.
+  The filter of a price rule over the position, as JSON. Without one the entry prices every position it applies to. With one it prices by itself only a position that meets it; any other position can take it by choice.: Der Filter einer Preisregel über die Position, als JSON. Ohne ihn bepreist der Eintrag jede Position, für die er gilt. Mit ihm bepreist er von selbst nur eine Position, die ihn erfüllt; jede andere Position kann ihn wählen.
+  The hid of a record of the provider that "Open source" opens.: Die Hid eines Datensatzes des Anbieters, den „Quelle öffnen“ öffnet.
+  The hid of the app that writes the entry.: Die Hid der App, die den Eintrag schreibt.
+  The immediate correction that limits the damage.: Die Sofortmaßnahme, die den Schaden begrenzt.
+  The inquiry cannot become an order: Die Anfrage kann keine Bestellung werden
+  The inquiry position this order position was created from.: Die Anfrageposition, aus der diese Bestellposition erzeugt wurde.
+  The level the price applies on. Without one it is the record's own.: Die Ebene, auf der der Preis gilt. Ohne sie ist es die des eigenen Datensatzes.
+  The linked provided price is gone: Der verlinkte bereitgestellte Preis ist weg
+  The order confirmation of an order as a PDF, rendered from the template orderConfirmation of the PDF Documents app and filed in the order's documents.: Die Auftragsbestätigung einer Bestellung als PDF, erstellt aus der Vorlage orderConfirmation der App PDF-Dokumente und abgelegt in den Dokumenten der Bestellung.
+  The positions of one inquiry as a table, for the inquiry page (designer, 2026-11-17): Die Positionen einer Anfrage als Tabelle, für die Anfrageseite (Designer, 2026-11-17)
+  The positions of one order as a table, for the order page (designer's order board, 2026-11-17): Die Positionen einer Bestellung als Tabelle, für die Bestellseite (Bestellboard des Designers, 2026-11-17)
+  The product this position is for. A variant can be chosen on top of it.: Der Herp-Artikel, für den diese Position ist. Darauf aufbauend kann eine Artikel-Variante gewählt werden.
+  The product's tiers price this variant.: Die Staffeln des Herp-Artikels bepreisen diese Artikel-Variante.
+  The provided price has no tier of this quantity. This is its tier that applies here.: Der bereitgestellte Preis hat keine Staffel dieser Menge. Das ist seine Staffel, die hier gilt.
+  The provided price the linked tiers follow is gone. They keep the price they were linked with. Link them again or set them by hand.: Der bereitgestellte Preis, dem die verlinkten Staffeln folgen, ist weg. Sie behalten den Preis, mit dem sie verlinkt wurden. Verlinke sie neu oder setze sie von Hand.
+  The provider's hash of what the price depends on. The provider writes its entry again only when it changed.: Der Hash des Anbieters über das, wovon der Preis abhängt. Der Anbieter schreibt seinen Eintrag nur neu, wenn er sich geändert hat.
+  The provider's own key of the entry. With the provider it names the entry, so one app can keep several entries.: Der eigene Schlüssel des Anbieters für den Eintrag. Mit dem Anbieter benennt er den Eintrag, sodass eine App mehrere Einträge führen kann.
+  The source's tiers are not available.: Die Staffel der Quelle ist nicht verfügbar.
+  The specifications this position is produced with - e.g. size or print file. Whatever the chosen variant already fixes comes in as an editable default.: Die Spezifikationen, mit denen diese Position gefertigt wird – z. B. Größe oder Druckdatei. Was die gewählte Artikel-Variante schon festlegt, kommt als änderbarer Vorgabewert.
+  The tax key written to documents, e.g. 19%, 7%, EU0, DL0.: Der Steuerschlüssel, der auf Belege geschrieben wird, z. B. 19%, 7%, EU0, DL0.
+  The tax matrix — class × scheme × valid from: Die Steuermatrix — Kategorie × Schema × gültig ab
+  "The tax matrix: tax class × tax scheme × valid-from date -> rate and tax key. Looking up (class, scheme, date) prefers the row naming the class, then a row without a class (it applies to every class — EU business and third country are tax-free whatever the article), and takes the latest validFrom not after the date. Document positions copy rate and key at creation and never re-read them (a rate change with a new validFrom only affects later documents). The tax key is the short key printed on documents (19%, 7%, 0%, EU0, DL0).": "Die Steuermatrix: Umsatzsteuerkategorie × Steuerschema × Gültig-ab-Datum -> Satz und Steuerschlüssel. Die Suche (Kategorie, Schema, Datum) bevorzugt die Zeile, die die Kategorie nennt, dann eine Zeile ohne Kategorie (sie gilt für jede Kategorie — EU-Unternehmen und Drittland sind steuerfrei, egal welcher Artikel), und nimmt das späteste validFrom, das nicht nach dem Datum liegt. Belegpositionen übernehmen Satz und Schlüssel bei der Anlage und lesen sie nie neu (eine Satzänderung mit neuem validFrom betrifft nur spätere Belege). Der Steuerschlüssel ist der Kurzschlüssel, der auf Belegen steht (19%, 7%, 0%, EU0, DL0)."
+  The tier applies from this quantity on (in the article's unit).: Die Staffel gilt ab dieser Menge (in der Einheit des Artikels).
+  "The tier follows a provided price of the article: it sells at the provided tier that applies at its quantity. Its own price counts only while that provided price is gone.": "Die Staffel folgt einem bereitgestellten Preis des Artikels: Sie verkauft zur bereitgestellten Staffel, die bei ihrer Menge gilt. Ihr eigener Preis zählt nur, solange dieser bereitgestellte Preis fehlt."
+  The tier quantity the list price was taken from.: Die Staffelmenge, aus der der Listenpreis stammt.
+  The user chose the source or price; kept as long as the source is still a candidate.: Der Nutzer hat Quelle oder Preis gewählt; bleibt, solange die Quelle noch Kandidat ist.
+  The variation values the customer asks about. An inquiry may leave things open - whatever a chosen variant fixes comes in as an editable default.: Die Variationswerte, nach denen der Kunde fragt. Eine Anfrage darf Dinge offen lassen - was eine gewählte Artikel-Variante festlegt, kommt als bearbeitbarer Standard herein.
+  The variation values this position orders - filled against what the product declares. A chosen variant's values come in as an editable default.: Die Variationswerte, die diese Position bestellt – ausgefüllt nach dem, was der Herp-Artikel vorgibt. Die Werte einer gewählten Artikel-Variante kommen als änderbarer Vorgabewert.
+  Third country (export): Drittland (Ausfuhr)
+  This price is taken by itself only for a position that meets its condition. Any other position can choose it.: Dieser Preis wird nur von selbst genommen, wenn die Position seine Bedingung erfüllt. Jede andere Position kann ihn wählen.
+  Tier: Staffel
+  Tier quantity: Menge
+  Tiers: Staffelstufen
+  Tiers as: Staffeln als
+  Tiers without label: Staffeln ohne Beschriftung
+  "Tiers: the price of a tier applies from its quantity on. Exact: the price was made for exactly the quantity of the record.": "Staffeln: Der Preis einer Staffel gilt ab ihrer Menge. Exakt: Der Preis wurde genau für die Menge des Datensatzes gemacht."
+  Timeline Entry: Zeitleisten-Eintrag
+  Timeline Number: Zeitleisten-Nummer
+  Timeline Title: Zeitleisten-Titel
+  Title: Titel
+  Total: Gesamt
+  Total price: Gesamtpreis
+  Touch customer: Kunden anstoßen
+  Type: Typ
+  Unit price: Stückpreis
+  Unit price after rules.: Stückpreis nach Regeln.
+  Unit price of the source before rules.: Stückpreis der Quelle vor Regeln.
+  Unit price times quantity.: Stückpreis mal Menge.
+  Update inquiry: Anfrage aktualisieren
+  Update totals: Summen aktualisieren
+  Use a similar customer: Einen ähnlichen Kunden verwenden
+  Use an existing customer: Einen bestehenden Kunden verwenden
+  Use the selected customer: Den ausgewählten Kunden verwenden
+  Use this address: Diese Adresse verwenden
+  User: Benutzer
+  User input form: Eingabeformular
+  Users list of orders: Bestellliste des Benutzers
+  Variant of a customer article info card: Artikel-Variante einer Kundenartikel-Info-Karte
+  VAT id: USt-IdNr.
+  Valid From: Gültig ab
+  Valid from: Gültig ab
+  Valid to: Gültig bis
+  Value: Wert
+  Variant: Variante
+  Variant Reference Input: Artikel-Varianten-Verweiseingabe
+  Variant Reference Input (labeled): Artikel-Varianten-Verweiseingabe (mit Beschriftung)
+  Variant calculation: Artikel-Varianten-Kalkulation
+  Variant calculation (as stored at the variant): Artikel-Varianten-Kalkulation (Stand an der Artikel-Variante)
+  Variant price table: Preisstaffel Artikel-Variante
+  Variant with SKUs: Artikel-Variante mit Artikelnummern
+  Variation: Variation
+  Version history and comments of a delivery condition: Versionsverlauf und Kommentare einer Lieferbedingung
+  Version history and comments of a payment condition: Versionsverlauf und Kommentare einer Zahlungsbedingung
+  Version history and comments of a price rule: Versionsverlauf und Kommentare einer Preisregel
+  Version history and comments of a tax rate: Versionsverlauf und Kommentare eines Steuersatzes
+  View & Form: Ansicht & Formular
+  Wait for customer response: Warte auf Kundenantwort
+  Warnings: Warnungen
+  Watching: Mitwirkend
+  What a provided price was made from and the level it applies on. The frozen price of a position keeps the basis of its source.: Woraus ein bereitgestellter Preis gemacht wurde und auf welcher Ebene er gilt. Der eingefrorene Preis einer Position behält die Basis seiner Quelle.
+  "What an older version stored as the deviation of the set tiers from a provided price. No longer written or read: the price table widgets compute the deviation from the provided prices, so it follows a recalculated entry.": "Was eine ältere Version als Abweichung der gesetzten Staffeln von einem bereitgestellten Preis gespeichert hat. Wird nicht mehr geschrieben oder gelesen: Die Widgets der Preisstaffel berechnen die Abweichung aus den bereitgestellten Preisen, sodass sie einem neu berechneten Eintrag folgt."
+  What the provider wants the user to know, for example why a tier is missing.: Was der Anbieter den Benutzer wissen lassen will, zum Beispiel warum eine Staffel fehlt.
+  What the rule changed on the unit price.: Was die Regel am Stückpreis verändert hat.
+  When an address is saved, every customer billing to it is touched (its billing address written back unchanged, outside the history), so the customer tax scheme workflow derives the scheme again from the possibly new country. The derivation lives in that one workflow only.: Wenn eine Adresse gespeichert wird, wird jeder Kunde angestoßen, der an sie abrechnet (seine Rechnungsadresse unverändert zurückgeschrieben, außerhalb des Verlaufs), sodass der Steuerschema-Workflow des Kunden das Schema aus dem womöglich neuen Land neu ableitet. Die Ableitung steckt nur in diesem einen Workflow.
+  When the order was paid. Empty while it is not paid. A shop or a payment service sets it, apps react to it.: Wann die Bestellung bezahlt wurde. Leer, solange sie nicht bezahlt ist. Ein Shop oder ein Zahlungsdienst setzt es, Apps reagieren darauf.
+  When two apps provide a price on the same level, the app named first here wins. Name an app by its name (for example prices.example.com) or by its hid. Apps not named come after, the older app first.: Wenn zwei Apps einen Preis auf derselben Ebene bereitstellen, gewinnt die App, die hier zuerst steht. Nenne eine App mit ihrem Namen (zum Beispiel prices.example.com) oder ihrer Hid. Nicht genannte Apps folgen danach, die ältere App zuerst.
+  "Where the tier prices come from. A variant with origin \"product\" has no tiers of its own and is priced by its product's table. \"Linked to a provided price\" is how an older version linked a whole table: a tier is linked on its own now.": "Woher die Staffelpreise kommen. Eine Artikel-Variante mit der Herkunft „product“ hat keine eigenen Staffeln und wird mit der Staffel ihres Herp-Artikels bepreist. „Mit einem bereitgestellten Preis verknüpft“ ist, wie eine ältere Version eine ganze Tabelle verknüpft hat: Jetzt wird eine Staffel einzeln verknüpft."
+  "Who is taxed how: domestic, EU business with VAT id (reverse charge), EU consumer, third country (export). The tax rate matrix keys its rows by it; on a customer the tax scheme workflow derives it from the billing address country, the customer type and the VAT id (one rule, the ordermanagement node deriveTaxScheme), so a value typed here is replaced on the next save.": "Wer wie besteuert wird: Inland, EU-Unternehmen mit USt-IdNr. (Reverse Charge), EU-Verbraucher, Drittland (Ausfuhr). Die Steuersatz-Matrix ordnet ihre Zeilen danach; am Kunden leitet der Steuerschema-Workflow den Wert aus Land der Rechnungsadresse, Kundentyp und USt-IdNr. ab (eine Regel, der ordermanagement-Node deriveTaxScheme), ein hier eingetragener Wert wird beim nächsten Speichern ersetzt."
+  Zip-Code: Postleitzahl
+  by condition or choice: nach Bedingung oder Wahl
+  exact price: stückgenau
+  for the product: für den Herp-Artikel
+  for the variant: für die Artikel-Variante
+  for this position: für diese Position
+  no price: kein Preis
+  only by choice: nur auf Wahl
+  percent and amount adjust the current unit price, fixedPrice replaces it.: Prozent und Betrag verändern den aktuellen Stückpreis, Festpreis ersetzt ihn.
+  "Net, tax per rate and gross totals of a document's positions (primary and optional ones), and the prices each position shows: gross for private customers, net for businesses": "Netto-, Steuer-je-Satz- und Bruttosummen der Positionen eines Belegs (Haupt- und optionale Positionen) und die Preise, die jede Position zeigt: brutto für Privatkunden, netto für Unternehmen"
+  "A customer's tax scheme from the billing address country, the customer type and the VAT id: Germany or no country -> domestic, EU business with VAT id -> reverse charge, other EU -> consumer, else third country": "Das Steuerschema eines Kunden aus dem Land der Rechnungsadresse, der Kundenart und der USt-IdNr.: Deutschland oder kein Land -> Inland, EU-Unternehmen mit USt-IdNr. -> Reverse Charge, übrige EU -> Verbraucher, sonst Drittland"
+  Sets the entry of a provider and key in the provided prices of a record, or removes it, and answers the new list. The entry keeps its item id. Write the list back only when changed is true.: Setzt den Eintrag eines Anbieters und Schlüssels in den bereitgestellten Preisen eines Datensatzes oder entfernt ihn und gibt die neue Liste zurück. Der Eintrag behält seine Element-Id. Schreibe die Liste nur zurück, wenn changed true ist.

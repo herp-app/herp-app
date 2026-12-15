@@ -10,7 +10,7 @@ import { validateBlocks } from "herp-blocks";
 import { getHid, isHid, parseContentHid } from "herp-types";
 import { BUNDLE } from "./herpSource.js";
 import { mailTemplate } from "../template/documentType.js";
-import { renderMail } from "../template/render.js";
+import { DEFAULT_LOCALE, renderMail } from "../template/render.js";
 import { frameKeyOf } from "../template/types.js";
 import { mailImageLoader } from "./imageLoader.js";
 import { messageIdFor, normalizeSubject, parseRecipients, replyHeaders } from "./headers.js";
@@ -219,6 +219,9 @@ function linksOf(value: unknown): string[] {
 
 const addresses = (recipients: IRecipient[]) => recipients.map((recipient) => recipient.address);
 
+/** The short date of a mail whose language sets no pattern: herp's own default (see the web's dateFormats). */
+const DEFAULT_DATE_PATTERN = "dd.MM.yyyy";
+
 /** A stored list of addresses. */
 function listOf(value: unknown): string[] {
     return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string") : [];
@@ -255,6 +258,7 @@ export class MailService {
             overrides: request.overrides,
             preview: true,
             frame,
+            datePattern: await this._datePattern(template),
             loadAsset: mailImageLoader((hid, preview) => this._source.asset(hid, preview, request.tenant)),
         });
         return { subject: rendered.subject, html: rendered.html, ...(issues.length > 0 ? { issues } : {}) };
@@ -287,6 +291,17 @@ export class MailService {
         } finally {
             this._inFlight.delete(messageId);
         }
+    }
+
+
+    /**
+     * The short date pattern of the template's language: what its translation sets as
+     * `dateInputFormat`, so a mail reads its dates like herp's screens do; herp's default when the
+     * translation sets none.
+     */
+    private async _datePattern(template: IMailTemplate): Promise<string> {
+        const language = (template.locale ?? DEFAULT_LOCALE).split("-")[0];
+        return (await this._source.datePattern(language)) ?? DEFAULT_DATE_PATTERN;
     }
 
 
@@ -351,6 +366,7 @@ export class MailService {
             ...await this._people(request),
             overrides: request.overrides,
             frame,
+            datePattern: await this._datePattern(template),
             loadAsset: mailImageLoader((hid, preview) => this._source.asset(hid, preview)),
         });
         const files = [];

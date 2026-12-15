@@ -9,8 +9,10 @@
  * 1.6.0: the runtime has `appFetch`, a fetch against an app's API for answers that arrive in pieces,
  *        and `PalettePanelProps` is the contract of a panel an app opens in the search palette
  *        (with `setResume`, the row that leads back to the panel).
+ * 1.7.0: widget channels, `useContextChannel` and `useSetContextChannel`: a namespaced key in the
+ *        data context through which widgets of different apps share a passing state.
  */
-export const HERP_WIDGET_API_VERSION = "1.6.0";
+export const HERP_WIDGET_API_VERSION = "1.7.0";
 
 /** The major part of a semver string; NaN when it is not one. */
 export function apiMajor(version: string): number {

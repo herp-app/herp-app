@@ -35,3 +35,9 @@ layouts:
         element:
           field:
             fieldReference: Field__date.60759a42b274fe83b67b6671
+actions:
+  - Menu.6adbdc57ef565e9e20581fdd
+actionLayout:
+  - Menu.6adbdc57ef565e9e20581fdd
+  - save
+  - saveBack

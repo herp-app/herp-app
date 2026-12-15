@@ -30,3 +30,6 @@ apps/his-apps/prepress/share
 apps/his-apps/lshop/configuration/data
 # lshop's local reference files (article master exports, stock samples, supplier PDFs) — never runtime input.
 apps/his-apps/lshop/docs
+
+# Validators the dev scripts of an app download (veraPDF, Mustang, KoSIT): never part of an image.
+**/.validators

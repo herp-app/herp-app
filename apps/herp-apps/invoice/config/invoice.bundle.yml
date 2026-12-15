@@ -1,0 +1,22 @@
+_hid: Bundle.6b166fc79df068864b25f42b
+type: bundle
+name: invoice
+label: Invoices
+icon: receipt_long
+requires:
+  # Customers and addresses: the buyer of an invoice, and the docked invoice fields of a customer.
+  - bundle: Bundle.6124a4aa8788c5b5028d333b
+    feature: Feature.6b12a0766f38c5e88040e87a
+    label: Masterdata › Customers
+  # Articles: the variant a position names.
+  - bundle: Bundle.6124a4aa8788c5b5028d333b
+    feature: Feature.6b12a076cf6972be86c1c73e
+    label: Masterdata › Articles
+  # Orders, order positions and payment conditions, and the order page layout the invoice page uses.
+  - bundle: Bundle.6179165c20b32aa362bfba11
+    label: Ordermanagement
+  # The workflow renders the invoice PDF with the pdf app and sends it with the email app.
+  - bundle: Bundle.6aaceb5a06354c0158ed3599
+    label: PDF Documents
+  - bundle: Bundle.6adbdc445f549b792fddbfa1
+    label: E-Mail

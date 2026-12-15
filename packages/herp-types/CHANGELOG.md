@@ -1,5 +1,73 @@
 # herp-types
 
+## 0.4.0
+
+### Minor Changes
+
+- 3a647fd: 🧹 A card in a form or a record page is left out when none of its places holds anything, for example the card of a feature that is switched off. A card whose fields are only hidden by a condition stays, and so does a card that shows "+N empty".
+  🧹 A group in the left menu without an entry to show is left out.
+  🔌 herp-app checks the key `feature` of an app migration when the app starts: a Feature hid that names a feature yml of the package, in the bundle of the migration. An operation that carries `feature` or writes a feature stops the start too. The check is `migrationFeatureProblems` in `herp-types/app`.
+  📖 The herp-app Readme explains features for app authors: the feature yml, the key `feature` on documents, docks and translations, how an install, an update and the app page choose features, and `feature` on app migrations.
+- a0aa87c: 🛍️ New page Apps → Marketplace. It shows the apps herp offers, with icon, title and description in your language, and marks the ones that are installed. "Install" adds the app and opens the install wizard right away. Apps that are not on the marketplace are added with the dashed card "Add app manually" at the end, with their image path as before. "Add app" on the apps page now opens the marketplace, and above the apps list herp recommends the apps that are not installed yet. The tip "What are apps?" on the admin dashboard links to the marketplace. Installing needs a container runtime: without one the marketplace shows the apps without install and says why, and the recommendations and the tip's link are left out.
+  🛍️ New route `GET /api/apps/marketplace` (read permission of apps), with `canInstall` true when `containerRuntime.provider` is not `none`. The core reads the catalog from https://herp.app/marketplace/apps.json, a fixed address, keeps it for 15 minutes and uses the last good copy when herp.app does not answer. A catalog entry matches an app record by the app's name, or else by its image repository. herp-types has `IMarketplaceApp`, `IMarketplaceEntry`, `IMarketplaceList`, `readMarketplaceCatalog` and `localizedText`.
+- 13489d2: 🔍 An app can add an entry to the search palette (Cmd+K). While you type, it shows as "<entry>: <your text>". Choosing it opens the app's panel inside the palette, with a button back to the search. Close the palette and the panel keeps working; Cmd+K shows it again within 5 minutes. Later, Cmd+K opens an empty search with the row "Continue: …". A dot on the search field says the panel has something new.
+  🔍 Users see the palette entries of an app only when they may read that app (the right "List apps", which a role may limit to some apps).
+  🔍 `app.paletteEntry({ name, label, icon?, description?, entry, export? })` in herp-app sends the entry with the registration, like tasks and nodes. The core keeps it on the app record as a `paletteEntry` endpoint and refuses an entry path outside the app's UI root and two entries with one name. The SDK refuses a bad path already when the entry is declared.
+  🔍 New route `GET /api/apps/palette-entries` answers the entries of the installed apps the user may read, with the url of each panel bundle. herp-types has `IAppPaletteEntryEndpoint`, `IAppPaletteEntryConfiguration` and `IAppPaletteEntry`.
+  🔍 herp-widget has `PalettePanelProps`, the props of a panel: `question`, `appFetch(path, init?)` bound to the app, `notify()`, `close()`, `hide()` (closes the palette and keeps the panel) and `visible`. The web loads the panel with the loader of the app widgets.
+  🔍 A palette entry of an app may have a command. Type `/` to list the commands, `/ask` to open its panel, or `/ask some text` to ask at once (it is the first hit, so Enter runs it). While the search starts with `/`, the palette lists only commands.
+  🔍 The entries of apps are the first rows of a search (only a calculator result stays above), so Enter runs them. The chip "Apps" lists only them; it and the type chips exclude each other. A command may be typed in any case and in part: `/no text` lists every command it begins.
+  🔍 A panel can leave a row "Continue: …" for the browser tab. While the search is empty, the palette lists it at the top and opens the panel again with it.
+  🔍 `app.paletteEntry(...)` takes an optional `command`, a short lowercase word (`isValidPaletteCommand` in `herp-types/utils`: a letter, then letters, digits and `-`, at most 24). The SDK and the core refuse a bad one and one used twice by the same app; two apps may share one. `GET /api/apps/palette-entries` returns it.
+  🔍 `PalettePanelProps.setResume(label | null)` sets or removes the panel's row "Continue: <label>". The web keeps the labels for the tab in sessionStorage (`herp.palette.resume`, by entry id) and lists only those whose entry the user still gets. `question` is empty when the entry was chosen without text.
+  🔍 Palette sources and app entries are ordered by weight, higher lists higher: the source's `weight` (replaces `priority`, which listed lower numbers first) or an item's own `weight`. Built-ins: calculator 900, navigation 400, records 300. `app.paletteEntry(...)` takes an optional `weight`, a whole number from 0 to 800 (`isValidPaletteWeight` in `herp-types/utils`), 500 when empty; the SDK and the core refuse other values and the route returns it.
+  🔍 A panel's `close()` goes back to an empty search; the back button keeps the search. Both ask the sources again, so a "Continue" row is never stale. A hidden panel left for more than 5 minutes (counted from the last close of the palette) is unmounted on the next open the way the back button does it, and the search starts empty. The hits of the sources a search does not ask (slash mode) are dropped.
+  🔍 `PalettePanelProps` has `via` (`"search"`, `"command"` or `"resume"`: how the entry was chosen) and `openedAt` (when; a new value while the panel is mounted is a new request). The palette stamps each choice of an item with a panel; the host passes both on.
+  🔍 A palette source may set `emptyQuery` (it is asked for an empty search, the others are not) and `slashQuery` (while the search starts with `/`, only these sources are asked).
+  🔍 A palette source may set `prepare(ctx)`, called each time the palette opens. The app entries use it to read the entries ahead, so the first keystrokes show the app rows at once. The entries stay in react-query's cache for the life of the tab. After a failed read, no keystroke reads them again for a minute; the next opening of the palette does.
+  🔍 An arrow key pressed before the results are there keeps the first row chosen, so Enter runs it once the rows come.
+  🔍 herp-ui Dialog takes `keepMounted`, as in MUI: the closed content stays mounted and hidden.
+  🔍 The example app of herp-app (examples/simple*app) has a palette entry with a small panel written as a plain ES module.
+  🐛 A new registration replaces the stored endpoints of an app as a whole. Before, the endpoints were merged by position, so a field the new code left out (an icon, a timeout) stayed, and after a removed or moved endpoint one took fields of the endpoint that stood at its place before.
+  🔒 The bundle path of an app widget type and of a palette entry may only hold letters, digits, `.`, `*`, `-`and single slashes, with no`.`or`..`segment. An escaped`%2e%2e`, `?`and`#`are refused. The rule is`isValidWidgetEntry`in`herp-types/utils`.
+- 21a928d: 🧩 An app can tell the core which document types it renders. The registration takes a new field `blocks` (`IAppBlocks` from herp-blocks): every block type the app draws once, and the document types that name them. The core keeps it on the app record, like the endpoints, and replaces it as a whole with every registration. An empty registration takes it back, the record then has no `blocks` key.
+  🧩 The core checks a block registration before it takes it: document types and own blocks carry the name of the app, hids have the right form, descriptors are in shape. A property kind or a key the core does not know yet is taken as it is, so an app built with a newer herp-blocks can still register.
+  🧩 New registry `BlockDocumentTypeService` with the records `BlockDocumentType`: the document types of the installed apps with their block descriptors. It reads the app records and needs no reload.
+  🧩 New REST routes `GET /api/blocks/documentTypes` and `GET /api/blocks/documentTypes/:id`, behind the new right `BlockDocumentType` `read`. No role gets this right by itself, an administrator hands it out.
+  🧩 herp-blocks packs and checks the registration: `appBlocksOf`, `documentTypesOf` and `appBlocksIssues`.
+  📦 `api` and `herp-types` depend on `herp-blocks` now. The api image builds the package too.
+- 716faa0: 🧩 `HOME_MENU_HID` is exported from `herp-types`. It is the hid of the Home menu, the primary menu of the default persona. An app parents one group there for what every user opens in daily work. Setup areas stay under `SETUP_MENU_HID`.
+- 96e148c: 🔢 A counter in a serial format can count per value. `{{index(productSku;4;scope:record:/product.code)}}` keeps one running number per product, so every product starts at 1. The scope names one or more record paths, separated by commas. Each combination of their values gets a counter of its own, named `productSku:<value>…`. A format without a scope counts as before.
+  🔢 A scoped counter takes the settings of its base name (`productSku.counter.yml`: start, period, kind). The Counters card on the System dashboard lists the scoped counters folded under their base name, and the counter picker offers only the base name.
+  🔢 A scope value is what the format prints for that path. When the format prints the path with a `defaultValue:`, a missing value counts as that default. Otherwise a missing scope value fails the create, and no number is drawn.
+  🔢 The configuration refuses a format whose counter cannot be picked: a `:` in a counter name, a scope that cannot be read, a scope with another context than `record:` in a serial field, and one counter with two different scopes in one format. A number field's counter default (kanban weights) takes no scope.
+  🧩 herp-expressions: `IndexExpression.scope` (`Array<{ contextKey, path }>`), parsed from and written back to the third parameter of `index`. `indexDrawKey(expression)` is the key the drawn value is handed in under in `indices`: the name, plus the scope for a scoped index. Also `parseIndexScope` and `indexScopeText`.
+  🧩 `ICounterInfo.scopes` (herp-types) lists the scoped counters of a base name in `GET /api/system/counters`. The `databaseScript` helpers have `counters.scopedName(base, values)` and `counters.resetScope(base)`, which sets the base counter and all its scoped counters to 0.
+- 36fde33: 🔢 A workflow can draw a number from a counter. The new node "Next number" prints it in a format like the one of a serial field, for example `R{{date(YY)}}{{index(invoiceNumber;5)}}`. Use it for a number a record gets later than its creation, such as an invoice number when the invoice is issued.
+  🔢 The workflow node "Next number" takes a scope too. Its values come from the job's context.
+  🔢 A drawn number stays drawn, also when a later node of the run fails. So write it to the record in the next node.
+  🧩 Node type `workflow/data/nextNumber` (config `format`, outputs `number` and `indices`). The format reads dates and the job's context. It must name at least one counter with `{{index(name;length)}}` and may not use `parentIndex`.
+- 1c7de18: 🔗 A workflow can start other workflows. The new node "Start other workflows" sends a signal name, and every active workflow with the new trigger "Started by another workflow" on that name gets a run of its own. So you hang your own steps onto the workflow of an app without changing it, and an app update keeps them.
+  📦 The started workflow reads what the caller handed over as `trigger.data`, and `trigger.caller` names the workflow and the run that sent the signal. Several listening workflows start in the order of the number at their trigger, then by name.
+  👤 A started run acts as the "run as" user of its workflow. Without one it acts as the user of the calling run.
+  🛑 Workflows start each other at most five levels deep, and no workflow starts a second time in the same chain. Either stops the calling run with a message that says so.
+  ⏩ The node goes on at once and does not wait for the started runs. It works inside loops, so a workflow hands many records to other workflows, one run each.
+  🧩 Node type `workflow/logic/startWorkflows` (config `signal`, `onFailure`, input `data`, outputs `started`, `count`, `dropped`, `failed`) and trigger type `workflow/trigger/startedByWorkflow` (config `signal`, `order`). No route fires the trigger: only a running workflow does.
+- 89c0f20: 🗑️ Workflows have a new setting "Cancellable". When it is on, the people who get a task of a run can cancel it, for example after they started the workflow by mistake. This cancels the whole run. Records the run already created stay. The setting applies to tasks created after the change. To cancel only at one step, keep using a button that leads to an End node.
+  🗑️ A task that may be cancelled shows "Cancel workflow" in its dialog. It asks first and then cancels the whole workflow.
+  🗑️ New route `POST /api/workflows/tasks/:taskId/cancel` for the assignees of a task. Tasks carry `cancellable` on the wire, copied from the workflow when the task is created. The admin's job cancel and the task cancel share `cancelJobRun`.
+
+### Patch Changes
+
+- Updated dependencies [f205a3b]
+- Updated dependencies [97b79a2]
+- Updated dependencies [f205a3b]
+- Updated dependencies [21a928d]
+- Updated dependencies [96e148c]
+- Updated dependencies [13489d2]
+  - herp-blocks@0.2.0
+  - herp-expressions@0.2.0
+
 ## 0.3.0
 
 ### Minor Changes

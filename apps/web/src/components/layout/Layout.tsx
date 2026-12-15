@@ -29,6 +29,7 @@ import LayoutSidebarRail from './LayoutSidebarRail';
 import { LayoutEmptyContent } from './LayoutEmptyContent';
 import { PageAreaTargetProvider, usePageAreaTargets, type PageAreaTargets, type RailPage } from '../../ui/section/PageAreaTargetContext';
 import type { PageAreaPlacement } from '../filter/contextFilterFields';
+import WidgetDebugFrame, { widgetDebugEnabled, widgetDebugLabel } from './WidgetDebugFrame';
 
 /**
  * @file Layout dispatcher: maps a host's layout configuration (layout tree + slot mappings) onto
@@ -42,6 +43,8 @@ import type { PageAreaPlacement } from '../filter/contextFilterFields';
  * field components. A display host may hide its empty
  * fields: their placements are dropped, each
  * leaves an empty-field reporter for the "+N empty" count, and a slot left with nothing renders no box.
+ * A card (fieldset, collapse) none of whose slots has a placement renders nothing, on every host;
+ * the dispatcher hands its structural elements the placed slots for that.
  * An embedded view counts the same way once it reports that it has no entries (`LayoutEmptyContent`),
  * and so does a list of workflow actions without any action.
  * The page areas at the layout's root level go to the page-area targets of the page host above;
@@ -147,14 +150,18 @@ const LAYOUT_ELEMENT_RENDERERS: Record<LayoutSlotElementVariantKey, ElementRende
         }
         // The placement's label placement as context: reaches form inputs and display
         // fields alike, and hosts that wrap their field components.
-        if (slot.labelPlacement) {
-            return (
+        const placed = slot.labelPlacement
+            ? (
                 <FieldPresentationProvider labelPlacement={slot.labelPlacement}>
                     {component}
                 </FieldPresentationProvider>
-            );
+            )
+            : component;
+        // Test aid: a coloured frame naming field and widget (see WidgetDebugFrame).
+        if (widgetDebugEnabled()) {
+            return <WidgetDebugFrame label={widgetDebugLabel(match.key ?? getHid(match.hid), override)}>{placed}</WidgetDebugFrame>;
         }
-        return component;
+        return placed;
     },
     embeddedLayout: ({ slot }) => {
         const ref = slot.element.embeddedLayout?.embeddedReference;
@@ -306,7 +313,7 @@ function buildSlotMap(
     host: LayoutHostKind | undefined,
     empty: EmptyFieldHiding,
     pageAreaSlots: ReadonlyMap<string, PageAreaPlacement>,
-): { slotMap: Map<string, React.ReactNode>; emptiedSlots: Set<string> } {
+): { slotMap: Map<string, React.ReactNode>; emptiedSlots: Set<string>; placedSlots: Set<string> } {
     const slotNodes = new Map<string, React.ReactNode[]>();
     const push = (slotId: string, node: React.ReactNode) => {
         const arr = slotNodes.get(slotId) ?? [];
@@ -386,7 +393,9 @@ function buildSlotMap(
     for (const slotId of emptyDropSlots) {
         if (!otherSlots.has(slotId)) emptiedSlots.add(slotId);
     }
-    return { slotMap, emptiedSlots };
+    // Where the placements render: a placement naming a container fills the container's inner slot.
+    const placedSlots = new Set(resolved.map(({ slotKey }) => slotKey));
+    return { slotMap, emptiedSlots, placedSlots };
 }
 
 export default function Layout({ elements, configuration, slotOverrides, host, hideEmpty }: Props) {
@@ -442,12 +451,16 @@ export default function Layout({ elements, configuration, slotOverrides, host, h
     // entry; the renderer doesn't need to pick among siblings anymore.
     const root = config.layout.root;
     const sidebarRail = config.layout.sidebarRail;
-    const { slotMap, emptiedSlots } = buildSlotMap(elements, config, visibility, host, { hiding: hidingEmpty, hidingContent: hidingOnDisplay, emptyContent, onReportEmptyContent }, pageAreaSlots);
+    // `placedSlots`: every slot with a placement, whatever its condition says (a placement naming a
+    // container counts for the container's inner slot): a card none of whose slots is listed renders
+    // nothing (`isRegionWithoutPlacements`).
+    const { slotMap, emptiedSlots, placedSlots } = buildSlotMap(elements, config, visibility, host, { hiding: hidingEmpty, hidingContent: hidingOnDisplay, emptyContent, onReportEmptyContent }, pageAreaSlots);
     // Code-supplied slot overrides win over the config element for the same id.
     if (slotOverrides) {
         for (const [slotId, node] of Object.entries(slotOverrides)) {
             slotMap.set(slotId, <FieldPresentationBoundary>{node}</FieldPresentationBoundary>);
             emptiedSlots.delete(slotId);
+            placedSlots.add(slotId);
         }
     }
 
@@ -456,7 +469,7 @@ export default function Layout({ elements, configuration, slotOverrides, host, h
     return <PageAreaTargetProvider value={null}>
         <LayoutPageAreaScope value={pageTargets}>
             <LayoutVisibilityProvider value={visibility}>
-                <LayoutSlotStateContext.Provider value={{ emptiedSlots, hidingEmpty: hidingOnDisplay }}>
+                <LayoutSlotStateContext.Provider value={{ emptiedSlots, hidingEmpty: hidingOnDisplay, placedSlots }}>
                     <HtmlComment text={`LAYOUT: ${config.slots.length} slot(s)`} />
                     {!railPage && page}
                     {(sidebarRail?.enabled === true || railPage) && pageTargets?.sidebarRail !== undefined && (

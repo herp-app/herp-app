@@ -61,6 +61,7 @@ export const MUI_FREE_PATHS: ReadonlyArray<string> = [
     "apps/web/src/sections/admin/apps/wizards/review/ReviewMigrations.tsx",
     "apps/web/src/sections/admin/apps/wizards/review/ReviewRequirementLine.tsx",
     "apps/web/src/sections/admin/apps/wizards/review/ReviewRequirements.tsx",
+    "apps/web/src/sections/admin/system/SystemCountersCard.tsx",
     "apps/web/src/sections/admin/designer/_shared/frame",
     "apps/web/src/sections/admin/designer/_shared/history",
     "apps/web/src/sections/admin/designer/_shared/palette",

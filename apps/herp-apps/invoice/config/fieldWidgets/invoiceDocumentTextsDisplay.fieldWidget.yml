@@ -1,0 +1,21 @@
+# The texts the invoice prints, in the notes card.
+_hid: FieldWidget.6b19637ffec16d4e93b6ea39
+type: fieldWidget
+bundle: Bundle.6b166fc79df068864b25f42b
+name: invoiceDocumentTextsDisplay
+label: "Invoice document: texts"
+forField: Field__document.6b190fe673514b7e0dd0aff9
+widgetType: FieldWidgetType.627ccec6bfd48e67365264fe
+configuration:
+  displayLabel: disable
+  layout:
+    layout: Layout.70866b7a6a08f4edbfecbce8
+    slots:
+      - slotId: main
+        element:
+          field:
+            fieldReference: Field__string.6b1670c72b0a695ae81e3001
+      - slotId: main
+        element:
+          field:
+            fieldReference: Field__string.6b1670c8fbe52beb337db968

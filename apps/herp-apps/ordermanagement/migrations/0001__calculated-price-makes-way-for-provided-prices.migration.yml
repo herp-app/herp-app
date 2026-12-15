@@ -1,0 +1,49 @@
+# 0.3.0 replaces the field `calculatedPrice` (one price of one app) with the list `providedPrices`
+# (one entry per app and key) at order positions, variants and products. A delivery never takes a
+# field out of an entity, so the removal travels as a migration: it takes the key out of the
+# entities, the search field out of the articles and the field document out of the configuration.
+#
+# `strategy: keep` leaves the stored values in the database. An app migration cannot turn the one
+# document into the first entry of the new list (no operation does that, and an app may not ship a
+# script), so the values stay where a script of the installation can still move them. No public
+# app ever wrote this field: an installation whose own app did moves its values with its own data
+# migration, before or after this update.
+#
+# The version places this in the update path: the core applies what lies above the installed
+# version up to the new one. A fresh installation never runs it, there is nothing to remove.
+bundle: ordermanagement
+version: 0.3.0
+label: Replace the calculated price with the provided prices
+operations:
+  - action: removeField
+    params:
+      entity: orderPosition
+      bundle: ordermanagement
+      name: calculatedPrice
+      strategy: keep
+  - action: removeField
+    params:
+      entity: productVariant
+      bundle: masterdata
+      name: calculatedPrice
+      strategy: keep
+  - action: removeConfigurationListEntry
+    params:
+      configType: entity
+      name: productVariant
+      bundle: masterdata
+      list: search
+      entry: calculatedPrice
+  - action: removeField
+    params:
+      entity: product
+      bundle: masterdata
+      name: calculatedPrice
+      strategy: keep
+  - action: removeConfigurationListEntry
+    params:
+      configType: entity
+      name: product
+      bundle: masterdata
+      list: search
+      entry: calculatedPrice

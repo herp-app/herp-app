@@ -12,12 +12,13 @@ import type { OverrideKeys } from '../../utils/TypescriptHelpers.js';
 import HerpId from '../../utils/idProvider/IdProvider.js';
 import { resolve as resolveExpression, hasExpressions, parse } from "herp-expressions";
 import type { ResolverContext } from "herp-expressions";
-import { counterNamesOf, drawCounters, type IPreparedCounters } from '../../counters/counterDraws.js';
+import { drawCounters, type IPreparedCounters } from '../../counters/counterDraws.js';
+import { counterDrawsOf, indexFormatProblems, type ICounterDrawRequest } from '../../counters/counterScope.js';
 
 /**
  * @file The number field. A string default with expressions is resolved when the record is
  * written; `{{index(name)}}` in it (kanban weights) draws a counter number in the write's
- * preparation pass.
+ * preparation pass. A counter default has no scope: the configuration refuses one.
  */
 
 
@@ -39,11 +40,18 @@ export default class FieldNumber extends Field implements IFieldWithPreparation 
     declare public readonly defaultValue: number | string;
     declare public readonly options: IFieldNumber["options"];
 
+    /** Refuses a counter default with a scope (not supported for weights) or a `:` in a counter name. */
+    private static readonly _defaultCheck: Joi.CustomValidator<string> = (value, helpers) => {
+        const problems = indexFormatProblems(value, "refuse");
+        // The text goes in as a local, so the braces of a default never read as a Joi template.
+        return problems.length > 0 ? helpers.message({ custom: "{#problems}" }, { problems: problems.join(" ") }) : value;
+    };
+
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw
         .keys({
             _hid: Joi.string().default(() => new HerpId("Field__number").toString()),
             fieldType: Joi.string().valid('number').required().label("Field Type"),
-            defaultValue: Joi.alternatives([Joi.number().optional(), Joi.string().optional()]).optional().label("Default Value"),
+            defaultValue: Joi.alternatives([Joi.number().optional(), Joi.string().custom(FieldNumber._defaultCheck, "counter default").optional()]).optional().label("Default Value"),
             options: Field.schemaOptions.keys({
                 min: Joi.number().optional().label("Minimum"),
                 max: Joi.number().optional().label("Maximum"),
@@ -63,11 +71,12 @@ export default class FieldNumber extends Field implements IFieldWithPreparation 
     }
 
     /** The counters the string default draws from; empty for plain or counter-free defaults. */
-    private _counterNames(): Array<string> {
+    private _counterDraws(): Array<ICounterDrawRequest> {
         if (typeof this.defaultValue !== "string" || !hasExpressions(this.defaultValue)) { return []; }
-        return this._defaultCounters ??= counterNamesOf(parse(this.defaultValue));
+        // No scope reader: a scoped index (refused in the configuration) draws nothing.
+        return this._defaultCounters ??= counterDrawsOf(parse(this.defaultValue)) ?? [];
     }
-    private _defaultCounters?: Array<string>;
+    private _defaultCounters?: Array<ICounterDrawRequest>;
 
     /**
      * Draws the numbers of a counter default (`{{index(name)}}`) for a write that stores the
@@ -76,12 +85,12 @@ export default class FieldNumber extends Field implements IFieldWithPreparation 
      */
     public async prepare({ values, valuesBefore, path, allocateCounters }: IFieldPreparation): Promise<IPreparedCounters | undefined> {
         if (allocateCounters !== true) { return undefined; }
-        const names = this._counterNames();
-        if (names.length === 0) { return undefined; }
+        const draws = this._counterDraws();
+        if (draws.length === 0) { return undefined; }
         const fieldPath = path ?? this._path;
         const ownKey = fieldPath[fieldPath.length - 1] ?? this.name;
         if (values?.[ownKey] !== undefined || valuesBefore?.[ownKey] !== undefined) { return undefined; }
-        return drawCounters(names);
+        return drawCounters(draws);
     }
 
     private _generateDefaultValue(format: string, validationOptions: IValidationOptions): number | undefined {
@@ -97,7 +106,7 @@ export default class FieldNumber extends Field implements IFieldWithPreparation 
         // write's preparation pass drew; without one (a read, a dry-run) the
         // field stays empty instead of showing a number that is never stored.
         let indices: Record<string, number> | undefined;
-        if (this._counterNames().length > 0) {
+        if (this._counterDraws().length > 0) {
             const prepared = validationOptions.prepared?.get(this._path.join("/")) as IPreparedCounters | undefined;
             if (!prepared) { return undefined; }
             indices = prepared.indices;
@@ -110,7 +119,7 @@ export default class FieldNumber extends Field implements IFieldWithPreparation 
 
     /** A counter default (`{{index(name)}}`) draws a number; a literal default is a plain default. */
     public get generatesValue(): boolean {
-        return this._counterNames().length > 0;
+        return this._counterDraws().length > 0;
     }
 
     /**

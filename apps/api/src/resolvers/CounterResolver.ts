@@ -7,8 +7,8 @@ import SystemLogMessageService from "../system/systemLogMessages/SystemLogMessag
 import ValidationError from "../system/schemas/ValidationError.js";
 
 /**
- * @file Permission layer over the counters behind `{{index(…)}}`: listing them, setting a value and
- * compacting a weight counter. Gated on the existing `System` read/update permissions — counters
+ * @file Permission layer over the counters behind `{{index(…)}}`: listing them (scoped counters
+ * under their base name), setting a value and compacting a weight counter. Gated on the existing `System` read/update permissions — counters
  * are instance-wide numbering, so they belong to the operator tier, not to any content role.
  */
 
@@ -66,7 +66,7 @@ class CounterResolver {
             source: "server",
             category: "administration",
         });
-        const info = (await counters.list()).find((counter) => counter.name === name);
+        const info = await counters.info(name);
         if (!info) {
             throw new Error(`Counter "${name}" is missing right after it was set`);
         }

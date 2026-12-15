@@ -1,0 +1,99 @@
+_hid: Form.6b16712edb142c73e0ef2c8f
+type: form
+bundle: Bundle.6b166fc79df068864b25f42b
+name: invoiceForm
+label: Invoice
+headerTitle: "{{context(formValues:/invoiceNumber;defaultValue:Invoice)}}"
+defaultLabelPlacement: left
+entity: Entity.6b16712cda4f57810d92db1d
+layouts:
+  - layout: Layout.6affe724992187e33f949e59
+    slots:
+      - slotId: general
+        _hid: Item.6b1671334eeff27cad9c6de1
+        element:
+          field:
+            fieldReference: Field__string.6b1670bcb90971a12b31bb36
+      - slotId: general
+        _hid: Item.6b1671337f042e2739ce8edc
+        element:
+          field:
+            fieldReference: Field__enumeration.6b1670bdfd1d7d6f00398df5
+      - slotId: general
+        _hid: Item.6b167133ed32517760d0d1c8
+        element:
+          field:
+            fieldReference: Field__enumeration.6b1670bd4337db1dbf695736
+      - slotId: general
+        _hid: Item.6b190fe73a80c0a7b870e6ec
+        element:
+          field:
+            fieldReference: Field__enumeration.6b1670bdfe35eb6090d1a936
+      - slotId: general
+        _hid: Item.6b190fe72857b9919448671f
+        element:
+          field:
+            fieldReference: Field__string.6b1670baab9d5efdaf5159f3
+      - slotId: general
+        _hid: Item.6b167133d9685f243b10da87
+        element:
+          field:
+            fieldReference: Field__dateOnly.6b1670bdd16ffacf23a9fdda
+      - slotId: general
+        _hid: Item.6b16713461f00c3f7008191c
+        element:
+          field:
+            fieldReference: Field__reference.6b1670be04a2687e1409dd5d
+      - slotId: general
+        _hid: Item.6b1671351504ef2fca263530
+        element:
+          field:
+            fieldReference: Field__reference.6b1670be42f34b63177c7210
+      - slotId: general
+        _hid: Item.6b167136018cf8dace861344
+        element:
+          field:
+            fieldReference: Field__reference.6b1670c01cbb578239dd401c
+      - slotId: general
+        _hid: Item.6b1671388eba5b0c768c2f29
+        element:
+          field:
+            fieldReference: Field__string.6b1670c877bd8b55dbd602bf
+        labelPlacement: top
+      - slotId: general
+        _hid: Item.6b190fe76755c7cb29419889
+        element:
+          field:
+            fieldReference: Field__document.6b190fe673514b7e0dd0aff9
+        labelPlacement: top
+      - slotId: metadata
+        _hid: Item.6b167138de8990c07ea72510
+        element:
+          field:
+            fieldReference: Field__reference.6075957b7867c07d94d7c841
+      - slotId: metadata
+        _hid: Item.6b16713816df41f81d7132fa
+        element:
+          field:
+            fieldReference: Field__date.6075958f7f15687dd627c75e
+      - slotId: metadata
+        _hid: Item.6b167139416b9bf7f12d546a
+        element:
+          field:
+            fieldReference: Field__reference.607599f7fab2fd835017bd59
+      - slotId: metadata
+        _hid: Item.6b16713947b162d6ffd0d967
+        element:
+          field:
+            fieldReference: Field__date.60759a42b274fe83b67b6671
+      - slotId: timeline
+        _hid: Item.6b167139d7d51d50d0b58198
+        element:
+          timeline:
+            timelineReference: Timeline.6b16712c7d4b75f701ed4e7e
+actions:
+  - Menu.6b16712eb13563261fa21f4d
+actionLayout:
+  - Menu.6b16712eb13563261fa21f4d
+  - save
+  - saveBack

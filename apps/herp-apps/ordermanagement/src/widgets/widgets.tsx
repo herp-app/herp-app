@@ -8,4 +8,4 @@ export { default as priceInput } from "./PriceInput.js";
 export { default as priceDisplay } from "./PriceDisplay.js";
 export { default as priceTableInput } from "./PriceTableInput.js";
 export { default as priceTableDisplay } from "./PriceTableDisplay.js";
-export { CalculatedPriceInput as calculatedPriceInput, CalculatedPriceDisplay as calculatedPriceDisplay } from "./CalculatedPriceWidgets.js";
+export { ProvidedPricesInput as providedPricesInput, ProvidedPricesDisplay as providedPricesDisplay } from "./ProvidedPricesWidgets.js";

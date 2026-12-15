@@ -1,0 +1,9 @@
+_hid: Field__reference.6b1670c0988f857da15d98dd
+type: field
+fieldType: reference
+bundle: Bundle.6b166fc79df068864b25f42b
+name: precedingInvoiceReference
+label: Invoice
+optional: true
+reference:
+  type: Content__invoice__invoice

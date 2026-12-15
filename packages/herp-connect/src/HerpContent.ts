@@ -12,18 +12,48 @@ import { CONTENT_HID_IN_TEXT, referenceLabel } from "./label/referenceLabel.js";
  * the work in progress (the job of a workflow node), else the default tenant of the installation.
  * A call with `options` (the raw calls, the label and the secret) also takes an abort `signal` there.
  * An update may ask for no version (`skipVersion`). The core grants this only to callers with the
- * special permission `Special__content__skipVersion`.
+ * special permission `Special__content__skipVersion`. A create, update or delete may ask to start no
+ * workflow (`skipWorkflowTriggering`), granted only with `Special__content__skipWorkflowTriggering`.
+ * An update may keep the record's editor and save time (`keepAuditFields`), granted only with
+ * `Special__content__createdFields`. The flags ride in the query string, which the request signature covers.
  */
 
-/** Options of an update: its tenant, and whether the write records no version. */
-export type ContentUpdateOptions = RestReadOptions & {
+/** Options of a create or delete: its tenant, and whether the write starts no workflow. */
+export type ContentWriteOptions = RestReadOptions & {
+    /**
+     * Start no workflow for this write — for a bulk import whose derived values are rebuilt
+     * afterwards on purpose. The core refuses it (403) unless the caller holds the special
+     * permission `Special__content__skipWorkflowTriggering` with the write's action.
+     */
+    skipWorkflowTriggering?: boolean;
+};
+
+/** Options of an update: its tenant, whether the write records no version and whether it starts no workflow. */
+export type ContentUpdateOptions = ContentWriteOptions & {
     /**
      * Record no version for this write — for bookkeeping writes (summary fields, counters), never
      * for an edit a user should be able to trace. The core refuses it (403) unless the caller
      * holds the special permission `Special__content__skipVersion` with `update`.
      */
     skipVersion?: boolean;
+    /**
+     * Leave the record's `updatedBy` and `updatedAt` as they are — for side data an importer writes
+     * onto a record (price tiers, texts), which is no edit of it. A replayed value in the payload
+     * still wins. The core refuses it (403) unless the caller holds the special permission
+     * `Special__content__createdFields` with `update`.
+     */
+    keepAuditFields?: boolean;
 };
+
+/** The query string of a write's flags (`?skipVersion=true&skipWorkflowTriggering=true&keepAuditFields=true`), empty without one. */
+function writeQuery(options: ContentUpdateOptions | undefined): string {
+    const flags = [
+        ...(options?.skipVersion === true ? ["skipVersion=true"] : []),
+        ...(options?.skipWorkflowTriggering === true ? ["skipWorkflowTriggering=true"] : []),
+        ...(options?.keepAuditFields === true ? ["keepAuditFields=true"] : []),
+    ];
+    return flags.length > 0 ? `?${flags.join("&")}` : "";
+}
 
 export default class HerpContent {
 
@@ -83,8 +113,8 @@ export default class HerpContent {
         return result.data;
     }
 
-    public async createRaw<T extends IValues>(bundle: string, entity: string, content: Omit<T, "_hid">, options?: RestReadOptions): Promise<T> {
-        const path = `/content/${bundle}/${entity}`;
+    public async createRaw<T extends IValues>(bundle: string, entity: string, content: Omit<T, "_hid">, options?: ContentWriteOptions): Promise<T> {
+        const path = `/content/${bundle}/${entity}` + writeQuery(options);
         const result = await this._connector.rest.post<T>(path, content, options);
 
         return result.data;
@@ -92,16 +122,16 @@ export default class HerpContent {
 
     public async updateRaw<T extends IValues>(id: string, content: Partial<T>, options?: ContentUpdateOptions): Promise<T> {
         const {bundle, entity} = getHidData(id);
-        // The flag rides in the query string, which the signature covers; the body stays the content.
-        const path = `/content/${bundle}/${entity}/${id}` + (options?.skipVersion === true ? "?skipVersion=true" : "");
+        // The flags ride in the query string, which the signature covers; the body stays the content.
+        const path = `/content/${bundle}/${entity}/${id}` + writeQuery(options);
         const result = await this._connector.rest.put<T>(path, content, options);
 
         return result.data;
     }
 
-    public async deleteRaw<T extends IValues>(id: string, options?: RestReadOptions): Promise<T> {
+    public async deleteRaw<T extends IValues>(id: string, options?: ContentWriteOptions): Promise<T> {
         const {bundle, entity} = getHidData(id);
-        const path = `/content/${bundle}/${entity}/${id}`;
+        const path = `/content/${bundle}/${entity}/${id}` + writeQuery(options);
         const result = await this._connector.rest.delete<T>(path, options);
         return result.data;
     }
@@ -147,8 +177,8 @@ export default class HerpContent {
         return data;
     }
 
-    public async create<T extends IValues>(bundle: string, entity: string, content: Omit<T, "_hid">): Promise<BaseCollection<T>> {
-        const values = await this.createRaw<T>(bundle, entity, content);
+    public async create<T extends IValues>(bundle: string, entity: string, content: Omit<T, "_hid">, options?: ContentWriteOptions): Promise<BaseCollection<T>> {
+        const values = await this.createRaw<T>(bundle, entity, content, options);
         const data = new BaseCollection(this._connector, values._hid.toString(), values);
         return data;
     }
@@ -159,8 +189,8 @@ export default class HerpContent {
         return data;
     }
 
-    public async delete<T extends IValues>(id: string): Promise<BaseCollection<T>> {
-        const values = await this.deleteRaw<T>(id);
+    public async delete<T extends IValues>(id: string, options?: ContentWriteOptions): Promise<BaseCollection<T>> {
+        const values = await this.deleteRaw<T>(id, options);
         const data = new BaseCollection(this._connector, values._hid.toString(), values);
         return data;
     }

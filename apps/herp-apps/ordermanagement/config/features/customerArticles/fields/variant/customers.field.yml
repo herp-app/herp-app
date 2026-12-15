@@ -1,0 +1,22 @@
+---
+_hid: Field__multiple.6a8ff6ec86849bf8936a5a32
+type: field
+fieldType: multiple
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a077a7a6cc90c1e87e74
+name: variantCustomers
+label: Customers
+optional: true
+items: Field__reference.6a8ff6ec9f3d329f341d37e2
+
+---
+_hid: Field__reference.6a8ff6ec9f3d329f341d37e2
+type: field
+fieldType: reference
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a077a7a6cc90c1e87e74
+name: variantCustomer
+label: Customer
+optional: true
+reference:
+  type: Content__masterdata__customers

@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import T from '../../../../../components/translation/Translation';
 import styles from './DefaultSortSetting.module.css';
 
-/** @file The view's default sort: a field and a direction, as kit Selects (herp-ui, handover 10.10). */
+/** @file The view's default sort: a field and a direction, as kit Selects (herp-ui). */
 
 type SortDirection = 1 | -1;
 

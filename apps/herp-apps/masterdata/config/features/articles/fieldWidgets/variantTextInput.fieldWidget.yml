@@ -1,0 +1,10 @@
+_hid: FieldWidget.6b181f38e4b08161c44bcb1f
+type: fieldWidget
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a076cf6972be86c1c73e
+name: variantTextInput
+label: Variant Text Input
+widgetType: FieldWidgetType.61b9e2a62bc24cb4aa9440e7
+configuration:
+  autoResize: true
+  minRows: 2

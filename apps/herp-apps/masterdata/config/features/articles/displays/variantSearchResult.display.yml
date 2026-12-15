@@ -1,0 +1,27 @@
+_hid: Display.6a3013ea4d3a960faf1c0236
+type: display
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a076cf6972be86c1c73e
+name: variantSearchResult
+label: Variant Search Result
+description: Compact search result row for variants
+entity: Entity.6124a5058788c5b5028d3391
+layouts:
+  - layout: Layout.6a3014754d3a960faf1c9cf3
+    slots:
+      - slotId: left
+        _hid: Item.6aff1259b92193ca379c9bf9
+        element:
+          field:
+            fieldReference: Field__serial.6124a54b8788c5b5028d34a1
+      - slotId: middle
+        _hid: Item.6aff1259b92193ca379c9bfa
+        element:
+          field:
+            fieldReference: Field__string.6124a6668788c5b5028d39b3
+      - slotId: top
+        _hid: Item.6aff1259b92193ca379c9bfb
+        element:
+          field:
+            fieldReference: Field__string.6124a6248788c5b5028d3931
+        widget: FieldWidget.6a30142b4d3a960faf1c0ceb

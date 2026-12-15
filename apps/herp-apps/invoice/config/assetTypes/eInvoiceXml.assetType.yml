@@ -1,0 +1,9 @@
+_hid: AssetType.6b1670c94a28dc615d8d8765
+type: assetType
+bundle: Bundle.6b166fc79df068864b25f42b
+name: eInvoiceXml
+label: E-invoice XML
+description: The XML of an e-invoice (XRechnung or the factur-x.xml of a ZUGFeRD invoice).
+allowed:
+  extensions:
+    - xml

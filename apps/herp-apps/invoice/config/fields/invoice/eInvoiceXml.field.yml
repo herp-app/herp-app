@@ -1,0 +1,8 @@
+_hid: Field__asset.6b1670c83a2bda78ae518a3d
+type: field
+fieldType: asset
+bundle: Bundle.6b166fc79df068864b25f42b
+name: eInvoiceXml
+label: E-invoice XML
+optional: true
+assetType: AssetType.6b1670c94a28dc615d8d8765

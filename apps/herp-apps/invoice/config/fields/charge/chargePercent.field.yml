@@ -1,0 +1,10 @@
+_hid: Field__percentage.6b1670c4f738dc7b13dd5060
+type: field
+fieldType: percentage
+bundle: Bundle.6b166fc79df068864b25f42b
+name: chargePercent
+label: Percent
+optional: true
+options:
+  min: 0
+  precision: 4

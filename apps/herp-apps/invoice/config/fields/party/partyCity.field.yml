@@ -1,0 +1,7 @@
+_hid: Field__string.6b1670bb9c38b4e6868db494
+type: field
+fieldType: string
+bundle: Bundle.6b166fc79df068864b25f42b
+name: partyCity
+label: City
+optional: true

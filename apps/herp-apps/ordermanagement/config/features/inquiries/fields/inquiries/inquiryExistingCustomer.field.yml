@@ -1,0 +1,12 @@
+_hid: Field__reference.636a7c16e1e5ea864829a897
+type: field
+fieldType: reference
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: inquiryExistingCustomer
+label: Existing Customer
+defaultInputWidget: FieldWidget.636a7c39c5e855f2fccdef69
+description: Search for an existing customer in the database
+reference:
+  type: Content__masterdata__customers
+defaultDisplayWidget: FieldWidget.6a3cff57b55c3371ba5b7ed1

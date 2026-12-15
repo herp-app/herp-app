@@ -1,0 +1,14 @@
+# Places the customer article infos in the "Article Infos" card of the customer page.
+_hid: Display.636b74691606ffa469894d25
+type: display
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a077a7a6cc90c1e87e74
+name: customerDisplay
+layouts:
+  - layout: Layout.69bd3a7b5c04d4d4f2bd88a3
+    slots:
+      - slotId: articleInfos
+        _hid: Item.6aff1259b92193ca379c9af3
+        element:
+          field:
+            fieldReference: Field__multiple.6a8ff8f74ac767fe97496b43

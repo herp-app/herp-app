@@ -40,7 +40,7 @@ import styles from './FieldChip.module.css';
  *     `/fields/<hid>` fetch that 500s for non-field hid prefixes.
  *
  * @file Canvas chips of placed elements (field, embedded layout, standalone element) with their
- * selection box and the conditional-visibility mark; built on herp-ui (handover 10.10).
+ * selection box and the conditional-visibility mark; built on herp-ui.
  */
 export function FieldChip({
     placement, field: loadedField, embedded,

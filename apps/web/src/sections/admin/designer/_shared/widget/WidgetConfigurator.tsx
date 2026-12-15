@@ -37,7 +37,7 @@ import styles from './WidgetConfigurator.module.css';
  * @file `WidgetConfigurator`: chooses and configures the input or display widget of a field in the
  * designers (widget type, configuration form with the pill scope it offers, preview). The
  * `referencedContent` pills offer the fields of the referenced entity, for a referenceMultiple the
- * fields of all its types. Built on herp-ui (handover 10.10): kit List, Divider, Chip and Icon,
+ * fields of all its types. Built on herp-ui: kit List, Divider, Chip and Icon,
  * the three columns and boxes in a CSS module.
  */
 

@@ -18,8 +18,7 @@ import styles from './DisplayChooser.module.css';
 
 /**
  * @file The display chooser of the designers' settings: a kit Select of the displays with edit and
- * create buttons, the full display designer in a dialog and a small create dialog (herp-ui,
- * handover 10.10).
+ * create buttons, the full display designer in a dialog and a small create dialog (herp-ui).
  */
 
 interface PickableDisplay { _hid: IValues['_hid']; label?: string; name?: string }

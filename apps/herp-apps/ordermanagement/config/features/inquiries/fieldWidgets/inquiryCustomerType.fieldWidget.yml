@@ -1,0 +1,8 @@
+_hid: FieldWidget.636a31581127335807fa3369
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: inquiryCustomerType
+label: Customer type of an inquiry
+widgetType: FieldWidgetType.636a30a1c7dcb77992d86976
+configuration: {}

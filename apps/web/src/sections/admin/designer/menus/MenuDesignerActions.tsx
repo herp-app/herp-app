@@ -7,7 +7,7 @@ import btn from "../../../../ui/buttons/buttonLayout.module.css";
 import styles from './MenuDesignerLists.module.css';
 
 /**
- * @file Menu designer list of the actions of the selected menu, on the kit List (handover 10.10).
+ * @file Menu designer list of the actions of the selected menu, on the kit List.
  */
 
 export default function MenuDesignerActions() {

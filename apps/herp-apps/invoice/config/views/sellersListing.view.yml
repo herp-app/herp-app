@@ -1,0 +1,19 @@
+_hid: View.6b16713087e8d6b62109f962
+type: view
+bundle: Bundle.6b166fc79df068864b25f42b
+name: sellersListing
+label: Seller
+description: The tenants with the company that issues their invoices
+viewType:
+  table:
+    columns:
+      - sortable: true
+        field: Field__string.69f0e00100000000000000a2
+      - sortable: true
+        field: Field__string.69f0e00100000000000000a1
+      - sortable: true
+        field: Field__date.60759a42b274fe83b67b6671
+    rowActions:
+      - Menu.6b1671316a0cffc408261fdc
+      - Menu.6b167131b64645d47e9023c9
+entity: Entity.69f0e00100000000000000b1

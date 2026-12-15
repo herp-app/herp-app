@@ -1,0 +1,14 @@
+# The provided prices in a form: read-only, since the provider apps write them. Only an entry of an
+# app that is no longer installed can be removed here: any other one its app would write again.
+_hid: FieldWidgetType.6b15d6bb1829eaf642e224f7
+type: fieldWidgetType
+bundle: Bundle.6179165c20b32aa362bfba11
+name: providedPricesInput
+label: Provided prices
+description: "Shows the prices other apps provide for a record; an entry of an app that is no longer installed can be removed."
+widgetType: input
+forFieldsOf: Field__multiple
+source:
+  app: App.6aa547fa7394c45746b951f4
+  entry: widgets/widgets.js
+  export: providedPricesInput

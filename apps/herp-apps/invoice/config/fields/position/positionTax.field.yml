@@ -1,0 +1,13 @@
+_hid: Field__document.6b1670cf0a9490a545a4f79c
+type: field
+fieldType: document
+bundle: Bundle.6b166fc79df068864b25f42b
+name: positionTax
+label: VAT
+optional: true
+fields:
+  vatCategory: Field__enumeration.6b1670b9f4df1dc775aef9fb
+  vatRate: Field__percentage.6b1670b9236afd3278e7f001
+  taxKey: Field__string.6b1670b9094a0e8fa8a6ff95
+  exemptionReason: Field__string.6b1670ba94fddcf9371858e7
+  exemptionCode: Field__string.6b1670baac440b3343c0cac4

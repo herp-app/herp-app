@@ -1,0 +1,15 @@
+_hid: Timeline.6a9fdda54abebf9ae65402e0
+type: timeline
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a076cf6972be86c1c73e
+name: timelineProductType
+label: Product Type
+description: Version history and comments of a product type
+pageSize: 50
+collapseThreshold: 4
+collapseVisibleBefore: 1
+collapseVisibleAfter: 1
+target: Entity.6a86e6eaf16e0b520b0471a8
+sources:
+  versions: true
+  comments: true

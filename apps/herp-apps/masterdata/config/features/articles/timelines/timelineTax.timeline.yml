@@ -1,0 +1,15 @@
+_hid: Timeline.6affe724cb8d9c3a1d6d7681
+type: timeline
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a076cf6972be86c1c73e
+name: timelineTax
+label: Tax Class
+description: Version history and comments of a tax class
+pageSize: 50
+collapseThreshold: 4
+collapseVisibleBefore: 1
+collapseVisibleAfter: 1
+target: Entity.6374c13aa6f7431dcf9bfd9e
+sources:
+  versions: true
+  comments: true

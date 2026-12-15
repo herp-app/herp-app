@@ -5,7 +5,7 @@ import { DefaultFilterSetting } from '../_shared/DefaultFilterSetting';
 import u from "../../../../ui/layout/utils.module.css";
 import panel from '../_shared/panel/DesignerPanel.module.css';
 
-/** @file The view designer's editor of predefined filters (herp-ui, handover 10.10). */
+/** @file The view designer's editor of predefined filters (herp-ui). */
 
 /**
  * Author-defined reusable view filters (`IView.predefinedFilters`). Each row is

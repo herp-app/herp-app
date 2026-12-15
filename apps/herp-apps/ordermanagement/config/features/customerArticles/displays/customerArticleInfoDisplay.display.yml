@@ -1,0 +1,60 @@
+_hid: Display.6a9fdd978cd70c101aaa9700
+type: display
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a077a7a6cc90c1e87e74
+name: customerArticleInfoDisplay
+label: Customer Article Info
+description: Customer-specific article information
+headerTitle: '{{translate(eyJ0ZXh0IjoiQ3VzdG9tZXIgQXJ0aWNsZSBJbmZvIiwicmVwbGFjZXIiOnt9fQ\=\=)}}'
+defaultLabelPlacement: left
+hideEmptyFields: true
+entity: Entity.6a8ff8f6dc41d228f4326796
+layouts:
+  - layout: Layout.6b009fbef97e0cafd888ef6c
+    slots:
+      # The strip: who, from which quantity, for which article.
+      - _hid: Item.6aff1259b92193ca379c9ad3
+        slotId: top
+        element:
+          field:
+            fieldReference: Field__reference.6a8ff8f663d3b9494a6c3d8b
+      - _hid: Item.6aff1259b92193ca379c9ad6
+        slotId: top
+        element:
+          field:
+            fieldReference: Field__measure.6a8ff6eb16c33b1e15ffa3f0
+      - _hid: Item.6aff1259b92193ca379c9ad1
+        slotId: top
+        element:
+          field:
+            fieldReference: Field__reference.61f29df17afd9f0d7c938638
+      - _hid: Item.6aff1259b92193ca379c9ad2
+        slotId: top
+        element:
+          field:
+            fieldReference: Field__reference.61794c0201d384b838f98f6b
+      - _hid: Item.6aff1259b92193ca379c9ad4
+        slotId: details
+        element:
+          field:
+            fieldReference: Field__string.6a8ff8f6e3c356006d98d2d9
+      # The card "Price" names the tiers: no label of their own.
+      - _hid: Item.6aff1259b92193ca379c9ad5
+        slotId: prices
+        displayWidget: FieldWidget.6b1babe59bc256c3b844a5d9
+        element:
+          field:
+            fieldReference: Field__document.6aa547f0f5da60ff48269719
+      - _hid: Item.6b03f5880af8c424807d1acd
+        slotId: timeline
+        element:
+          timeline:
+            timelineReference: Timeline.6b009fbe6c11ea0ab358edec
+    visibilityGroups:
+      - name: editOnly
+        filter: '{"_hid":"","fields":{"ctx_presentation":{"$ne":"read"}}}'
+        members:
+          - fieldset-assignment
+          - fieldset-record
+actions:
+  - Menu.6a8ff8f9e6777f1f3d4a658b

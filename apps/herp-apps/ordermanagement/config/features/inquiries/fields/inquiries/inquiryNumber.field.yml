@@ -1,0 +1,18 @@
+fieldType: serial
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: inquiryNumber
+type: field
+label: Inquiry Number
+index: true
+format: '{{date(YY)}}{{date(ww)}}{{index(inquiryNumber;3)}}'
+_hid: Field__serial.61792205607b10a8d650aae8
+expressions:
+  mode: resolve
+  allowed:
+    - index
+    - date
+    - generate
+    - parentIndex
+    - text
+    - context

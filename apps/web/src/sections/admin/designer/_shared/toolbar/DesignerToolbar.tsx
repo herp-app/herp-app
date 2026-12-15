@@ -4,7 +4,7 @@ import { useT } from '../../../../../components/translation/Translation';
 import styles from './DesignerToolbar.module.css';
 
 /**
- * @file The header toolbar of every designer on herp-ui (handover 10.10): a row of icon buttons
+ * @file The header toolbar of every designer on herp-ui: a row of icon buttons
  * (`DesignerToolButton`: a tooltip names it, an `active` toggle is tinted and pressed), the undo /
  * redo pair (`DesignerHistoryButtons`) and the save button (`DesignerSaveButton`, the count of
  * pending changes beside its label). The order is the same in every designer: choose layout,

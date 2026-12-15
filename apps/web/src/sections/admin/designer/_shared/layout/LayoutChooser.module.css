@@ -1,5 +1,5 @@
 /**
- * @file Styles of the layout chooser dialog (herp-ui, handover 10.10): a grid of tiles at least 180px
+ * @file Styles of the layout chooser dialog (herp-ui): a grid of tiles at least 180px
  * wide; a tile is a bordered button (hover: primary border and a shadow; the active one: a 2px
  * primary border) with a miniature of the layout above its name; the custom tile's miniature is a
  * centred note.

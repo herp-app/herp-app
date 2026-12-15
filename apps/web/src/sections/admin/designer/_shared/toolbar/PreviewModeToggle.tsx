@@ -3,7 +3,7 @@ import type { ReactElement } from 'react';
 
 /**
  * @file The structure / preview toggle of the display and dashboard designers' headers: a kit
- * ToggleGroup with an icon and a label per mode (handover 10.10).
+ * ToggleGroup with an icon and a label per mode.
  */
 
 export type PreviewMode = 'structure' | 'preview';

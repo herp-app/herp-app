@@ -1,0 +1,15 @@
+_hid: Timeline.6a2bd1ae1fdd9b45697655c9
+type: timeline
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: timelineInquiry
+label: Inquiry
+description: All actions done with an inquiry
+pageSize: 50
+collapseThreshold: 4
+collapseVisibleBefore: 1
+collapseVisibleAfter: 1
+target: Entity.61792222015f7da911f94c6e
+sources:
+  versions: true
+  comments: true

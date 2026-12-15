@@ -6,7 +6,7 @@ import styles from './SaveProgressView.module.css';
 /**
  * @file The body shared by the designers' save dialogs (form / display / dashboard and menu): the
  * success note, the save groups with their state and count, the overall bar, and the log stream
- * that scrolls to its newest line. Built on herp-ui (handover 10.10).
+ * that scrolls to its newest line. Built on herp-ui.
  */
 
 export type SaveGroupStatus = 'pending' | 'in-progress' | 'done' | 'error';

@@ -1,0 +1,66 @@
+---
+fieldType: multiple
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a0776092132a80f3ed3e
+label: Order Positions
+name: complaintOrderPositionsMultiple
+type: field
+items: Field__reference.657989fbbd05ba67830751ad
+options: {}
+_hid: Field__multiple.65798a61722844783d07c8d8
+
+---
+fieldType: reference
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a0776092132a80f3ed3e
+label: Order Positions
+name: complaintOrderPositionReference
+type: field
+optional: false
+defaultDisplayWidget: FieldWidget.65834c81f517840daf658b67
+defaultInputWidget: FieldWidget.65798baace464a57681cc642
+reference:
+  type: Content__ordermanagement__orderPosition
+  filter: >-
+    {"fields": {"order": {"$eq": "{{context(formValues:/order;error:Please
+    select an order first)}}"} }}
+options: {}
+_hid: Field__reference.657989fbbd05ba67830751ad
+
+---
+_hid: FieldWidget.65798baace464a57681cc642
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a0776092132a80f3ed3e
+name: complaintOrderPositionSelect
+label: Order Position Select
+widgetType: FieldWidgetType.627cb10a2f2a48156ea2b8ef
+configuration:
+  localFilter: >-
+    {"fields": {"_hid": {"$nin":
+    "{{context(formValues:/orderPositions;defaultValue:n)}}"} }}
+
+---
+_hid: FieldWidget.65834c81f517840daf658b67
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a0776092132a80f3ed3e
+name: complaintOrderPositionDisplay
+label: Order Position Reference Display
+widgetType: FieldWidgetType.6283793bf9d3d7a91279cbd5
+configuration:
+  # No label per position: the card on the complaint page names the list.
+  displayLabel: disable
+
+---
+# The list of positions without its own label, for the "Order Positions" card of the complaint page.
+_hid: FieldWidget.6afeedb5958c54f45d5c6547
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a0776092132a80f3ed3e
+name: complaintOrderPositionsListDisplay
+label: Order Positions (no label)
+forField: Field__multiple.65798a61722844783d07c8d8
+widgetType: FieldWidgetType.6283a677b7f8f87363a48597
+configuration:
+  displayLabel: disable

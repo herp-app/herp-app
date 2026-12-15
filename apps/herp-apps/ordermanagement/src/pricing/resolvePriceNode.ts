@@ -1,8 +1,15 @@
 import type { IAppNodeConfiguration, IField } from "herp-types";
 import type { HerpAppNode } from "herp-app";
 import { loadContext, type PricingClient } from "./loadContext.js";
+import type { ProviderRanking } from "./providedPrices.js";
 import { resolvePrice } from "./resolve.js";
 import type { PriceDocument, ResolveRequest, ResolveResult, TaxDocument } from "./types.js";
+
+/**
+ * @file The workflow node "Resolve price" and the one resolution it shares with the widget's dry
+ * run: load the context with the ranking of the installed price providers, resolve, labelize the
+ * warnings.
+ */
 
 const BUNDLE = "Bundle.6179165c20b32aa362bfba11";
 export const NODE_NAME = "resolvePrice";
@@ -34,9 +41,14 @@ const field = (name: string, fieldType: string, label: string, optional = false)
     type: "field", bundle: BUNDLE, name, fieldType, label, optional,
 });
 
+/** Where the resolution learns the installed price providers and their order (providerDirectory.ts). */
+export interface ProviderRankingSource {
+    ranking(): Promise<ProviderRanking | undefined>;
+}
+
 /** One resolution, shared by the node and the dry-run route. */
-export async function resolveForRequest(client: PricingClient, request: ResolveRequest, now = new Date()): Promise<ResolveResult & { warnings: Array<string> }> {
-    const context = await loadContext(client, request, now);
+export async function resolveForRequest(client: PricingClient, request: ResolveRequest, now = new Date(), providers?: ProviderRankingSource): Promise<ResolveResult & { warnings: Array<string> }> {
+    const context = await loadContext(client, request, now, await providers?.ranking());
     const result = resolvePrice(context, request.choice, request.force === true);
     // Warnings name records (tax class, source) by hid; users read labels.
     const warnings = await Promise.all((context.warnings ?? []).map((warning) => client.labelize(warning)));
@@ -48,11 +60,11 @@ export async function resolveForRequest(client: PricingClient, request: ResolveR
  * the frozen price and answers what the workflow should write. It never writes itself — the
  * workflow's update node does, so the change carries the workflow's identity.
  */
-export function registerResolvePriceNode(host: IResolvePriceHost, client: PricingClient): HerpAppNode<IResolvePriceInputs, IResolvePriceOutputs> {
+export function registerResolvePriceNode(host: IResolvePriceHost, client: PricingClient, providers?: ProviderRankingSource): HerpAppNode<IResolvePriceInputs, IResolvePriceOutputs> {
     const node = host.node<IResolvePriceInputs, IResolvePriceOutputs, Record<string, unknown>>({
         name: NODE_NAME,
         label: "Resolve price",
-        description: "Resolves the frozen price and tax of an order position from price tables, price rules and the tax matrix",
+        description: "Resolves the frozen price and tax of an order position from price tables, provided prices, price rules and the tax matrix",
         icon: "sell",
         inputs: {
             positionHid: field("positionHid", "string", "Order position hid"),
@@ -74,7 +86,7 @@ export function registerResolvePriceNode(host: IResolvePriceHost, client: Pricin
         if (!positionHid) {
             throw new Error(`Node "${NODE_NAME}": input "positionHid" is required`);
         }
-        const result = await resolveForRequest(client, { positionHid, force: inputs.force === true });
+        const result = await resolveForRequest(client, { positionHid, force: inputs.force === true }, new Date(), providers);
         for (const warning of result.warnings) {
             console.warn(`[${NODE_NAME}] ${positionHid}: ${warning}`);
         }

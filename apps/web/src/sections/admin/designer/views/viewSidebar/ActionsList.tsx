@@ -10,7 +10,7 @@ import panel from '../../_shared/panel/DesignerPanel.module.css';
 
 /**
  * @file Sortable list of action menus (view toolbar, row, item and timeline actions) with create
- * and edit through MenuQuickCreate. Built on herp-ui (handover 10.10).
+ * and edit through MenuQuickCreate. Built on herp-ui.
  */
 
 export function ActionsList({

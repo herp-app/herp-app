@@ -1,5 +1,9 @@
 import { ValidationError, validateSyncTable } from "./validateSyncTable.js";
 
+/**
+ * @file Unit tests of the sync table validation, including the aggregate options (join, itemField, parentValues, followParent).
+ */
+
 const validToHerpOnly = {
     name: "articles",
     serviceName: "AvERP",
@@ -355,6 +359,16 @@ describe("validateSyncTable createOnly (append-only targets)", () => {
         expect(() => validateSyncTable(bad)).toThrow(/createOnly.*boolean/);
     });
 
+    it("accepts a boolean keepAuditFields and rejects any other value", () => {
+        const good = JSON.parse(JSON.stringify(validToHerpOnly)) as TestToHerpConfig & Record<string, unknown>;
+        (good.sync.toHerp as Record<string, unknown>).keepAuditFields = true;
+        expect(() => validateSyncTable(good)).not.toThrow();
+
+        const bad = JSON.parse(JSON.stringify(validToHerpOnly)) as TestToHerpConfig & Record<string, unknown>;
+        (bad.sync.toHerp as Record<string, unknown>).keepAuditFields = "yes";
+        expect(() => validateSyncTable(bad)).toThrow(/keepAuditFields.*boolean/);
+    });
+
     it("rejects createOnly combined with aggregate", () => {
         const bad = createOnlyConfig();
         bad.sync.toHerp.keys = { herp: "averpId", column: "ID", herpField: "fixedPrices" };
@@ -417,6 +431,32 @@ describe("validateSyncTable concat aggregation (join/itemField)", () => {
         ];
         expect(() => validateSyncTable(ok)).not.toThrow();
     });
+
+    it("accepts parentValues as an object of field paths", () => {
+        const ok = joined();
+        ok.sync.toHerp.aggregate!.parentValues = { "priceTable.origin": "imported" };
+        expect(() => validateSyncTable(ok)).not.toThrow();
+    });
+
+    it("rejects parentValues that is not an object", () => {
+        const bad = joined();
+        bad.sync.toHerp.aggregate!.parentValues = "imported";
+        expect(() => validateSyncTable(bad)).toThrow(/parentValues.*must be object/);
+    });
+
+    it("accepts followParent as the name of the table whose change events it follows", () => {
+        const ok = joined();
+        ok.sync.toHerp.aggregate!.followParent = "articles";
+        expect(() => validateSyncTable(ok)).not.toThrow();
+    });
+
+    it("rejects followParent that is not a name", () => {
+        for (const value of ["", 3, { name: "articles" }]) {
+            const bad = joined();
+            bad.sync.toHerp.aggregate!.followParent = value;
+            expect(() => validateSyncTable(bad)).toThrow(/followParent.*must be the name of a table/);
+        }
+    });
 });
 
 describe("validateSyncTable skip.filter (manual-curation guard)", () => {
@@ -441,5 +481,68 @@ describe("validateSyncTable skip.filter (manual-curation guard)", () => {
         cfg.sync.toHerp.keys = { column: "MASKENKEY" } as typeof cfg.sync.toHerp.keys;
         cfg.sync.toHerp.createOnly = true;
         expect(() => validateSyncTable(cfg)).toThrow(/skip.*incompatible with createOnly/);
+    });
+});
+
+describe("validateSyncTable deleteMissing", () => {
+    type Config = typeof validToHerpOnly & { sync: { toHerp: Record<string, unknown> } } & Record<string, unknown>;
+    const withToHerp = (patch: Record<string, unknown>): Config => {
+        const cfg = JSON.parse(JSON.stringify(validToHerpOnly)) as Config;
+        Object.assign(cfg.sync.toHerp, patch);
+        return cfg;
+    };
+    const fromHerpOnly = (fromHerp: Record<string, unknown> = {}) => ({
+        ...validToHerpOnly,
+        sync: {
+            fromHerp: {
+                destination: {
+                    update: "UPDATE V_BSA SET %fields% WHERE id = %id%",
+                    insert: "INSERT INTO V_BSA (%fields%) VALUES (%fieldValues%)",
+                    exists: "SELECT * FROM V_BSA WHERE id = %id%",
+                },
+                sources: { main: { entity: "masterdata__products" } },
+                keys: { herp: "sku", column: "MASKENKEY" },
+                mapping: [{ herp: "sku", column: "MASKENKEY", mandatory: true }],
+                ...fromHerp,
+            },
+        },
+    });
+
+    it("accepts deleteMissing on a row table under sync.toHerp", () => {
+        expect(validateSyncTable(withToHerp({ deleteMissing: true })).sync.toHerp?.deleteMissing).toBe(true);
+        expect(() => validateSyncTable(withToHerp({ deleteMissing: false }))).not.toThrow();
+    });
+
+    it("rejects a non-boolean deleteMissing", () => {
+        expect(() => validateSyncTable(withToHerp({ deleteMissing: "yes" }))).toThrow(/sync\.toHerp\.deleteMissing.*boolean/);
+    });
+
+    it("rejects deleteMissing on an aggregate table", () => {
+        const cfg = withToHerp({
+            deleteMissing: true,
+            sources: {
+                main: { ...validToHerpOnly.sync.toHerp.sources.main, byGroup: "SELECT * FROM V_BSA WHERE MASKENKEY = %value%" },
+            },
+            keys: { herp: "sku", column: "MASKENKEY", herpField: "tiers" },
+            aggregate: { groupBy: "MASKENKEY", item: [{ herp: "qty", column: "QTY" }] },
+        });
+        delete cfg.sync.toHerp.mapping;
+        expect(() => validateSyncTable(cfg)).toThrow(/deleteMissing.*incompatible with aggregate/);
+    });
+
+    it("rejects deleteMissing on a createOnly table", () => {
+        const cfg = withToHerp({ deleteMissing: true, createOnly: true, keys: { column: "MASKENKEY" } });
+        expect(() => validateSyncTable(cfg)).toThrow(/deleteMissing.*incompatible with createOnly/);
+    });
+
+    it("rejects deleteMissing when no mapping entry writes keys.herp", () => {
+        const cfg = withToHerp({ deleteMissing: true, mapping: [{ herp: "title", column: "ARTBEZ" }] });
+        expect(() => validateSyncTable(cfg)).toThrow(/deleteMissing.*mapping entry for keys\.herp/);
+    });
+
+    it("rejects deleteMissing on a table without toHerp, wherever it is placed", () => {
+        expect(() => validateSyncTable(fromHerpOnly({ deleteMissing: true }))).toThrow(/sync\.fromHerp\.deleteMissing.*sync\.toHerp/);
+        expect(() => validateSyncTable({ ...fromHerpOnly(), deleteMissing: true })).toThrow(/:?deleteMissing.*sync\.toHerp/);
+        expect(() => validateSyncTable({ ...validToHerpOnly, deleteMissing: true })).toThrow(/deleteMissing.*belongs under sync\.toHerp/);
     });
 });

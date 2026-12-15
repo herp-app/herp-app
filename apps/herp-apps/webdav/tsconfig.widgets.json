@@ -1,0 +1,17 @@
+{
+  // The widget bundle and its specs: browser code built by Vite (herp-widget/vite), type-checked
+  // separately from the server because it targets the DOM and React's JSX runtime. It shares the
+  // folder tree module with the server.
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "lib": ["ES2022", "DOM"],
+    "strict": true,
+    "noEmit": true,
+    "verbatimModuleSyntax": true,
+    "types": ["vite/client"]
+  },
+  "include": ["src/widgets/**/*", "src/mounts/mountTree.ts", "src/types.ts"]
+}

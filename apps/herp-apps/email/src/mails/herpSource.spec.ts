@@ -164,3 +164,23 @@ describe("HerpMailSource.template", () => {
         await expect(source.template({ hid: "Content__email__emailTemplate.gone", key: "reply" }, TENANT)).rejects.toThrow(/404/);
     });
 });
+
+describe("HerpMailSource.datePattern", () => {
+
+    it("reads the date pattern from the translation's dateInputFormat", async () => {
+        const { herp, source } = setup();
+        herp.translations.set("de", { dateInputFormat: " dd.MM.yyyy " });
+
+        expect(await source.datePattern("de")).toBe("dd.MM.yyyy");
+    });
+
+    it("has no date pattern when the translation leaves it out or cannot be read", async () => {
+        const { herp, source } = setup();
+        herp.translations.set("de", {});
+        herp.translations.set("fr", { dateInputFormat: "dateInputFormat" });
+
+        expect(await source.datePattern("de")).toBeUndefined();
+        expect(await source.datePattern("fr")).toBeUndefined();
+        expect(await source.datePattern("xx")).toBeUndefined();
+    });
+});

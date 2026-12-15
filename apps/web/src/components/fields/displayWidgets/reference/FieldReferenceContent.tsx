@@ -10,12 +10,15 @@ import { QUIET_FORBIDDEN } from '../../../../utils/quietStatuses';
 import T from '../../../translation/Translation';
 import { useAtomValue } from 'jotai';
 import { displayStateAtom } from '../../../displays/DisplayContext';
-import DisplayFieldsLayer from '../../../displays/DisplayFieldsLayer';
+import Display from '../../../displays/Display';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 
 /**
  * @file Display widget `FieldReferenceContent`: renders the referenced document inside the current
- * display, with the layouts of a configured display.
+ * display, with the layouts of a configured display. It renders through `Display`, like the cards of
+ * a reference list in a form. So the fields of the referenced document read the referenced record as
+ * `contentValues`, not the record of the page around it, and take the label placement of the
+ * configured display.
  */
 
 interface IFieldReferenceDisplayWidgetConfiguration extends IValues {
@@ -64,6 +67,7 @@ function FieldReferenceContent(props: IFieldsDisplayWidgetProps<string | IValues
         QUIET_FORBIDDEN,
     );
     const configuredLayouts = embeddedLayouts ?? fetchedDisplay?.layouts;
+    const configuredLabelPlacement = (configuredDisplay && typeof configuredDisplay === 'object' ? configuredDisplay : fetchedDisplay)?.defaultLabelPlacement;
     const layouts = configuredLayouts ?? ambientLayouts;
     const labelMode = resolveDisplayLabel(widget, display);
 
@@ -110,22 +114,13 @@ function FieldReferenceContent(props: IFieldsDisplayWidgetProps<string | IValues
             <HtmlComment text="Display Widget: FieldReferenceContent " />
             <FieldDisplayLabel field={field} hasValue={hasValue} mode={labelMode}>
                 {hasValue && entity && reference && (
-                    <DisplayFieldsLayer
+                    // Its own data-context scope holds the referenced record, as in a form. The main
+                    // layout of the chosen display governs which fields show.
+                    <Display
                         schema={entity.fields as ISchema}
                         values={reference}
                         layouts={layouts}
-                        // Don't restrict by `field._hid` here: when the
-                        // chosen Display is being used to render the
-                        // referenced content, the display's *main*
-                        // layout (the entry with no `for`) is what
-                        // governs which fields show. Passing the host
-                        // field's hid as `layoutElementId` makes the
-                        // Layout matcher look for a per-element config
-                        // that doesn't exist, fall through, and render
-                        // every entity field — the bug you saw with
-                        // "Website Reference Display" dumping the full
-                        // schema instead of its two configured slots.
-                        layoutElementId={undefined}
+                        defaultLabelPlacement={configuredLabelPlacement}
                     />
                 )}
             </FieldDisplayLabel>

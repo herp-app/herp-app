@@ -18,7 +18,7 @@ _hid: Menu.6ae1b24461ee3bd96643d2f6
 type: menu
 bundle: Bundle.6adbdc445f549b792fddbfa1
 name: show_mailbox
-label: Show
+label: View
 icon: remove_red_eye
 parent: Menu.6adbdc52bc86fec3ea6d9811
 hiddenInLeftSidebar: true

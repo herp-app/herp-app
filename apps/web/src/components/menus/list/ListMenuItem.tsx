@@ -11,10 +11,12 @@ import useMenuItem from '../useMenuItem';
 import { prefetchConfiguration } from '../../../utils/useConfiguration';
 import useTabNavigate from '../../../app/tabs/useTabNavigate';
 import styles from './ListMenu.module.css';
+import { visibleChildrenOf } from '../MenuUtils';
 
 /**
  * @file One entry of the left menu, on herp-ui List parts: a group heading (second level, a
- * ListSubheader that folds the group, kept in icon mode: centred, the full title on hover) or a ListItemButton with icon and label, selected for the
+ * ListSubheader that folds the group, kept in icon mode: centred, the full title on hover; left out
+ * while the group has no entry to show) or a ListItemButton with icon and label, selected for the
  * current route and the routes below it (a record opened from its list), indented by its depth below the group. In icon mode only the icon shows, with the
  * label as a tooltip. A link entry offers "open in new tab" / "open in split" on hover or focus, overlaid on the
  * end of the entry so they take no room otherwise, and the same two on a right-click (kit ContextMenu,
@@ -57,7 +59,7 @@ const MenuItemList = (props: ItemsProps) => {
         dispatchTab({ type: "TAB_SET_MENU_EXPANSION", menuHid: menuItem._hid, expanded: !collapseOpen });
     }
 
-    const visibleChildren = menus.filter(menu => menu.hiddenInLeftSidebar !== true && menu.parent === menuItem._hid);
+    const visibleChildren = visibleChildrenOf(menus, menuItem._hid);
     const childrenExist: boolean = visibleChildren.length > 0 && (maxDepth ? path.length < maxDepth : true);
 
     // Selected for its own route and every route below it (a record opened from the list, e.g.
@@ -73,8 +75,10 @@ const MenuItemList = (props: ItemsProps) => {
         </Collapse>
     </li>;
 
-    // Second level: the group heading, which folds its group.
+    // Second level: the group heading, which folds its group. A group without an entry to show
+    // (e.g. its entries belong to a feature that is switched off) is a dead heading: left out.
     if (path.length === 1) {
+        if (visibleChildren.length === 0) return null;
         return <>
             <ListSubheader className={styles.subheader} data-icon-mode={iconMode ? "" : undefined}>
                 <button type="button" className={styles.subheaderButton} onClick={toggleCollapse} aria-expanded={collapseOpen} title={iconMode ? label : undefined}>

@@ -23,7 +23,8 @@ import type { IContentChangeInput } from "../system/versions/buildVersionValues.
 
 /**
  * @file Tests of ContentResolver: permission-checked reading, creating, updating and deleting of
- * content, an update without a version (refused without `Special__content__skipVersion`), and the
+ * content, an update without a version (refused without `Special__content__skipVersion`), a write
+ * that starts no workflow (refused without `Special__content__skipWorkflowTriggering`), and the
  * search across types — permission and tenant scoping, per-type mode and the free-text options,
  * whose search-on paths are limited to what the viewer may read.
  */
@@ -121,7 +122,25 @@ describe("Test ContentResolver", () => {
     afterEach(async () => {
         await test.afterEach();
     });
-   
+
+    /** The `payload.data` of the content events of foo/bar the writes in `run` emit. */
+    async function contentEventsOf(run: () => Promise<unknown>): Promise<Array<Record<string, unknown>>> {
+        const events: Array<Record<string, unknown>> = [];
+        const listener = (event: EventLog) => { events.push((event.values.payload?.data ?? {}) as Record<string, unknown>); };
+        EventLogService.getInstance().on(["content", "foo", "bar"], listener);
+        try {
+            await run();
+        } finally {
+            EventLogService.getInstance().off(listener);
+        }
+        return events;
+    }
+
+    /** A user with full content rights and, besides, the given grants. */
+    function writerWith(...grants: Array<ReturnType<typeof ContentGenerator.users.permission>>) {
+        return test.createUser(ContentGenerator.users.user([ContentGenerator.users.permission("Content", ["all"]), ...grants]));
+    }
+
     it("should register all entities", () => {
         ContentResolver.getInstance();
         const permissions = PermissionService.getInstance().getPermissions().filter(perm => perm.schemaName.startsWith("Content__foo"));
@@ -459,6 +478,44 @@ describe("Test ContentResolver", () => {
             const newUser = ContentGenerator.users.user();
             await ContentResolver.getInstance().createContent({user, bundle: "Bundle.60225c7f7b6d3248e45a5f00", entity: "users", content: newUser});
             expect(test.mocks.UserService.createUser).toHaveBeenCalled();
+        });
+
+        describe("without workflow triggers", () => {
+            it("refuses a requested skipWorkflowTriggering without the special permission and writes nothing", async () => {
+                // The skipVersion flag is another flag: it grants no skipWorkflowTriggering.
+                const user = writerWith(ContentGenerator.users.permission("Special__content__skipVersion", ["create", "update"]));
+
+                await expect(ContentResolver.getInstance().createContent({
+                    user, bundle: "foo", entity: "bar", content: { ...exampleContent }, requestedSkipWorkflowTriggering: true,
+                })).rejects.toBeInstanceOf(PermissionError);
+                expect(createMock).not.toHaveBeenCalled();
+            });
+
+            it("marks the create event for a holder of the flat flag, the record is written", async () => {
+                const user = writerWith(ContentGenerator.users.permission("Special__content__skipWorkflowTriggering", ["create"]));
+                let content: IValues | undefined;
+
+                const events = await contentEventsOf(async () => {
+                    content = await ContentResolver.getInstance().createContent({
+                        user, bundle: "foo", entity: "bar", content: { ...exampleContent }, requestedSkipWorkflowTriggering: true,
+                    });
+                });
+
+                expect(content?.label).toBe("TV");
+                expect(events).toHaveLength(1);
+                expect(events[0].skipWorkflowTriggering).toBe(true);
+            });
+
+            it("leaves a normal create unmarked, also for a holder of the permission", async () => {
+                const user = writerWith(ContentGenerator.users.permission("Special__content__skipWorkflowTriggering", ["create"]));
+
+                const events = await contentEventsOf(() => ContentResolver.getInstance().createContent({
+                    user, bundle: "foo", entity: "bar", content: { ...exampleContent },
+                }));
+
+                expect(events).toHaveLength(1);
+                expect(events[0]).not.toHaveProperty("skipWorkflowTriggering");
+            });
         });
     });
 
@@ -798,6 +855,146 @@ describe("Test ContentResolver", () => {
                 expect(changes).toEqual([null]);
             });
         });
+
+        describe("without workflow triggers", () => {
+            const id = "Content.5e46457051e6aab371ec6667";
+
+            it("refuses a requested skipWorkflowTriggering without the special permission and writes nothing", async () => {
+                const user = writerWith(ContentGenerator.users.permission("Special__content__skipVersion", ["update"]));
+                updateMock.mockClear();
+
+                await expect(ContentResolver.getInstance().updateContent({
+                    user, bundle: "foo", entity: "bar", id, content: { label: "Television" }, requestedSkipWorkflowTriggering: true,
+                })).rejects.toBeInstanceOf(PermissionError);
+                expect(updateMock).not.toHaveBeenCalled();
+            });
+
+            it("refuses it when the grant covers another action only", async () => {
+                const user = writerWith(ContentGenerator.users.permission("Special__content__skipWorkflowTriggering", ["create"]));
+                updateMock.mockClear();
+
+                await expect(ContentResolver.getInstance().updateContent({
+                    user, bundle: "foo", entity: "bar", id, content: { label: "Television" }, requestedSkipWorkflowTriggering: true,
+                })).rejects.toBeInstanceOf(PermissionError);
+                expect(updateMock).not.toHaveBeenCalled();
+            });
+
+            it("marks the update event for a holder of the flat flag and still records a version", async () => {
+                const user = writerWith(ContentGenerator.users.permission("Special__content__skipWorkflowTriggering", ["update"]));
+                let content: IValues | undefined;
+                const changes: Array<IContentChangeInput | null> = [];
+                const listener = (event: EventLog) => { changes.push(eventToContentChange(event)); };
+                EventLogService.getInstance().on(["content", "foo", "bar"], listener);
+
+                let events: Array<Record<string, unknown>> = [];
+                try {
+                    events = await contentEventsOf(async () => {
+                        content = await ContentResolver.getInstance().updateContent({
+                            user, bundle: "foo", entity: "bar", id, content: { label: "Television" }, requestedSkipWorkflowTriggering: true,
+                        });
+                    });
+                } finally {
+                    EventLogService.getInstance().off(listener);
+                }
+
+                expect(content?.label).toBe("Television");
+                expect(events).toHaveLength(1);
+                expect(events[0].skipWorkflowTriggering).toBe(true);
+                expect(changes).toHaveLength(1);
+                expect(changes[0]).toMatchObject({ action: "update", after: { label: "Television" } });
+            });
+
+            it("honours it for the role editor's shape of the grant too", async () => {
+                const user = writerWith(ContentGenerator.users.permission("Special", ["update"], {fields: ["content", "skipWorkflowTriggering"]}));
+
+                const events = await contentEventsOf(() => ContentResolver.getInstance().updateContent({
+                    user, bundle: "foo", entity: "bar", id, content: { label: "Television" }, requestedSkipWorkflowTriggering: true,
+                }));
+
+                expect(events.map((event) => event.skipWorkflowTriggering)).toEqual([true]);
+            });
+
+            it("leaves a normal update unmarked, also for a holder of the permission", async () => {
+                const user = writerWith(ContentGenerator.users.permission("Special__content__skipWorkflowTriggering", ["update"]));
+
+                const events = await contentEventsOf(() => ContentResolver.getInstance().updateContent({
+                    user, bundle: "foo", entity: "bar", id, content: { label: "Television" },
+                }));
+
+                expect(events).toHaveLength(1);
+                expect(events[0]).not.toHaveProperty("skipWorkflowTriggering");
+            });
+        });
+
+        describe("keeping the audit fields", () => {
+            // Side data an importer writes onto a record (price tiers, texts) is no edit of the
+            // record: the last editor and save time the importer replayed before must stay.
+            const id = "Content.5e46457051e6aab371ec6667";
+            const storedAt = new Date('2018-11-01T14:10:00Z');
+
+            it("keeps the stored editor and time for a holder of the override, with or without an echo in the payload", async () => {
+                const user = writerWith(ContentGenerator.users.permission("Special__content__createdFields", ["update", "create", "all"]));
+
+                const echoed = await ContentResolver.getInstance().updateContent({
+                    user, bundle: "foo", entity: "bar", id, requestedKeepAuditFields: true,
+                    content: { label: "Television", updatedBy: systemFieldsValues.updatedBy, updatedAt: storedAt },
+                });
+                const bare = await ContentResolver.getInstance().updateContent({
+                    user, bundle: "foo", entity: "bar", id, requestedKeepAuditFields: true,
+                    content: { label: "Television" },
+                });
+
+                for (const content of [echoed, bare]) {
+                    expect(content.label).toBe("Television");
+                    expect(content.updatedBy.toString()).toBe(systemFieldsValues.updatedBy.toString());
+                    expect(content.updatedAt).toEqual(storedAt);
+                }
+            });
+
+            it("still takes a replayed editor and time over the kept ones", async () => {
+                const user = writerWith(ContentGenerator.users.permission("Special__content__createdFields", ["update"]));
+                const originalEditor = "Content__system__users.60225da27a5b7d4bff0bf776";
+
+                const content = await ContentResolver.getInstance().updateContent({
+                    user, bundle: "foo", entity: "bar", id, requestedKeepAuditFields: true,
+                    content: { label: "Television", updatedBy: originalEditor, updatedAt: new Date('2003-04-05T06:07:08.000Z') },
+                });
+
+                expect(content.updatedBy.toString()).toBe(originalEditor);
+                expect(content.updatedAt).toEqual(new Date('2003-04-05T06:07:08.000Z'));
+            });
+
+            it("refuses the request without the override and writes nothing", async () => {
+                const user = writerWith(ContentGenerator.users.permission("Special__content__skipWorkflowTriggering", ["update"]));
+                updateMock.mockClear();
+
+                await expect(ContentResolver.getInstance().updateContent({
+                    user, bundle: "foo", entity: "bar", id, content: { label: "Television" }, requestedKeepAuditFields: true,
+                })).rejects.toBeInstanceOf(PermissionError);
+                expect(updateMock).not.toHaveBeenCalled();
+            });
+
+            it("refuses it when the override covers creates only", async () => {
+                const user = writerWith(ContentGenerator.users.permission("Special__content__createdFields", ["create"]));
+                updateMock.mockClear();
+
+                await expect(ContentResolver.getInstance().updateContent({
+                    user, bundle: "foo", entity: "bar", id, content: { label: "Television" }, requestedKeepAuditFields: true,
+                })).rejects.toBeInstanceOf(PermissionError);
+                expect(updateMock).not.toHaveBeenCalled();
+            });
+
+            it("stamps the acting user as always when the caller does not ask to keep them", async () => {
+                const user = writerWith(ContentGenerator.users.permission("Special__content__createdFields", ["update"]));
+
+                const content = await ContentResolver.getInstance().updateContent({
+                    user, bundle: "foo", entity: "bar", id, content: { label: "Television" },
+                });
+
+                expect(content.updatedBy.toString()).toBe(user._hid.toString());
+                expect(content.updatedAt).toEqual(new Date('2018-11-03T14:10:00.000Z'));
+            });
+        });
     });
 
 
@@ -862,6 +1059,36 @@ describe("Test ContentResolver", () => {
             } catch (e) {
                 expect(e).toBeInstanceOf(Error);
             }
+        });
+
+        describe("without workflow triggers", () => {
+            const id = "Content.5e46457051e6aab371ec6667";
+
+            it("refuses a requested skipWorkflowTriggering without the special permission and deletes nothing", async () => {
+                const user = writerWith(ContentGenerator.users.permission("Special__content__skipWorkflowTriggering", ["update"]));
+                const updateMock = jest.spyOn(ContentService.getInstance(), "update");
+                updateMock.mockClear();
+
+                await expect(ContentResolver.getInstance().deleteContent({
+                    user, bundle: "foo", entity: "bar", id, requestedSkipWorkflowTriggering: true,
+                })).rejects.toBeInstanceOf(PermissionError);
+                expect(updateMock).not.toHaveBeenCalled();
+            });
+
+            it("marks the delete event for a holder of the flat flag", async () => {
+                const user = writerWith(ContentGenerator.users.permission("Special__content__skipWorkflowTriggering", ["delete"]));
+                let content: IValues | undefined;
+
+                const events = await contentEventsOf(async () => {
+                    content = await ContentResolver.getInstance().deleteContent({
+                        user, bundle: "foo", entity: "bar", id, requestedSkipWorkflowTriggering: true,
+                    });
+                });
+
+                expect(content?.deleted).toBe(true);
+                expect(events).toHaveLength(1);
+                expect(events[0].skipWorkflowTriggering).toBe(true);
+            });
         });
 
     });

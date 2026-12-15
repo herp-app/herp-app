@@ -88,7 +88,11 @@ import { redactHistoryChanges } from "../system/permissions/guardedHistory.js";
  * @file Content resolver: permission-checked reading, searching, creating, updating and
  * deleting of records, their history, bulk operations and effective dynamic schemas. An update
  * without a version is the platform's own choice (a workflow's bookkeeping) or a caller's request
- * that only the special permission `Special__content__skipVersion` grants. A record's
+ * that only the special permission `Special__content__skipVersion` grants; a create, update or
+ * delete that starts no workflow is a caller's request only `Special__content__skipWorkflowTriggering`
+ * grants (for the integrator's night sync, whose derived values are rebuilt afterwards). An update
+ * that keeps the record's updatedBy/updatedAt (side data an importer writes) is a caller's request
+ * only the audit-field override `Special__content__createdFields` grants. A record's
  * label (`_label`) is resolved through the reader's projection, like the record itself. A write
  * judges, validates and stores a record its payload carries populated exactly as that record's
  * hid; no request data is ever staged in the shared Resolver cache (only server code's own builds
@@ -207,6 +211,10 @@ const POPULATE_CONCURRENCY = 10;
 /** The special permission a caller needs to ask for an update without a version (`requestedSkipVersion`). */
 const SKIP_VERSION_FLAG = "Special__content__skipVersion";
 
+/** The special permission a caller needs to ask for a write that starts no workflow
+ *  (`requestedSkipWorkflowTriggering`), checked with the write's action. */
+const SKIP_WORKFLOW_TRIGGERING_FLAG = "Special__content__skipWorkflowTriggering";
+
 /**
  * The highest populateLevel a content read takes. The read mask and the credential walk stop at a
  * depth (MAX_VALUE_DEPTH) that a deep level reaches. The REST content routes refuse a higher level
@@ -277,6 +285,23 @@ class ContentResolver {
             type: "allow",
             schema: SKIP_VERSION_FLAG,
             actions: ["update"]
+        }));
+
+        // A create, update or delete that starts no workflow (the REST `skipWorkflowTriggering`
+        // flag): for a bulk import whose derived values are rebuilt afterwards on purpose, such as
+        // the integrator's night sync. Both shapes, like skipVersion. Seeded on no role.
+        permissionService.register(permissionService.createPermission({
+            label: `Permissions to write content without starting workflows`,
+            type: "allow",
+            schema: "Special",
+            fields: ["content", "skipWorkflowTriggering"],
+            actions: ["create", "update", "delete"]
+        }));
+        permissionService.register(permissionService.createPermission({
+            label: `Permissions to write content without starting workflows`,
+            type: "allow",
+            schema: SKIP_WORKFLOW_TRIGGERING_FLAG,
+            actions: ["create", "update", "delete"]
         }));
 
         // The administrator grant the installation seeds on the Admin role: PermissionChecker
@@ -1151,8 +1176,13 @@ class ContentResolver {
      * @return {*}  {Promise<Content>}
      * @memberof ContentResolver
      */
-    public async createContent(args: {user: User, bundle: string, entity: string, content: IContent, tenant?: string }): Promise<IValues> {
-        const {user, bundle, entity, content, tenant} = args;
+    public async createContent(args: {
+        user: User, bundle: string, entity: string, content: IContent, tenant?: string,
+        /** A caller's request to start no workflow for this create (REST `?skipWorkflowTriggering=true`),
+         *  honoured only for holders of the special permission (see _assertSkipWorkflowTriggering). */
+        requestedSkipWorkflowTriggering?: boolean,
+    }): Promise<IValues> {
+        const {user, bundle, entity, content, tenant, requestedSkipWorkflowTriggering} = args;
         const bundleName = this._getBundleName(bundle);
         const isTenantsEntity = bundleName === "system" && entity === "tenants";
 
@@ -1190,6 +1220,9 @@ class ContentResolver {
         const viewer = viewerOf(user, roles);
         
         const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionCreate, roles, content, viewer);
+        if (requestedSkipWorkflowTriggering) {
+            this._assertSkipWorkflowTriggering("create", roles, content, viewer);
+        }
 
         // Guarded system entities: only the privileged create users, roles and tenants — checked
         // here, before the users proxy below creates a personal role — and an api key belongs to
@@ -1298,6 +1331,7 @@ class ContentResolver {
             after: contentToReturn.cloneValues(),
             actor: attributedActor(contentCreated.values as unknown as Record<string, unknown>, user),
             tenant,
+            ...(requestedSkipWorkflowTriggering ? { skipWorkflowTriggering: true } : {}),
         });
 
         // An api key issued for another user is recorded; the creator receives the generated
@@ -1331,8 +1365,16 @@ class ContentResolver {
          *  honoured only when the user holds `Special__content__skipVersion` with `update`,
          *  refused with a PermissionError otherwise. */
         requestedSkipVersion?: boolean,
+        /** A caller's request to start no workflow for this update (REST `?skipWorkflowTriggering=true`),
+         *  honoured only for holders of the special permission (see _assertSkipWorkflowTriggering). */
+        requestedSkipWorkflowTriggering?: boolean,
+        /** A caller's request to leave the record's updatedBy/updatedAt as they are (REST
+         *  `?keepAuditFields=true`) — side data an importer writes onto a record is no edit of it.
+         *  Honoured only for holders of `Special__content__createdFields` with `update`, refused
+         *  with a PermissionError otherwise. A replayed value in the payload still wins. */
+        requestedKeepAuditFields?: boolean,
     }): Promise<IValues> {
-        const {user, bundle, entity, id, content, tenant, requestedSkipVersion} = args;
+        const {user, bundle, entity, id, content, tenant, requestedSkipVersion, requestedSkipWorkflowTriggering, requestedKeepAuditFields} = args;
         const bundleName = this._getBundleName(bundle);
         const permissionUpdate = PermissionService.getInstance().createPermission({
             label: `Permissions for the Content {{t(${entity})}} of bundle {{t(${bundleName})}}`,
@@ -1379,6 +1421,13 @@ class ContentResolver {
         if (requestedSkipVersion) {
             PermissionService.getInstance().checkPermissionStrict(permissionSkipVersion, roles, loadedContent, viewer);
         }
+        if (requestedSkipWorkflowTriggering) {
+            this._assertSkipWorkflowTriggering("update", roles, loadedContent, viewer);
+        }
+        // Keeping the audit fields replays the stored ones, so it needs the override as well.
+        if (requestedKeepAuditFields) {
+            PermissionService.getInstance().checkPermissionStrict(permissionOverrideCreatedFields, roles, loadedContent, viewer);
+        }
         const skipVersion = args.skipVersion === true || requestedSkipVersion === true;
 
         // Tenant scope check — only content from the active tenant may be updated.
@@ -1424,14 +1473,16 @@ class ContentResolver {
         // AvERP). A payload that merely echoes the persisted audit values is
         // no override — every form sends the loaded record back, and an
         // admin's own edits must still bump updatedAt/updatedBy. Fields
-        // missing from the payload fall back to the acting-user stamp too.
+        // missing from the payload fall back to the acting-user stamp too,
+        // or to the stored values when the caller asked to keep them.
         const overrideDatePermissionChecker = PermissionService.getInstance().permission(permissionOverrideCreatedFields, roles);
         if (overrideDatePermissionChecker.hasAccessStrict(content)) {
-            const replayed = pickReplayedAuditFields(
-                contentToUpdateWithPermission as Record<string, unknown>,
-                loadedContent.values as unknown as Record<string, unknown>,
-            );
-            contentToUpdate = {...contentToUpdateWithPermission, updatedBy: user.values, updatedAt: new Date(), ...replayed} as typeof contentToUpdate;
+            const stored = loadedContent.values as unknown as Record<string, unknown>;
+            const replayed = pickReplayedAuditFields(contentToUpdateWithPermission as Record<string, unknown>, stored);
+            const stamp = requestedKeepAuditFields
+                ? {updatedBy: stored.updatedBy ?? user.values, updatedAt: stored.updatedAt ?? new Date()}
+                : {updatedBy: user.values, updatedAt: new Date()};
+            contentToUpdate = {...contentToUpdateWithPermission, ...stamp, ...replayed} as typeof contentToUpdate;
         }
 
         // perform the update with a schema. Preparation and the sub-schema cache
@@ -1473,6 +1524,7 @@ class ContentResolver {
             actor: attributedActor(updatedContent.values as unknown as Record<string, unknown>, user),
             tenant,
             ...(skipVersion ? { skipVersion: true } : {}),
+            ...(requestedSkipWorkflowTriggering ? { skipWorkflowTriggering: true } : {}),
         });
         return contentToReturnWithPermission;
     }
@@ -1506,8 +1558,30 @@ class ContentResolver {
         assertWrite(ruleFor(bundleName, entity), viewer, "delete", stored?.values);
     }
 
-    public async deleteContent(args: {user: User, bundle: string, entity: string, id: string, tenant?: string}): Promise<IValues> {
-        const {user, bundle, entity, id, tenant} = args;
+    /**
+     * Refuses a caller's request to start no workflow for a write (`requestedSkipWorkflowTriggering`)
+     * unless they hold `Special__content__skipWorkflowTriggering` with the write's action. Checked
+     * before anything is written, in the flat shape like skipVersion: a role editor's entry in the
+     * `Special` shape is read as this flag, and no other grant except an allowed administrator
+     * grant covers it.
+     */
+    private _assertSkipWorkflowTriggering(action: "create" | "update" | "delete", roles: Array<Role>, record: IValues | BaseCollection, viewer: IGuardViewer): void {
+        const permission = PermissionService.getInstance().createPermission({
+            label: `Permissions to write content without starting workflows`,
+            type: "allow",
+            schema: SKIP_WORKFLOW_TRIGGERING_FLAG,
+            actions: [action],
+        });
+        PermissionService.getInstance().checkPermissionStrict(permission, roles, record, viewer);
+    }
+
+    public async deleteContent(args: {
+        user: User, bundle: string, entity: string, id: string, tenant?: string,
+        /** A caller's request to start no workflow for this delete (REST `?skipWorkflowTriggering=true`),
+         *  honoured only for holders of the special permission (see _assertSkipWorkflowTriggering). */
+        requestedSkipWorkflowTriggering?: boolean,
+    }): Promise<IValues> {
+        const {user, bundle, entity, id, tenant, requestedSkipWorkflowTriggering} = args;
         const bundleName = this._getBundleName(bundle);
         const permissionDelete = PermissionService.getInstance().createPermission({
             label: `Permissions for the Content {{t(${entity})}} of bundle {{t(${bundle})}}`,
@@ -1521,6 +1595,9 @@ class ContentResolver {
 
         const loadedContent = await ContentService.getInstance().getByNameAndId({bundle, entity, id, validationOptions: { validationMode: ValidationMode.saveLoad}});
         PermissionService.getInstance().checkPermissionStrict(permissionDelete, roles, loadedContent, viewer);
+        if (requestedSkipWorkflowTriggering) {
+            this._assertSkipWorkflowTriggering("delete", roles, loadedContent, viewer);
+        }
 
         // Guarded system entities: users, roles and tenants are deleted by the privileged only,
         // keys and sessions also by their owner (see guardedEntities).
@@ -1558,6 +1635,7 @@ class ContentResolver {
             after: updatedContent.cloneValues(),
             actor: attributedActor(updatedContent.values as unknown as Record<string, unknown>, user),
             tenant,
+            ...(requestedSkipWorkflowTriggering ? { skipWorkflowTriggering: true } : {}),
         });
         return contentToReturnWithPermission;
     }

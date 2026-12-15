@@ -1,5 +1,45 @@
 # herp-app-integrator
 
+## 1.2.1
+
+### Patch Changes
+
+- ebe0118: 🕓 An import that writes side data onto a record, such as price tiers or texts on an article, no longer makes the import user the last editor. The record keeps the editor and save time it had.
+  🕓 New `?keepAuditFields=true` on `PUT /api/content/:bundle/:entity/:id`: the update leaves `updatedBy` and `updatedAt` as they are. A value the request sends itself still wins. It needs the permission `Special__content__createdFields` with `update`, otherwise the answer is 403 and nothing is written.
+  🕓 herp-connect: `updateRaw` and `update` take `keepAuditFields` in their options. It is sent as `?keepAuditFields=true` in the signed request target, after the other flags.
+  🕓 Integrator: new `keepAuditFields: true` under `sync.toHerp` for a table that writes side data onto records another table owns. Every update of the table, rows and aggregated groups, sends the flag. Creates are stamped as before. A run without workflows keeps the flag next to its own. validateSyncTable checks that it is a boolean. The integrator already holds the permission.
+  - herp-app@1.4.1
+
+## 1.2.0
+
+### Minor Changes
+
+- b99867a: ✨ A sync that collects child rows into one field of a record (for example price tiers into the price table of an article) can now also set fixed values on the record, for example where the prices come from.
+  ✨ New `aggregate.parentValues` (field path → value) in a sync table: the values are written to the parent together with the aggregation in `keys.herpField`. `keys.herpField` can be a nested path (`priceTable.tiers`); the rest of the parent document stays. validateSyncTable checks that `parentValues` is an object.
+- b9940c2: 🧹 A sync table can remove herp records whose source row is gone: `deleteMissing: true` under `sync.toHerp`. After a complete run of the table, every record that carries the table's sync key but has no row in the source any more is deleted. Records without the key, for example ones made by hand in herp, and records protected by `skip.filter` always stay. A dry run, a probe, a single-row sync, a failed run and a run that read no rows delete nothing. Each deletion is listed in the run report and counted in the table status.
+  🧹 Integrator: `ISyncTableToHerp.deleteMissing`. A bulk run notes the herp key of every source row it reads (from the mapping entries for `keys.herp`). A row that the hooks drop with `skip: true` keeps nothing, so its record is deleted. A hook that returns `{ skip: true, keep: true }` drops the row but keeps its record (new `ITableHookDeriveResult.keep`, for a transient miss). After the row loop the run pages through the entity's active records and deletes those whose key no row kept, through the run's writer, so a run without workflows deletes without them as well. It deletes nothing when a row has no readable key. New status counter `deletes`, run report kinds `deleteMissing` and `deleteMissingSkipped`. validateSyncTable refuses `deleteMissing` on aggregate and createOnly tables, without a mapping entry for `keys.herp`, and outside `sync.toHerp`.
+- b9940c2: ✨ A record whose child rows are written before the record itself becomes visible to its sync now arrives complete in the live sync. Its children come right after it.
+  ✨ New `aggregate.followParent` (the name of a row table) in a sync table: after a single row of that table synced (change event, dead letter replay), the aggregate collects the group of that row's `keys.column` value, after the parent and in syncOrder. Sync wires the followers at boot and logs a name that is no row table syncing to herp. validateSyncTable checks that it is a name.
+- b9940c2: 🔕 The integrator has a new task "Sync everything without workflows". It is the same run as "Sync everything", but herp starts no workflow for its writes. It is meant for a nightly rebuild whose derived values are rebuilt afterwards on purpose. The integrator asks for the new permission "Write without starting workflows". Update the app in herp to grant it, on a core that knows the permission.
+  🔕 herp-connect: `createRaw`, `create`, `updateRaw`, `update`, `deleteRaw` and `delete` take `skipWorkflowTriggering` in their options. It is sent as `?skipWorkflowTriggering=true` in the signed request target, next to `skipVersion` on an update (new type `ContentWriteOptions`).
+  🔕 Integrator: `SyncAllOptions` and `SyncRunOptions` take `skipWorkflowTriggering`. During such a bulk run every create and update goes through `withoutWorkflowTriggering(herp)`, the writes of the table hooks included. A connector without `updateRaw` refuses such a write.
+
+### Patch Changes
+
+- Updated dependencies [3a647fd]
+- Updated dependencies [a0aa87c]
+- Updated dependencies [13489d2]
+- Updated dependencies [21a928d]
+- Updated dependencies [1a6e4a2]
+- Updated dependencies [716faa0]
+- Updated dependencies [96e148c]
+- Updated dependencies [a681616]
+- Updated dependencies [36fde33]
+- Updated dependencies [1c7de18]
+- Updated dependencies [89c0f20]
+  - herp-types@0.4.0
+  - herp-app@1.4.0
+
 ## 1.1.7
 
 ### Patch Changes

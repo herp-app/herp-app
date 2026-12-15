@@ -1,0 +1,9 @@
+_hid: Field__multiple.6b1670c229ad7ee982894476
+type: field
+fieldType: multiple
+bundle: Bundle.6b166fc79df068864b25f42b
+name: paymentDiscounts
+label: Cash discounts
+optional: true
+items: Field__document.6b1670c11e8fb9e5749a51da
+defaultValue: []

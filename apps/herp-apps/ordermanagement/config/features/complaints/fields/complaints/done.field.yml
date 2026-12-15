@@ -1,0 +1,9 @@
+fieldType: boolean
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a0776092132a80f3ed3e
+label: Done
+name: complaintDone
+type: field
+optional: true
+options: {}
+_hid: Field__boolean.65d32b282eb49d6c709c9bc0

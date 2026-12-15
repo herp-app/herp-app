@@ -20,6 +20,7 @@ import {
 } from '../../features/deliveryUnits.js';
 import { describe, escaped, schemaTypeOf } from '../../features/deliveryMessages.js';
 import { hidReferencesOf, requiresKeyOf } from '../../features/hidReferences.js';
+import { overSystemEntity, systemEntityOf } from '../../entities/systemEntities.js';
 import type { ICoDeliveredPackage } from '../../features/deliverySelection.js';
 import { namesAfterRenames, type IConfigurationRename } from './migrationRenames.js';
 
@@ -803,7 +804,10 @@ export async function validateAppConfigurations(
             }
             const hid = String(configuration._hid ?? '');
             const installedCopy = installed.find((existing) => String(existing._hid) === hid);
-            let target: Record<string, unknown> | undefined = installedCopy;
+            // An entity the system provides is a target although this instance has no file of it, and
+            // its own fields count whatever the file of the instance lists (entities/systemEntities).
+            const system = schemaTypeOf(configuration) === 'entity' ? systemEntityOf({ hid }) : undefined;
+            let target: Record<string, unknown> | undefined = system ? overSystemEntity(system, installedCopy as IValues | undefined) : installedCopy;
             let missing = `${describe(configuration)} is docked into, but this instance does not have it (${escaped(hid)}) — install the app that delivers it first`;
             if (entry.object !== 'foreign') {
                 const owner = configurations.find((candidate) => String(candidate._hid) === hid && entryOf(candidate)?.role === 'owner');

@@ -2,7 +2,7 @@ _hid: Menu.6a9fdd9f457a0c418f5d7986
 type: menu
 bundle: Bundle.6179165c20b32aa362bfba11
 name: show_paymentCondition
-label: Show
+label: View
 icon: remove_red_eye
 parent: Menu.6579c14518db3c94179ab4d9
 hiddenInLeftSidebar: true

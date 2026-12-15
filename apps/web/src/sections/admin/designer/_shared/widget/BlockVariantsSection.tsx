@@ -18,7 +18,7 @@ import styles from './WidgetChooser.module.css';
 
 /**
  * @file The widget chooser for the variants of a block widget. Each variant shows its default widget
- * or a widget that is set only for this block widget. Built on herp-ui (handover 10.10), with the
+ * or a widget that is set only for this block widget. Built on herp-ui, with the
  * widget chooser's styles.
  */
 

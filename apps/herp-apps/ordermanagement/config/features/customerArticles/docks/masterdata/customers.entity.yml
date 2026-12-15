@@ -1,0 +1,8 @@
+# Adds the customer article infos of a customer to the customer.
+_hid: Entity.6124b609efc4eedce5fe3aa1
+type: entity
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a077a7a6cc90c1e87e74
+name: customers
+fields:
+  customerArticleInfos: Field__multiple.6a8ff8f74ac767fe97496b43

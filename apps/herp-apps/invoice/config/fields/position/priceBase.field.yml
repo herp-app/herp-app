@@ -1,0 +1,9 @@
+_hid: Field__number.6b1670ce11f58ceec177bf30
+type: field
+fieldType: number
+bundle: Bundle.6b166fc79df068864b25f42b
+name: priceBase
+label: Price per
+description: The quantity the unit price is for, for example 1000.
+optional: true
+defaultValue: 1

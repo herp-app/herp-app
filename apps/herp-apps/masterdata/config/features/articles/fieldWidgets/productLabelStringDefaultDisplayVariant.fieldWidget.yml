@@ -1,0 +1,10 @@
+_hid: FieldWidget.6a30142b4d3a960faf1c0ceb
+type: fieldWidget
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a076cf6972be86c1c73e
+name: productLabelStringDefaultDisplayVariant
+label: String Default Display
+widgetType: FieldWidgetType.6278f377f8755779ff3fbb85
+configuration:
+  _hid: .6a30142b4d3a960faf1c0ced
+  displayLabel: disable

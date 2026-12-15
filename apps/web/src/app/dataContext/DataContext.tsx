@@ -5,13 +5,15 @@ import { atom, useAtomValue, useSetAtom, useStore } from 'jotai';
 import isEqual from 'lodash/isEqual';
 import { userAtom } from '../../components/user/UserContext';
 import { useSharedDocument } from '../../utils/useSharedDocument';
+import { isChannelKey } from './channelKey';
 
 /**
  * @file DataContext: a chain of scoped key/value data instances (root, tab, form, record) that
  * pills and expressions read through `{{context(...)}}`. Only root and shared providers sync their
  * document over `/context/<name>`; every other provider stays local and opens no socket. Keys
  * whose contract is `synced: false` (e.g. `currentUser`, `currentTenant`) are client-owned: they
- * never reach the shared document and survive every document the server sends.
+ * never reach the shared document and survive every document the server sends. The same goes for
+ * a widget channel (`channel:` keys, see contextChannel.ts).
  * Every reader of the chain sees a scope with its context aliases (`withContextAliases`, e.g.
  * `contentValues` served from `formValues` in a form scope). The alias is only read, it is never
  * written into a scope, so it never syncs.
@@ -50,10 +52,16 @@ function generateToken(n: number = 32): string {
     return token;
 }
 
+/** Whether a key stays in the browser: its contract says `synced: false`, or it is a widget
+ *  channel (see contextChannel.ts). */
+function isClientOwned(key: string): boolean {
+    return getContract(key)?.synced === false || isChannelKey(key);
+}
+
 /** The part of a context's data that replicates to the shared document: every key except the
- *  client-owned ones (contract `synced: false`). */
+ *  client-owned ones. */
 function syncableData(data: IDataContextInstance['data']): IDataContextInstance['data'] {
-    return Object.fromEntries(Object.entries(data).filter(([key]) => getContract(key)?.synced !== false));
+    return Object.fromEntries(Object.entries(data).filter(([key]) => !isClientOwned(key)));
 }
 
 // ===== Internal action atoms (write-only, take instanceId via args) =====
@@ -486,7 +494,7 @@ function DataContextInit(props: DataContextProviderProps & { instanceId: string 
         const local = store.get(instanceDataAtom) ?? {};
         const clientOwned = Object.fromEntries(
             Object.entries(local).filter(([key]) =>
-                getContract(key)?.synced === false && !(key in syncedDocument.data),
+                isClientOwned(key) && !(key in syncedDocument.data),
             ),
         );
 
@@ -524,6 +532,7 @@ function DataContextInit(props: DataContextProviderProps & { instanceId: string 
 export {
     mergeChainData,
     readableData,
+    syncableData,
     useDataContext,
     useMergedDataContext,
     useDataContextHid,

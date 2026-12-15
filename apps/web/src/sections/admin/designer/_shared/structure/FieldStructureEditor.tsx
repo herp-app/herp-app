@@ -32,7 +32,7 @@ import styles from './FieldStructureEditor.module.css';
  *
  * Props are intentionally shape-agnostic: `fields` + `onFieldsChange` let the
  * same component drive a FieldDocument's embedded fields and, later, an
- * Entity's top-level fields. Built on herp-ui (handover 10.10): kit List, Icon, Tooltip and Text,
+ * Entity's top-level fields. Built on herp-ui: kit List, Icon, Tooltip and Text,
  * the panes and preview slots in a CSS module.
  */
 

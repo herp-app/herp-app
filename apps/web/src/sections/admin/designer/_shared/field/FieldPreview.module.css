@@ -1,5 +1,5 @@
 /**
- * @file Styles of the single-field preview (herp-ui, handover 10.10): the empty slot that keeps its
+ * @file Styles of the single-field preview (herp-ui): the empty slot that keeps its
  * height between unmount and remount, and the dashed fallback box when a preview cannot render.
  */
 

@@ -1,0 +1,9 @@
+_hid: Field__multiple.613b55a8708e752a1e7a9f24
+fieldType: multiple
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a0766f38c5e88040e87a
+name: addresses
+type: field
+label: Addresses
+items: Field__reference.613b2407a7c3fb2008e1c21c
+optional: true

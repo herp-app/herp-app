@@ -1,0 +1,10 @@
+_hid: FieldWidget.6a310542a526e547905298b9
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: responsibleUserReferenceUserDisplayVariant
+label: Reference User Display
+widgetType: FieldWidgetType.627a2496d4c92b2920742dec
+configuration:
+  displayLabel: aboveHide
+  hideUserName: true

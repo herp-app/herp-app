@@ -1,0 +1,7 @@
+_hid: Field__string.6b1670bb6126c1fba88a59ee
+type: field
+fieldType: string
+bundle: Bundle.6b166fc79df068864b25f42b
+name: partyCustomerNumber
+label: Customer number
+optional: true

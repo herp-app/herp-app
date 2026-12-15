@@ -1,5 +1,137 @@
 # web
 
+## 0.16.1
+
+### Patch Changes
+
+-   🐛 A menu no longer offers a view whose records the user may not read. A group keeps its entries and loses only its own link, a plain entry is left out. Before, such an entry showed and hovering it already answered with a permission error, because hovering loads the view.
+    🐛 The fields of a referenced record show the values of that record again, not the ones of the record of the page around it. A contract price card showed the price of its own variant.
+    🩹 A create form inside a record page says that it has no record yet, so a view placed in it logs a warning instead of reading the record of the page.
+
+## 0.16.0
+
+### Minor Changes
+
+-   4215942: 🔗 An app says in its bundle and in each of its features what it builds on (`requires`): another app, or a feature of an app. An install, an update or the switch-on of a feature checks this before it writes anything. A needed app that is missing stops the run with a line that says what to install first.
+    🔗 When a needed feature of an installed app is off, the install, update or switch-on turns it on in that app first and writes this to the system log. A reapply or reconcile never turns on a feature of another app, it stops and names the feature.
+    🛡️ An object of an app may point at or dock into only these: its own core or feature, the core of its bundle, what these name in `requires`, and system objects. The targets of its migrations follow the same rule. An install, an update or a switch-on stops with a line that says what to add to `requires`. A reapply or reconcile of a version that is already installed goes on and writes these lines as warnings.
+    ⏳ A run that needs an app which is busy with another run at the same moment stops before it writes anything and says to try again when that run is done. This holds also for a feature that is on by default.
+    🔌 An app can bring optional features. The install and update review list them with a checkbox each, say what each feature needs, show what the app itself needs (Requirements), and show what the run also switches on in other apps.
+    🔌 The page of an installed app with features has a Features tab. It shows the state of each feature, and its button switches on more features later, with the steps and the log of the run as in an install. Like an install, this needs the right to install apps.
+-   3a647fd: 🧹 A card in a form or a record page is left out when none of its places holds anything, for example the card of a feature that is switched off. A card whose fields are only hidden by a condition stays, and so does a card that shows "+N empty".
+    🧹 A group in the left menu without an entry to show is left out.
+    🔌 herp-app checks the key `feature` of an app migration when the app starts: a Feature hid that names a feature yml of the package, in the bundle of the migration. An operation that carries `feature` or writes a feature stops the start too. The check is `migrationFeatureProblems` in `herp-types/app`.
+    📖 The herp-app Readme explains features for app authors: the feature yml, the key `feature` on documents, docks and translations, how an install, an update and the app page choose features, and `feature` on app migrations.
+-   a0aa87c: 🛍️ New page Apps → Marketplace. It shows the apps herp offers, with icon, title and description in your language, and marks the ones that are installed. "Install" adds the app and opens the install wizard right away. Apps that are not on the marketplace are added with the dashed card "Add app manually" at the end, with their image path as before. "Add app" on the apps page now opens the marketplace, and above the apps list herp recommends the apps that are not installed yet. The tip "What are apps?" on the admin dashboard links to the marketplace. Installing needs a container runtime: without one the marketplace shows the apps without install and says why, and the recommendations and the tip's link are left out.
+    🛍️ New route `GET /api/apps/marketplace` (read permission of apps), with `canInstall` true when `containerRuntime.provider` is not `none`. The core reads the catalog from https://herp.app/marketplace/apps.json, a fixed address, keeps it for 15 minutes and uses the last good copy when herp.app does not answer. A catalog entry matches an app record by the app's name, or else by its image repository. herp-types has `IMarketplaceApp`, `IMarketplaceEntry`, `IMarketplaceList`, `readMarketplaceCatalog` and `localizedText`.
+-   13489d2: 🔍 An app can add an entry to the search palette (Cmd+K). While you type, it shows as "<entry>: <your text>". Choosing it opens the app's panel inside the palette, with a button back to the search. Close the palette and the panel keeps working; Cmd+K shows it again within 5 minutes. Later, Cmd+K opens an empty search with the row "Continue: …". A dot on the search field says the panel has something new.
+    🔍 Users see the palette entries of an app only when they may read that app (the right "List apps", which a role may limit to some apps).
+    🔍 `app.paletteEntry({ name, label, icon?, description?, entry, export? })` in herp-app sends the entry with the registration, like tasks and nodes. The core keeps it on the app record as a `paletteEntry` endpoint and refuses an entry path outside the app's UI root and two entries with one name. The SDK refuses a bad path already when the entry is declared.
+    🔍 New route `GET /api/apps/palette-entries` answers the entries of the installed apps the user may read, with the url of each panel bundle. herp-types has `IAppPaletteEntryEndpoint`, `IAppPaletteEntryConfiguration` and `IAppPaletteEntry`.
+    🔍 herp-widget has `PalettePanelProps`, the props of a panel: `question`, `appFetch(path, init?)` bound to the app, `notify()`, `close()`, `hide()` (closes the palette and keeps the panel) and `visible`. The web loads the panel with the loader of the app widgets.
+    🔍 A palette entry of an app may have a command. Type `/` to list the commands, `/ask` to open its panel, or `/ask some text` to ask at once (it is the first hit, so Enter runs it). While the search starts with `/`, the palette lists only commands.
+    🔍 The entries of apps are the first rows of a search (only a calculator result stays above), so Enter runs them. The chip "Apps" lists only them; it and the type chips exclude each other. A command may be typed in any case and in part: `/no text` lists every command it begins.
+    🔍 A panel can leave a row "Continue: …" for the browser tab. While the search is empty, the palette lists it at the top and opens the panel again with it.
+    🔍 `app.paletteEntry(...)` takes an optional `command`, a short lowercase word (`isValidPaletteCommand` in `herp-types/utils`: a letter, then letters, digits and `-`, at most 24). The SDK and the core refuse a bad one and one used twice by the same app; two apps may share one. `GET /api/apps/palette-entries` returns it.
+    🔍 `PalettePanelProps.setResume(label | null)` sets or removes the panel's row "Continue: <label>". The web keeps the labels for the tab in sessionStorage (`herp.palette.resume`, by entry id) and lists only those whose entry the user still gets. `question` is empty when the entry was chosen without text.
+    🔍 Palette sources and app entries are ordered by weight, higher lists higher: the source's `weight` (replaces `priority`, which listed lower numbers first) or an item's own `weight`. Built-ins: calculator 900, navigation 400, records 300. `app.paletteEntry(...)` takes an optional `weight`, a whole number from 0 to 800 (`isValidPaletteWeight` in `herp-types/utils`), 500 when empty; the SDK and the core refuse other values and the route returns it.
+    🔍 A panel's `close()` goes back to an empty search; the back button keeps the search. Both ask the sources again, so a "Continue" row is never stale. A hidden panel left for more than 5 minutes (counted from the last close of the palette) is unmounted on the next open the way the back button does it, and the search starts empty. The hits of the sources a search does not ask (slash mode) are dropped.
+    🔍 `PalettePanelProps` has `via` (`"search"`, `"command"` or `"resume"`: how the entry was chosen) and `openedAt` (when; a new value while the panel is mounted is a new request). The palette stamps each choice of an item with a panel; the host passes both on.
+    🔍 A palette source may set `emptyQuery` (it is asked for an empty search, the others are not) and `slashQuery` (while the search starts with `/`, only these sources are asked).
+    🔍 A palette source may set `prepare(ctx)`, called each time the palette opens. The app entries use it to read the entries ahead, so the first keystrokes show the app rows at once. The entries stay in react-query's cache for the life of the tab. After a failed read, no keystroke reads them again for a minute; the next opening of the palette does.
+    🔍 An arrow key pressed before the results are there keeps the first row chosen, so Enter runs it once the rows come.
+    🔍 herp-ui Dialog takes `keepMounted`, as in MUI: the closed content stays mounted and hidden.
+    🔍 The example app of herp-app (examples/simple*app) has a palette entry with a small panel written as a plain ES module.
+    🐛 A new registration replaces the stored endpoints of an app as a whole. Before, the endpoints were merged by position, so a field the new code left out (an icon, a timeout) stayed, and after a removed or moved endpoint one took fields of the endpoint that stood at its place before.
+    🔒 The bundle path of an app widget type and of a palette entry may only hold letters, digits, `.`, `*`, `-`and single slashes, with no`.`or`..`segment. An escaped`%2e%2e`, `?`and`#`are refused. The rule is`isValidWidgetEntry`in`herp-types/utils`.
+-   4a15d10: 🧩 The prefix and the suffix of a field can show data with pills, for example the code of the article a variant references. A pill of the record shows the same value in a form and in a display, and in a table every row shows its own.
+    🧩 The format of a serial field is edited with pills. Its context pills offer the fields of the record being created.
+    🧩 Context alias: a contract can name `fallbackKeys`. `contentValues` falls back to `formValues`, per scope and only on read, so an inner scope still wins. `useFieldAffixes(field)` resolves prefix and suffix in every input and display widget. The serial format key `record` has a contract.
+    🐛 The field settings and the preview of a default value no longer publish their values as `formValues` into the scope of the designer. The form designer gives its live entity fields through `LayoutEntityProvider`.
+-   13489d2: 🧭 The widgets "Field selector" and "Field selector (multiple)" have a new option "Field types" (`fieldTypes`). With it the list offers only fields of the named types, for example `string` and `reference`. Without it every field is offered, as before.
+    ⚠️ With "Allow typed paths" a typed path must start with one of the offered fields.
+    🧭 The widgets "Field selector" and "Field selector (multiple)" are system only now. The designer no longer offers them, and the api refuses to put them on a field. An app still uses them in the configuration it ships, and a field that has one keeps it.
+    🧩 `fieldOptionsOf(entity, fieldTypes?)` in `fieldSelectorPath.ts` reads the type from the field definition, or from the hid when the entity holds only the hid (`Field__string.<hex>`).
+-   13489d2: 🧭 The widget "Field selector (multiple)" has a new option "Allow typed paths" (`paths`). With it an admin can type a path into a field, for example `customer._label`, and enter it with Enter. It shows as a chip next to the picked fields. The option is off by default, so every existing widget works as before.
+    🛡️ A typed path is only taken when it starts with a field of the chosen entity and holds only letters, digits, `_` and `-` between the dots. The record keys `_label` and `_hid` are taken too, as a whole path. A path with a reserved name like `__proto__` or `constructor` is not taken. An entry that is not taken adds nothing.
+    🧩 `selectedKeysOf` in `fieldSelectorPath.ts` turns the picked options and typed values of the list into keys. The single "Field selector" is unchanged and still offers top-level fields only.
+-   1c94194: 🏷️ Reference widgets no longer have the setting "Label field". A referenced record shows its own label (the default reference label of its entity). The new setting "Label override" changes it with pills. The search of the picker looks in the fields of that label.
+    🏷️ Every reference widget type (reference, referenceBackwards, referenceMultiple) has the optional `labelTemplate` with pills. The reference display called it `template` before. A left over `labelField` or `template` in the configuration of a reference widget is dropped when it loads, so configurations rename `template` to `labelTemplate`. No widget configures a label field any more. `getLabel(item, maxLength?, labelField?)` and `getLabelKey(item, labelField?)` take one only from a caller. The order of a label is the widget's `labelTemplate`, then `_label`, then the local default.
+    🏷️ `useReferenceLabeller(template, types?)` is the one hook that labels referenced records, with `types` for a referenceMultiple. `useReferenceEntities(types)` reads the default reference label and the fields of the entities, `useEntityReferenceLabel` is gone. `useMergedDataContext(enabled)` does not listen to the context while `enabled` is false.
+-   96e148c: 🔢 A counter in a serial format can count per value. `{{index(productSku;4;scope:record:/product.code)}}` keeps one running number per product, so every product starts at 1. The scope names one or more record paths, separated by commas. Each combination of their values gets a counter of its own, named `productSku:<value>…`. A format without a scope counts as before.
+    🔢 A scoped counter takes the settings of its base name (`productSku.counter.yml`: start, period, kind). The Counters card on the System dashboard lists the scoped counters folded under their base name, and the counter picker offers only the base name.
+    🔢 A scope value is what the format prints for that path. When the format prints the path with a `defaultValue:`, a missing value counts as that default. Otherwise a missing scope value fails the create, and no number is drawn.
+    🔢 The configuration refuses a format whose counter cannot be picked: a `:` in a counter name, a scope that cannot be read, a scope with another context than `record:` in a serial field, and one counter with two different scopes in one format. A number field's counter default (kanban weights) takes no scope.
+    🧩 herp-expressions: `IndexExpression.scope` (`Array<{ contextKey, path }>`), parsed from and written back to the third parameter of `index`. `indexDrawKey(expression)` is the key the drawn value is handed in under in `indices`: the name, plus the scope for a scoped index. Also `parseIndexScope` and `indexScopeText`.
+    🧩 `ICounterInfo.scopes` (herp-types) lists the scoped counters of a base name in `GET /api/system/counters`. The `databaseScript` helpers have `counters.scopedName(base, values)` and `counters.resetScope(base)`, which sets the base counter and all its scoped counters to 0.
+-   a681616: 🕒 Every user can set an own time zone in the profile. Empty means the time zone of the tenant. Dates and times show in this zone everywhere in the app, no longer in the zone of the browser. A changed zone or language works right after saving the profile, without reloading the page.
+    🕒 The date field picks a day in the user's zone, and a changed day keeps the time of day of the stored value.
+    🕒 New internal package `herp-times`: the shared time core (zone rule with `UTC` as last fallback, `todayIn`, `dayBounds`, `toInstant`, `toLocal`, `formatInZone` with the date-fns patterns herp uses). It never reads the zone of the process or the browser.
+    🕒 herp-app: `const time = await app.time(tenant?)` gives the time functions with the tenant's zone already set. The app needs `Content__system__tenants: read` in its manifest.
+    🕒 herp-widget 1.5.0: `herp-times` is a shared module, and the runtime has `useDisplayTimeZone()`. A widget formats dates with both and never with the browser zone.
+-   ec4b680: 📅 New view type "Calendar". It shows records in a month, week, work week, day or agenda, from a date range field or from date fields. A narrow calendar opens in the agenda. Entries take the colour of a fixed accent or of their status.
+    🖱️ In the calendar an entry is dragged to another time or day and pulled at its edge to resize it. A click on a free slot, or a pull over more time, opens the create form in the sidebar rail with the time filled in.
+    🌍 An entry in another time zone keeps its zone when it is moved. Its tooltip shows the time in the person's zone and in its own zone.
+    🐛 A Cmd/Ctrl click on a calendar entry without an item action opens the record in a new tab.
+    📅 `viewType.calendar` (time as a block `{ range: { field } }` or `{ fields: { start, end, defaultDuration, allDay } }`, title template with pills, display, colour, background filter, editable, createAction, editForm, itemActions, modes, grid steps, visible hours). Field references are typed hids.
+    ✍️ Optimistic writes of views live in `views/writes/` (planner and calendar), and a pending write understands dateRange values. FormSection takes `onCreated`, and the new `RecordRailCreate` creates a record in the sidebar rail of a view.
+-   0a78a41: 📅 New field type "Date range": a start and an end, with time or all day, in a time zone. It is edited through a calendar button and shown as a short range text in the user's time zone.
+    🐛 A date-only field cuts a moment to its day in the tenant's time zone, no longer in the server's. Table columns of a measure sort by the amount.
+    📅 `dateRange` stores the local times and the zone as the truth (`startLocal`, `endLocal`, `timeZone`, `allDay`). The server derives `start`, `end` and `seriesEnd` for index and window queries. A value without a zone gets the zone of the record's tenant on every write path (content, config files, askUser forms, asset metadata).
+    🏢 `TenantService` gives the default tenant and the zone of a tenant (cached). Asset metadata now stores the built values of the declared fields.
+    🧩 herp-ui has a `DateRangeField` (range text + popover with all day, start, end, seconds and zone), the `dateRange` input widget is built on it.
+    🐛 Shared documents and version snapshots compare dates as ISO texts, so a date no longer makes one patch op per character.
+-   df7288b: 🕒 A date field can show and edit the time too. The date input widget has the option "with time" (and a minute step). The time shows and is written in the user's time zone.
+    🕒 herp-ui has `TimeField` and `DateTimePicker` (React Aria). Their values are plain local texts (`HH:mm`, `YYYY-MM-DDTHH:mm`), the caller converts with herp-times.
+-   a3ba11f: 🗓️ New view type "Planner". Cards are dragged onto days over several weeks, in an order inside each day, with a day sum per capacity against a limit (fixed or from records of another entity). Cards without a day wait in a backlog. A drop sets the day, the rank and the pin of the card in one save. The record opens in the sidebar rail like in the kanban.
+    🐛 The sidebar rail of the kanban saves only the fields the user changed. Before, a card moved on the board could get its old column back when the rail saved.
+    🗓️ `viewType.planner` (dateField, rankField, pinField, groupField, cardDisplay, editForm, itemActions, capacities with a limit block `{ value }` or `{ fromEntity }`, range, backlog). Field references are typed hids (`Field__dateOnly.<hex>`), the schema refuses another field type.
+    🔗 A context path can follow a reference: `{{context(formValues:/entity.fields)}}` reads the fields of the chosen entity (reference cache in the data context, loaded on demand). With it a reference widget can prefilter on records of an entity in the form.
+    🕒 `/users/info` gives the time zone of the request tenant, so a role without read right on tenants still gets the tenant zone. herp-times has day helpers (`addDays`, `dayOfWeek`, `daysBetween`, `startOfWeek`).
+    🔗 A field hid (`Field__<type>.<hex>`) loads by id through `/fields/:id`, so the reference widget shows a stored field without loading its whole option list.
+-   89c0f20: 🗑️ Workflows have a new setting "Cancellable". When it is on, the people who get a task of a run can cancel it, for example after they started the workflow by mistake. This cancels the whole run. Records the run already created stay. The setting applies to tasks created after the change. To cancel only at one step, keep using a button that leads to an End node.
+    🗑️ A task that may be cancelled shows "Cancel workflow" in its dialog. It asks first and then cancels the whole workflow.
+    🗑️ New route `POST /api/workflows/tasks/:taskId/cancel` for the assignees of a task. Tasks carry `cancellable` on the wire, copied from the workflow when the task is created. The admin's job cancel and the task cancel share `cancelJobRun`.
+-   13489d2: ✨ New input widget "Workflow trigger selector" for text fields of app configuration records. It is system only: the designer does not offer it, an app wires it in the configuration it ships. It offers the triggers of a workflow that have a key, and stores the key. The workflow comes from a reference field of the same form (option "Workflow reference field", default `workflow`). The option "Trigger source" picks manual (default), menu or mobile triggers.
+    🧭 The widget is locked until a workflow is chosen. It is not shown when the workflow has no trigger with a key and nothing is stored. A stored key the workflow no longer has stays visible, so it can be cleared.
+    🧩 `triggerOptionsOf(workflow, source)` in `workflowTriggerOptions.ts` reads the keys as the core does (`config.key`, trimmed). The widget type is `FieldWidgetType.6b0854b8f25980e1e2bb0c0a` (`stringWorkflowTriggerSelector`).
+
+### Patch Changes
+
+-   13489d2: 🧩 A display widget set on a list field is now used for every item type. Before, a list of strings, files or users always showed its built-in list widget and ignored the configured one. A list without a widget, or with the "Multiple Default Display" widget, looks as before.
+    🧩 When the app of a display widget on a list is stopped, removed or unknown, the list shows with its built-in list widget, for example the chips of a list of strings or the user list, and the notice above it.
+    🧩 `displayWidgetFor(field, widgetTypeHid)` in `displayWidgets/displayWidgetFor.ts` picks the display widget of a field. `FieldDisplay` uses it.
+-   a45190a: 🔄 A form takes over what a workflow writes to its record right after the save, for example a calculated price, as long as nothing was typed since. Before, it ignored every change of its record for five seconds after its own save.
+-   f6ff757: 🧩 The layout elements text, badge and message show nothing for a pill that has no value yet, like the prefix and suffix of a field. Before they showed the "Could not resolve" placeholder, and the raw template for an `error:` pill.
+    🐛 A pill that follows a record the user may not read, or that no longer exists, shows its default value. Before a prefix or suffix with such a pill stayed empty forever.
+    🧩 `useResolvedText(text)` resolves one text with pills and gives `{ text, loading }`. `useFieldAffixes` and the layout elements text, badge and message use it. The resolver names the context keys no scope publishes yet (`unpublishedKeys`) and the records it could not load (`failedReferences`, from `useReferenceLoader`). A text stops waiting for a failed record, a request still waits.
+-   13489d2: 🐛 A translated text keeps a value with `$&`, `$'` or `$$` in it as it is. Before, such a value (a question, a name) was mangled when it was put into the text.
+-   82a627c: 📝 A text over several lines shows its line breaks on pages and cards. In a table cell it is still held to two lines.
+-   13489d2: ✨ Widget API 1.6.0: `appFetch(appName, path, init?)` is a `fetch` against an app's own API (`/apps/<app>/api`). It sends the user's token, asks for a new one once on a 401 and returns the `Response` untouched. Use it for answers that arrive in pieces, like a server-sent event stream; `createAppApi` (axios) only hands out a complete answer.
+    A widget that must also run on an older host (widget API before 1.6.0) imports the namespace (`import * as herpWidget from "herp-widget"`) and checks `typeof herpWidget.appFetch === "function"` before it streams. A named import of `appFetch` keeps the bundle from loading on an older host.
+    A new spec pins that the core's app proxy passes an answer on piece by piece and keeps the stream headers.
+-   3e52184: ✨ Widget API 1.7.0: widget channels. `useContextChannel(namespace)` reads the entries of a namespaced key in the data context, `useSetContextChannel(namespace)` sets one entry or removes it with `null`. Widgets, also of different apps, share a passing state this way, for example "a price provider is computing". Inside a form the channel belongs to that form. It is never saved and never synced.
+    A widget that must also run on an older host imports the namespace (`import * as herpWidget from "herp-widget"`) and checks `typeof herpWidget.useContextChannel === "function"`.
+    🩹 A select or a menu inside a modal opens and takes a click again. Before, the modal pulled the focus back and closed it at once.
+    🔍 A test aid: with `herp.debugWidgets` set to "1" in the browser's local storage, every field placement of a layout gets a coloured frame naming the field and the widget it renders.
+-   Updated dependencies [3a647fd]
+-   Updated dependencies [a0aa87c]
+-   Updated dependencies [13489d2]
+-   Updated dependencies [21a928d]
+-   Updated dependencies [716faa0]
+-   Updated dependencies [96e148c]
+-   Updated dependencies [a681616]
+-   Updated dependencies [13489d2]
+-   Updated dependencies [13489d2]
+-   Updated dependencies [3e52184]
+-   Updated dependencies [36fde33]
+-   Updated dependencies [1c7de18]
+-   Updated dependencies [89c0f20]
+    -   herp-types@0.4.0
+    -   herp-widget@2.0.0
+    -   herp-ui@0.2.0
+    -   herp-expressions@0.2.0
+
 ## 0.15.0
 
 ### Minor Changes

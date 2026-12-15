@@ -4,8 +4,16 @@ import axios from "axios";
 import { signatureHeader } from "./auth.js";
 import type { IApiConnection, IPrincipalCredentials } from "./types.js";
 
+/**
+ * @file Client of herp's generic content, asset and asset type endpoints, signed with the end
+ * user's api key. Content lists larger than herp's cap per request are loaded page by page.
+ */
+
 /** Loose record values as returned by the generic content endpoints. */
 export type ApiRecord = Record<string, unknown>;
+
+/** The most records herp hands out per content list request (the cap of its content route). */
+export const HERP_PAGE_SIZE = 500;
 
 export interface IListResponse {
     data: Array<ApiRecord>;
@@ -64,19 +72,50 @@ export default class HerpApi {
 
     // ── Content ──────────────────────────────────────────────────────────
 
+    /**
+     * The records of an entity, up to `limit`, in the order of `sort` (herp's own order without
+     * it). herp hands out at most HERP_PAGE_SIZE records per request, so a larger limit is fetched
+     * page by page, every page with the same sort. A record that moved between two pages (changed
+     * while they load) is kept once. `length` is herp's count of all matching records.
+     */
     public async listContent(
         credentials: IPrincipalCredentials,
         bundle: string,
         entity: string,
-        args: { filter?: Record<string, unknown>; limit?: number; tenant?: string },
+        args: { filter?: Record<string, unknown>; sort?: Record<string, 1 | -1>; limit?: number; tenant?: string },
     ): Promise<IListResponse> {
-        const params: Array<string> = [];
-        if (args.limit !== undefined) params.push(`limit=${args.limit}`);
-        if (args.filter) params.push(`filter=${encodeURIComponent(JSON.stringify(args.filter))}`);
-        const query = params.length > 0 ? `?${params.join("&")}` : "";
+        const page = (limit: number | undefined, skip: number): Promise<IListResponse> => {
+            const params: Array<string> = [];
+            if (limit !== undefined) params.push(`limit=${limit}`);
+            if (skip > 0) params.push(`skip=${skip}`);
+            if (args.filter) params.push(`filter=${encodeURIComponent(JSON.stringify(args.filter))}`);
+            if (args.sort) params.push(`sort=${encodeURIComponent(JSON.stringify(args.sort))}`);
+            const query = params.length > 0 ? `?${params.join("&")}` : "";
+            const path = `/content/${encodeURIComponent(bundle)}/${encodeURIComponent(entity)}${query}`;
+            return this._json<IListResponse>(credentials, "get", path, undefined, args.tenant);
+        };
 
-        const path = `/content/${encodeURIComponent(bundle)}/${encodeURIComponent(entity)}${query}`;
-        return this._json<IListResponse>(credentials, "get", path, undefined, args.tenant);
+        if (args.limit === undefined) {
+            return page(undefined, 0);
+        }
+        const data: Array<ApiRecord> = [];
+        const seen = new Set<string>();
+        let skip = 0;
+        let length = 0;
+        while (skip < args.limit) {
+            const size = Math.min(HERP_PAGE_SIZE, args.limit - skip);
+            const response = await page(size, skip);
+            length = response.length;
+            for (const record of response.data) {
+                const hid = typeof record._hid === "string" ? record._hid : undefined;
+                if (hid && seen.has(hid)) continue;
+                if (hid) seen.add(hid);
+                data.push(record);
+            }
+            skip += response.data.length;
+            if (response.data.length < size || skip >= response.length) break;
+        }
+        return { data, length };
     }
 
     public async getContent(credentials: IPrincipalCredentials, bundle: string, entity: string, id: string, tenant?: string): Promise<ApiRecord> {

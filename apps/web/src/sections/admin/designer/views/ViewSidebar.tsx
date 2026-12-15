@@ -26,7 +26,7 @@ import styles from './ViewSidebar.module.css';
  * A view type can hide shared switches it has no use for (hiddenSharedSwitches), then the
  * default sort or the limit below them is hidden too.
  * The filter editors get the entity's content type with the bundle name. Built on herp-ui
- * (handover 10.10).
+ *.
  */
 
 const ALL_SWITCHES_CAPTION = 'Toggle the filter bar, sorting, pagination and bulk operations.';

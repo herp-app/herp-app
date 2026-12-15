@@ -1,0 +1,11 @@
+_hid: Feature.6b12a076454f702e5f6da15b
+type: feature
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: packaging
+label: Packaging
+description: A packaging unit and how an ordered quantity is rounded to it, on the variants.
+enabledByDefault: false
+requires:
+  - bundle: Bundle.6124a4aa8788c5b5028d333b
+    feature: Feature.6b12a076cf6972be86c1c73e
+    label: "Masterdata › Articles"

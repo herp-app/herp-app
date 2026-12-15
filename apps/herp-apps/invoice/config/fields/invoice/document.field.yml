@@ -1,0 +1,28 @@
+_hid: Field__document.6b190fe673514b7e0dd0aff9
+type: field
+fieldType: document
+bundle: Bundle.6b166fc79df068864b25f42b
+name: document
+label: Invoice document
+description: "The invoice as it is issued: dates, seller, buyer, references, payment terms, lines, charges, VAT breakdown and totals."
+optional: true
+fields:
+  serviceDate: Field__dateOnly.6b1670bd6212f1d4586c24bc
+  servicePeriodStart: Field__dateOnly.6b1670be3877a0a08c6e9d94
+  servicePeriodEnd: Field__dateOnly.6b1670be0eadbb7b1605c2ec
+  dueDate: Field__dateOnly.6b1670be6726ee11469ac2f4
+  customerOrderNumber: Field__string.6b1670bfa392a91ad82a0880
+  deliveryNoteNumbers: Field__string.6b1670bf99d602c405927fb5
+  precedingInvoice: Field__document.6b1670c0fb07cb5265203e2c
+  seller: Field__document.6b190fe56c2271d25e40fe0a
+  buyer: Field__document.6b1670bea1afcad27639017e
+  deliveryParty: Field__document.6b1670bf699387cd5dee694d
+  paymentTerms: Field__document.6b1670c264dcfc69c369e07d
+  currency: Field__string.6b1670c20f6e706a1c910da8
+  priceMode: Field__enumeration.6b1670c3e2b8024004a04157
+  introText: Field__string.6b1670c72b0a695ae81e3001
+  invoiceNote: Field__string.6b1670c8fbe52beb337db968
+  lines: Field__multiple.6b190fe61fc6112e712f3d52
+  charges: Field__multiple.6b1670c41ebd422a68a386e1
+  taxBreakdown: Field__multiple.6b1670c7dcea2882ec2759dd
+  totals: Field__document.6b190fe612c7e139da8fc7fb

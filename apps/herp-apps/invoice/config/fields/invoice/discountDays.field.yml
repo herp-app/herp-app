@@ -1,0 +1,9 @@
+_hid: Field__number.6b1670c1d4a63c8098e60b09
+type: field
+fieldType: number
+bundle: Bundle.6b166fc79df068864b25f42b
+name: discountDays
+label: Days
+optional: false
+options:
+  min: 0

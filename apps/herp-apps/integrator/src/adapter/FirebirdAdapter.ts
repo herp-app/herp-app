@@ -3,6 +3,11 @@ import type { ConnectionPool } from "node-firebird";
 import Fb from "node-firebird";
 import Adapter, { type AdapterCapabilities, type AdapterChangeEvent } from "./Adapter.js";
 
+/**
+ * @file The Firebird adapter: queries, BLOB reading, the HERPSYNC change feed (a poll hands each
+ * changed row on once, however many trigger rows it left) and the trigger install.
+ */
+
 type Update = { ID: number; FTABLE: string; FID: number; DONE: number };
 
 /**
@@ -174,10 +179,16 @@ export default class FirebirdAdapter extends Adapter {
         );
         if (!jobs || jobs.length === 0) return;
 
+        // A row changed several times since the last poll (created, saved, printed) is handed on
+        // once: its sync reads the newest state anyway.
+        const handed = new Set<string>();
         for (const job of jobs) {
             // Atomic claim — delete; if 0 rows affected someone else has it.
             await this._query(`DELETE FROM HERPSYNC WHERE ID = ?`, [job.ID], { silent: true });
             const table = job.FTABLE.trim();
+            const row = `${table}:${job.FID}`;
+            if (handed.has(row)) continue;
+            handed.add(row);
             const handlers = this.listeners.get(table) ?? [];
             for (const h of handlers) {
                 try {

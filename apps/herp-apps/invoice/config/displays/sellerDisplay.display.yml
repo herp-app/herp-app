@@ -1,0 +1,50 @@
+_hid: Display.6b167131bbe62bbe066e4b1e
+type: display
+bundle: Bundle.6b166fc79df068864b25f42b
+name: sellerDisplay
+label: Seller
+headerTitle: "{{context(contentValues:/title;defaultValue:-)}}"
+defaultLabelPlacement: left
+hideEmptyFields: true
+entity: Entity.69f0e00100000000000000b1
+layouts:
+  - layout: Layout.6affe724992187e33f949e59
+    visibilityGroups:
+      - name: editOnly
+        filter: '{"_hid":"","fields":{"ctx_presentation":{"$ne":"read"}}}'
+        members:
+          - fieldset-record
+    slots:
+      - slotId: general
+        _hid: Item.6b190fe5ce57bda6c358ec23
+        element:
+          field:
+            fieldReference: Field__string.69f0e00100000000000000a2
+      - slotId: general
+        _hid: Item.6b190fe623bca7bef569c321
+        element:
+          field:
+            fieldReference: Field__document.6b190fe56c2271d25e40fe0a
+        labelPlacement: top
+      - slotId: metadata
+        _hid: Item.6b167191fdc2dc63b8a70f60
+        element:
+          field:
+            fieldReference: Field__reference.6075957b7867c07d94d7c841
+      - slotId: metadata
+        _hid: Item.6b167191030452c0db7e685d
+        element:
+          field:
+            fieldReference: Field__date.6075958f7f15687dd627c75e
+      - slotId: metadata
+        _hid: Item.6b167191d66eb2cb49cc1ea4
+        element:
+          field:
+            fieldReference: Field__reference.607599f7fab2fd835017bd59
+      - slotId: metadata
+        _hid: Item.6b16719283be530715230340
+        element:
+          field:
+            fieldReference: Field__date.60759a42b274fe83b67b6671
+actions:
+  - Menu.6b167131b64645d47e9023c9

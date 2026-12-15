@@ -1,0 +1,16 @@
+_hid: FieldWidget.6a901d129af23ab79db24a6d
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a077a7a6cc90c1e87e74
+name: customerArticleInfoVariantReferenceInput
+label: Variant Reference Input (labeled)
+# Per-placement override for the shared variant field on the customer article
+# info form: the same as the default input of the variant field but WITHOUT
+# hideLabel, so the field renders with its label and fieldset frame here.
+# The shared default stays label-less for the order position form.
+widgetType: FieldWidgetType.61eeaa5692274c16cd0d386c
+configuration:
+  selectView: View.613b5c1aaf96e22f367d908c
+  createForm: Form.6124a85a758748d6ebe9fe83
+  editForm: Form.6124a85a758748d6ebe9fe83
+  display: Display.636d16339cd7de2110496f61

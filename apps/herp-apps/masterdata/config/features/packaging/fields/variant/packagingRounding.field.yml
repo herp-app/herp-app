@@ -1,0 +1,12 @@
+_hid: Field__enumeration.6aa547f1643e11ba6346dda0
+type: field
+fieldType: enumeration
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a076454f702e5f6da15b
+name: packagingRounding
+label: Packaging Rounding
+description: How an ordered quantity that is not a multiple of the packaging unit is handled.
+optional: true
+items:
+  roundUp: Round up to full packaging units
+  partial: Allow partial packaging units

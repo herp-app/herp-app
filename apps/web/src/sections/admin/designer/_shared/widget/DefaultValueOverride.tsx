@@ -15,8 +15,7 @@ import u from "../../../../../ui/layout/utils.module.css";
  * widget-config changes flow through `FieldPreview`'s own resetSignal path
  * — no parent-form remount needed when the chosen widget changes.
  *
- * @file Default value input of the field settings, shown in the field's own input widget (herp-ui,
- * handover 10.10).
+ * @file Default value input of the field settings, shown in the field's own input widget (herp-ui).
  */
 function DefaultValueOverride(props: IFieldsInputWidgetProps<unknown>) {
     const { value, onChange, field: settingsField } = props;

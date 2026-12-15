@@ -49,10 +49,12 @@ describe('MenuResolver: action.link and the Resolver\'s "server" gate', () => {
         await test.afterAll();
     });
 
+    // A view menu needs read on the view's records too, else the menu is not offered at all.
     function reader() {
         return test.createUser(ContentGenerator.users.user([
             ContentGenerator.users.permission('Menu', ['read']),
             ContentGenerator.users.permission('View', ['read']),
+            ContentGenerator.users.permission('Content__system__users', ['read']),
         ]));
     }
 

@@ -12,8 +12,9 @@ import FormService from "../system/forms/FormService.js";
 import type { IEntity } from "../system/entities/Entity.js";
 import type { IBundle } from "../system/bundles/Bundle.js";
 import type { IForm } from "../system/forms/Form.js";
+import type { IView } from "../system/views/View.js";
 import HerpId from "../system/utils/idProvider/IdProvider.js";
-import { allReferenceValuesToString } from "../system/utils/helper.js";
+import { allReferenceValuesToString, getHid } from "../system/utils/helper.js";
 import PermissionError from "../system/permissions/PermissionError.js";
 import systemDashboardConfiguration from "../system/coreUpdate/systemDashboardConfiguration.js";
 import { SYSTEM_MENU_HID } from "herp-types";
@@ -21,7 +22,8 @@ import type User from "../system/user/User.js";
 
 /**
  * @file Tests of the MenuResolver: listing and reading menus behind the Menu permission, hiding
- * menus whose link or form the user may not use, and creating, updating and deleting menus. The
+ * menus whose link, form or view records the user may not use (a group keeps its entries and only
+ * loses its link), and creating, updating and deleting menus. The
  * admin root menu follows the admin area switch (administrator or the `Special` flag
  * `ui, adminArea`), while the System manager menu keeps the `System` read permission.
  */
@@ -40,6 +42,15 @@ describe("Test MenuResolver", () => {
     let menu: IMenu;
     let form: IForm;
     let formMenu: IMenu;
+    // Menus that open a view on `entity`, in a bundle of their own so the counts of the other
+    // tests stay as they are.
+    let viewBundle: IBundle;
+    let view: IView;
+    let viewLeafMenu: IMenu;
+    let viewGroupMenu: IMenu;
+    let viewGroupEntry: IMenu;
+    let viewRouteMenu: IMenu;
+    let viewRouteChild: IMenu;
 
     beforeAll(async () => {
         bundle = ConfigurationGenerator.bundles.bundle({name: "myMenu"});
@@ -62,6 +73,43 @@ describe("Test MenuResolver", () => {
         test.addConfiguration(menu);
         test.addConfiguration(form);
         test.addConfiguration(formMenu);
+
+        viewBundle = ConfigurationGenerator.bundles.bundle({name: "myMenuViews"});
+        view = {
+            _hid: new HerpId("View").toString(),
+            type: "view",
+            name: "myMenuView",
+            bundle: bundle._hid.toString(),
+            label: "My Menu View",
+            entity: entity._hid.toString(),
+            // A table needs a column, else the view does not load. createdAt is on every entity.
+            viewType: { table: { columns: [{ sortable: true, field: "Field__date.6075958f7f15687dd627c75e" }] } },
+        } as unknown as IView;
+        const viewMenuOf = (name: string): IMenu => ConfigurationGenerator.menus.menu(view._hid.toString(), {bundle: viewBundle._hid.toString(), name});
+        const childOf = (parent: IMenu, name: string, hiddenInLeftSidebar?: boolean): IMenu => ({
+            _hid: new HerpId("Menu").toString(),
+            type: "menu",
+            bundle: viewBundle._hid.toString(),
+            label: name,
+            name,
+            parent: parent._hid.toString(),
+            action: {},
+            ...(hiddenInLeftSidebar ? { hiddenInLeftSidebar } : {}),
+        } as IMenu);
+        // A plain entry, a group with an entry of its own below it, and an entry whose only
+        // child is a hidden route menu (like the "show" of a list).
+        viewLeafMenu = viewMenuOf("viewLeaf");
+        viewGroupMenu = viewMenuOf("viewGroup");
+        viewGroupEntry = childOf(viewGroupMenu, "viewGroupEntry");
+        viewRouteMenu = viewMenuOf("viewRoute");
+        viewRouteChild = childOf(viewRouteMenu, "viewRouteChild", true);
+        test.addConfiguration(viewBundle);
+        test.addConfiguration(view);
+        test.addConfiguration(viewLeafMenu);
+        test.addConfiguration(viewGroupMenu);
+        test.addConfiguration(viewGroupEntry);
+        test.addConfiguration(viewRouteMenu);
+        test.addConfiguration(viewRouteChild);
 
         test.spy(SocketService.getInstance(), "getNamespace").mockImplementation(() => ({
             sendEvent: jest.fn(),
@@ -157,6 +205,55 @@ describe("Test MenuResolver", () => {
 
             expect(deniedMenus.data.find(m => m._hid?.toString() === formMenuHid)).toBeUndefined();
             expect(allowedMenus.data.find(m => m._hid?.toString() === formMenuHid)).toBeDefined();
+        });
+    });
+
+
+    describe("menus that open a view", () => {
+        // Both may read menus, views and entities. Only the reader may read the records behind
+        // the view, which the view read itself demands (ViewResolver.getViewById).
+        const createUserOf = (contentRead: boolean): User => test.createUser(ContentGenerator.users.user([
+            ContentGenerator.users.permission("Menu", ["read"]),
+            ContentGenerator.users.permission("View", ["read"]),
+            ContentGenerator.users.permission("Entity", ["read"]),
+            ...(contentRead ? [ContentGenerator.users.permission("Content", ["read"])] : []),
+        ]));
+        const listFor = async (user: User): Promise<Array<Partial<IMenu>>> =>
+            (await MenuResolver.getInstance().getMenus({user, filter: {fields: {bundle: {"$eq": viewBundle._hid.toString()}}}})).data;
+        const find = (menus: Array<Partial<IMenu>>, target: IMenu) => menus.find((m) => m._hid?.toString() === target._hid.toString());
+
+        it("offers a menu that opens a view only to a user who may read the view's records", async () => {
+            const reader = createUserOf(true);
+            const nonReader = createUserOf(false);
+
+            expect(find(await listFor(reader), viewLeafMenu)).toBeDefined();
+            expect(await MenuResolver.getInstance().getMenuById(viewLeafMenu._hid.toString(), reader)).toBeDefined();
+
+            expect(find(await listFor(nonReader), viewLeafMenu)).toBeUndefined();
+            expect(await MenuResolver.getInstance().getMenuById(viewLeafMenu._hid.toString(), nonReader)).toBeUndefined();
+        });
+
+        it("keeps a group whose own view the user may not read, without its link, so the entries below stay reachable", async () => {
+            const reader = createUserOf(true);
+            const nonReader = createUserOf(false);
+
+            expect(getHid(find(await listFor(reader), viewGroupMenu)?.action?.link)).toBe(view._hid.toString());
+
+            const menus = await listFor(nonReader);
+            const group = find(menus, viewGroupMenu);
+            expect(group).toBeDefined();
+            expect(group?.action?.link).toBeUndefined();
+            expect(find(menus, viewGroupEntry)).toBeDefined();
+
+            const byId = await MenuResolver.getInstance().getMenuById(viewGroupMenu._hid.toString(), nonReader);
+            expect(byId).toBeDefined();
+            expect(byId?.action?.link).toBeUndefined();
+        });
+
+        it("drops a menu whose only children are hidden route menus, like a list with its show menu", async () => {
+            const nonReader = createUserOf(false);
+            expect(find(await listFor(nonReader), viewRouteMenu)).toBeUndefined();
+            expect(await MenuResolver.getInstance().getMenuById(viewRouteMenu._hid.toString(), nonReader)).toBeUndefined();
         });
     });
 

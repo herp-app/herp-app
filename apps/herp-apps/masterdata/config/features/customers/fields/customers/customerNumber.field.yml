@@ -1,0 +1,18 @@
+_hid: Field__serial.6124a6668788c5b5028d39b3
+fieldType: serial
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a0766f38c5e88040e87a
+name: customerNumber
+type: field
+label: Customer Number
+index: true
+format: '{{index(customerNumber;5)}}'
+expressions:
+  mode: resolve
+  allowed:
+    - index
+    - date
+    - generate
+    - parentIndex
+    - text
+    - context

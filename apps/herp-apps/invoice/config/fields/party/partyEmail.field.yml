@@ -1,0 +1,7 @@
+_hid: Field__string.6b1670bc43c9812a89cac30a
+type: field
+fieldType: string
+bundle: Bundle.6b166fc79df068864b25f42b
+name: partyEmail
+label: Email
+optional: true

@@ -1,0 +1,10 @@
+fieldType: string
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a076cf6972be86c1c73e
+name: productCode
+type: field
+label: Code
+description: Short product abbreviation used in variant SKUs (e.g. ALU3).
+_hid: Field__string.6a8ffa660abed398b10b767a
+unique: false
+optional: true

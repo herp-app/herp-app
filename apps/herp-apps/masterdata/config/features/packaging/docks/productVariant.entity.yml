@@ -1,0 +1,9 @@
+# Adds the packaging fields to the variant of the articles feature.
+_hid: Entity.6124a5058788c5b5028d3391
+type: entity
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a076454f702e5f6da15b
+name: productVariant
+fields:
+  packagingUnit: Field__measure.6a8ff6ec0f7f8cb5e6425c9e
+  packagingRounding: Field__enumeration.6aa547f1643e11ba6346dda0

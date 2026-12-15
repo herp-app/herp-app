@@ -1,32 +1,45 @@
-import type { CalculatedBasis, Measure, PriceSource, PriceTier } from "../pricing/types.js";
+import type { LegacyPriceSource, Measure, PriceBasis, PriceSource } from "../pricing/types.js";
+
+export { cleanTiers } from "../pricing/tiers.js";
 
 /**
  * @file What the price widgets share: the labels of the price sources and how money, dates,
  * references and tiers are read and written out.
  */
 
-export const SOURCE_LABELS: Record<PriceSource, string> = {
-    calculated: "Calculated for this position",
+export const SOURCE_LABELS: Record<PriceSource | LegacyPriceSource, string> = {
+    provided: "Provided price",
     productTable: "Product price table",
-    productCalculated: "Product calculation (as stored at the product)",
     variantTable: "Variant price table",
-    variantCalculated: "Variant calculation (as stored at the variant)",
     customerProductTable: "Customer price table (product)",
     customerVariantTable: "Customer price table (variant)",
     manual: "Manual",
+    // Sources an older version froze: a frozen price keeps them.
+    calculated: "Calculated for this position",
+    variantCalculated: "Variant calculation (as stored at the variant)",
+    productCalculated: "Product calculation (as stored at the product)",
 };
 
-/** The label of a computed source by the level of its basis; the level's stored calculation says so. */
-export const BASIS_LABELS: Record<CalculatedBasis["level"], string> = {
+/** Where a provided price applies, by the level of its basis. */
+export const LEVEL_LABELS: Record<NonNullable<PriceBasis["level"]>, string> = {
+    position: "for this position",
+    variant: "for the variant",
+    product: "for the product",
+    calculation: "for this position",
+};
+
+/** How an older version called a frozen calculated source by the level of its basis. */
+const LEGACY_BASIS_LABELS: Record<NonNullable<PriceBasis["level"]>, string> = {
     position: "Position calculation",
     variant: "Variant calculation",
     product: "Product calculation",
     calculation: "Calculation",
 };
 
-/** What a source is called: a calculated price by its basis, everything else by its source. */
-export function sourceLabel(source: PriceSource, basis: CalculatedBasis | undefined): string {
-    if (source === "calculated" && basis) return BASIS_LABELS[basis.level] ?? SOURCE_LABELS.calculated;
+/** What a source is called: a provided price by its label, an older calculated one by its basis, everything else by its source. */
+export function sourceLabel(source: PriceSource | LegacyPriceSource, basis: PriceBasis | undefined, label?: string): string {
+    if (source === "provided" && label) return label;
+    if (source === "calculated" && basis?.level) return LEGACY_BASIS_LABELS[basis.level] ?? SOURCE_LABELS.calculated;
     return SOURCE_LABELS[source] ?? source;
 }
 
@@ -73,10 +86,3 @@ export function amountOf(value: unknown): number | undefined {
     return undefined;
 }
 
-/** Tiers ascending by quantity; entries without a quantity or price are dropped. */
-export function cleanTiers(tiers: ReadonlyArray<Partial<PriceTier> | null | undefined> | undefined): Array<PriceTier> {
-    return (tiers ?? [])
-        .filter((tier): tier is PriceTier => Boolean(tier) && typeof tier?.qty === "number" && tier.qty > 0 && amountOf(tier.price) !== undefined)
-        .map((tier) => ({ qty: tier.qty, price: tier.price }))
-        .sort((a, b) => a.qty - b.qty);
-}

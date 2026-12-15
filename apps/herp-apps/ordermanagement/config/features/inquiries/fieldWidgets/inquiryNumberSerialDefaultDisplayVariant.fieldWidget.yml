@@ -1,0 +1,10 @@
+_hid: FieldWidget.6a3050d34d3a960faf20b5fb
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: inquiryNumberSerialDefaultDisplayVariant
+label: Serial Default Display
+widgetType: FieldWidgetType.62790ecc1c7322aba64fa72c
+configuration:
+  displayLabel: disable
+  variant: caption

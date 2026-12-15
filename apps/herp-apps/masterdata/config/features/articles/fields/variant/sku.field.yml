@@ -1,0 +1,19 @@
+fieldType: serial
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a076cf6972be86c1c73e
+name: sku
+type: field
+label: SKU
+format: >-
+  {{context(record:/product.productType.code;defaultValue:)}}{{context(record:/product.code;defaultValue:X)}}{{index(productSku;5)}}
+_hid: Field__serial.6124a54b8788c5b5028d34a1
+index: true
+expressions:
+  mode: resolve
+  allowed:
+    - index
+    - date
+    - generate
+    - parentIndex
+    - text
+    - context

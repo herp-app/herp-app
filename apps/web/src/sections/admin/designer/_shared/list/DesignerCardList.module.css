@@ -1,5 +1,5 @@
 /**
- * @file Shared styles of the designers' admin lists (herp-ui, handover 10.10): a section per group,
+ * @file Shared styles of the designers' admin lists (herp-ui): a section per group,
  * a grid of cards at least `--card-min` wide (300px by default), a card as a native button (hover:
  * primary border and a shadow; locked: dimmed, not clickable, a lock in its top right corner), the
  * miniature box at the card's top and the dashed note of an empty group.

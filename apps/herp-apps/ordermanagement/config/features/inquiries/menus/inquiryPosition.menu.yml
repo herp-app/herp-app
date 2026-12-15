@@ -1,0 +1,43 @@
+---
+_hid: Menu.6aa7ed761770010a7f952785
+type: menu
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: show_inquiryPosition
+label: View
+icon: remove_red_eye
+parent: Menu.617947060afa0cb46c9e6eda
+hiddenInLeftSidebar: true
+tabLabel: '{{context(contentValues:/position;defaultValue:Inquiry Position)}}'
+action:
+  _hid: Field_block_619f681c87672b759323153f_display.6aa7ed77e4da4c7c1d6212ee
+  display: Display.6aa7ed755a05940eab374aac
+
+---
+_hid: Menu.6aa7ed76e492751ffdceede4
+type: menu
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: edit_inquiryPosition
+label: Edit
+icon: edit
+parent: Menu.617947060afa0cb46c9e6eda
+hiddenInLeftSidebar: true
+tabLabel: '{{context(formValues:/position;defaultValue:Inquiry Position)}}'
+action:
+  _hid: Field_block_619f681c87672b759323153f_edit.6aa7ed771ce8b783617971b1
+  edit: Form.6aa7ed752dc0d5719ef792ea
+
+---
+_hid: Menu.6aa7ed7722a7603e302c44db
+type: menu
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: delete_inquiryPosition
+label: Delete
+icon: delete
+parent: Menu.617947060afa0cb46c9e6eda
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_delete.6aa7ed77c0e4b261d42e53fe
+  delete: Entity.6aa7ed74bf0d5e6a3fdef3ed

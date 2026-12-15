@@ -8,7 +8,7 @@ import styles from './MenuDesignerBottomBar.module.css';
 
 /**
  * @file Bottom bar of the menu designer: add menu, action or persona (kit Chips), and the shared
- * delete drop zone. Built on herp-ui (handover 10.10).
+ * delete drop zone. Built on herp-ui.
  */
 
 export default function MenuDesignerBottomBar() {

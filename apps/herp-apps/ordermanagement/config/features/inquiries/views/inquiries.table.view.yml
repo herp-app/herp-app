@@ -1,0 +1,76 @@
+---
+_hid: View.6179473a394ad3b49c94745b
+type: view
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: inquiries
+label: Inquiries List
+viewType:
+  table:
+    columns:
+      - sortable: true
+        field: Field__serial.61792205607b10a8d650aae8
+      - sortable: true
+        field: Field__string.6278e9e7577d524aeb1675f8
+      - sortable: true
+        field: Field__enumeration.61791759d8c671a41f0c0e27
+      - sortable: true
+        field: Field__block.61f7fce3db983375bd8a4a68
+      - sortable: true
+        field: Field__date.6075958f7f15687dd627c75e
+      - sortable: true
+        field: Field__reference.607599f7fab2fd835017bd59
+      - sortable: true
+        field: Field__date.60759a42b274fe83b67b6671
+    rowActions:
+      - Menu.6a393ba4427d0a7bb6e5280a
+      - Menu.617947fc391924b551dbd329
+      - Menu.61f01c8a014a212deed3e53a
+entity: Entity.61792222015f7da911f94c6e
+actions:
+  - Menu.617947060afa0cb46c9e6eda
+  - Menu.617947a7362360b4eb974f72
+
+---
+_hid: Menu.617947a7362360b4eb974f72
+type: menu
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: add_inquiry
+label: Add
+icon: add
+parent: Menu.617947060afa0cb46c9e6eda
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.69c107017019a454cd527f84
+  link: Form.61792275551f66a953a81078
+
+---
+_hid: Menu.617947fc391924b551dbd329
+type: menu
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: edit_inquiry
+label: Edit
+icon: edit
+parent: Menu.617947060afa0cb46c9e6eda
+hiddenInLeftSidebar: true
+tabLabel: >-
+  {{context(formValues:/inquiryNumber;defaultValue:Inquiry)}}
+action:
+  _hid: Field_block_619f681c87672b759323153f_edit.69c107017019a454cd527fb5
+  edit: Form.61792275551f66a953a81078
+
+---
+_hid: Menu.61f01c8a014a212deed3e53a
+type: menu
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: delete_inquiry
+label: Delete
+icon: delete
+parent: Menu.617947060afa0cb46c9e6eda
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_delete.69c107017019a454cd527fe6
+  delete: Entity.61792222015f7da911f94c6e

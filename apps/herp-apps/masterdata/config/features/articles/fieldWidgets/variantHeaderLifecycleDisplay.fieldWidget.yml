@@ -1,0 +1,11 @@
+_hid: FieldWidget.6ae8865432907dfc3c71f287
+type: fieldWidget
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a076cf6972be86c1c73e
+name: variantHeaderLifecycleDisplay
+label: Variant Header Lifecycle
+# The lifecycle under the title of the variant page as a status chip in the item's colour, without a label.
+widgetType: FieldWidgetType.6af1d5afd88eb8163fd585f6
+configuration:
+  _hid: .6ae8869c35b101ad9ab7fad0
+  displayLabel: disable

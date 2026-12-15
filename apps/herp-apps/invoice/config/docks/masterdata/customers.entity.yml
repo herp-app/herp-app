@@ -1,0 +1,7 @@
+_hid: Entity.6124b609efc4eedce5fe3aa1
+type: entity
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: customers
+fields:
+  invoiceEmail: Field__string.6b18272293493adb4b53750c
+  buyerReference: Field__string.6b1673093b7d5985b4b20fda

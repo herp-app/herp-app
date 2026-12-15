@@ -1,0 +1,7 @@
+_hid: Field__dateOnly.6b1670be3877a0a08c6e9d94
+type: field
+fieldType: dateOnly
+bundle: Bundle.6b166fc79df068864b25f42b
+name: servicePeriodStart
+label: Service period from
+optional: true

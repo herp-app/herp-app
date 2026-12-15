@@ -1,0 +1,7 @@
+_hid: Field__string.6b1670bf99d602c405927fb5
+type: field
+fieldType: string
+bundle: Bundle.6b166fc79df068864b25f42b
+name: deliveryNoteNumbers
+label: Delivery notes
+optional: true

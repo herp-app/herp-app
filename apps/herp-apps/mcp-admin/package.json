@@ -1,6 +1,6 @@
 {
     "name": "herp-app-mcp-admin",
-    "version": "1.0.0",
+    "version": "1.0.2",
     "description": "Lets an administrator read and build herp configuration from an MCP client.",
     "main": "build/index.js",
     "type": "module",

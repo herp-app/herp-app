@@ -1,0 +1,25 @@
+---
+fieldType: string
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a0776092132a80f3ed3e
+label: 8D - Conclusion
+name: 8dConclusion
+type: field
+optional: true
+options: {}
+_hid: Field__string.65d4643f2b62b05a5499d3d4
+defaultInputWidget: FieldWidget.65d464468f02f62c003b5944
+description: Exchange lessons learned in the team.
+
+---
+_hid: FieldWidget.65d464468f02f62c003b5944
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a0776092132a80f3ed3e
+name: 8dComplaintConclusionMultiLineWidget
+label: Conclusion Multiline
+forField: Field__string.65d4643f2b62b05a5499d3d4
+widgetType: FieldWidgetType.61b9e2a62bc24cb4aa9440e7
+configuration:
+  autoResize: true
+  minRows: 2

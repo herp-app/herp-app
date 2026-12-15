@@ -1,0 +1,8 @@
+_hid: Field__string.6b1670d14611ce6135b33cba
+type: field
+fieldType: string
+bundle: Bundle.6b166fc79df068864b25f42b
+name: sepaCreditorId
+label: SEPA creditor id
+description: Needed for invoices paid by SEPA direct debit (BT-90).
+optional: true

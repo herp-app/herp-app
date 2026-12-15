@@ -1,0 +1,17 @@
+# App-provided widget type: the web app loads the component from this app's bundle (see
+# packages/herp-widget). It edits the folder tree of the WebDAV app, as a tree or as JSON, and stores
+# it as the JSON text of the mount list. The app setting "Folders" (manifest.yml) uses it through the
+# widget instance in config/fieldWidgets/.
+_hid: FieldWidgetType.6b1914c14b87d03fb9b7b3d1
+type: fieldWidgetType
+bundle: Bundle.6b1914c192451faa57fbeec3
+name: mountTree
+label: WebDAV folder tree
+description: "Edits the folder tree of the WebDAV app as a tree or as JSON; the value is the JSON text of the folder list."
+widgetType: input
+forFieldsOf: Field__string
+frame: card
+source:
+  app: App.be3307c7faf48fa523cd10b1
+  entry: widgets/widgets.js
+  export: mountTreeInput

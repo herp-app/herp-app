@@ -6,6 +6,30 @@ import HashTable from "../sync/HashTable.js";
 import { InMemoryHerpClient } from "../sync/InMemoryHerpClient.js";
 import { ValueFunctions } from "../transformers/valueFnc.js";
 
+/**
+ * @file Unit tests of AdapterTable against an in-memory adapter and herp client: row sync, conflicts,
+ * dry runs and the child-table aggregation (nested target path and parentValues included).
+ */
+
+/** An in-memory herp that answers after a few milliseconds, like the real api over HTTP. */
+class SlowHerpClient extends InMemoryHerpClient {
+    private async _later(): Promise<void> {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    override async list(...args: Parameters<InMemoryHerpClient["list"]>): ReturnType<InMemoryHerpClient["list"]> {
+        await this._later();
+        return super.list(...args);
+    }
+    override async create(...args: Parameters<InMemoryHerpClient["create"]>): ReturnType<InMemoryHerpClient["create"]> {
+        await this._later();
+        return super.create(...args);
+    }
+    override async update(...args: Parameters<InMemoryHerpClient["update"]>): ReturnType<InMemoryHerpClient["update"]> {
+        await this._later();
+        return super.update(...args);
+    }
+}
+
 function buildHashTable(): HashTable {
     return new HashTable({ dialect: "sqlite", storage: ":memory:", logging: false } as any);
 }
@@ -218,6 +242,24 @@ describe("AdapterTable.syncAllToHerpStart", () => {
         const docs = herp.all("masterdata", "things");
         expect(docs).toHaveLength(1);
         expect(docs[0].values.name).toBe("second");
+    });
+
+    it("creates one record when a new row reports several changes at once", async () => {
+        const adapter = new InMemoryAdapter();
+        const herp = new SlowHerpClient();
+        const table = new AdapterTable(baseDefinition, adapter, herp, hashTable, ValueFunctions.fromObject({}));
+        await table.init();
+
+        // A new AvERP record: created, then saved and printed — three trigger rows in one poll.
+        adapter.seed("THINGS", [{ ID: 7, NAME: "printed", QTY: 1 }]);
+        adapter.emit("THINGS", "7");
+        adapter.emit("THINGS", "7");
+        adapter.emit("THINGS", "7");
+        await table.drainPendingChanges();
+
+        const docs = herp.all("masterdata", "things");
+        expect(docs).toHaveLength(1);
+        expect(docs[0].values.name).toBe("printed");
     });
 });
 
@@ -898,6 +940,33 @@ describe("AdapterTable child-table aggregation", () => {
         expect(herp.all("masterdata", "products")[0].values.fixedPrices).toEqual([
             { minQty: 1, price: 5 },
         ]);
+        await table.dispose();
+    });
+
+    it("writes into a nested path, sets aggregate.parentValues and keeps the rest of the parent document", async () => {
+        const definition: ISyncTable = JSON.parse(JSON.stringify(tierDefinition)) as ISyncTable;
+        definition.sync.toHerp!.keys.herpField = "priceTable.tiers";
+        definition.sync.toHerp!.aggregate!.parentValues = { "priceTable.origin": "imported" };
+
+        const adapter = new InMemoryAdapter();
+        adapter.seed("TIERS", [{ ID: 1, ARTICLE_KEY: "A", MIN_QTY: 1, PRICE: 5 }]);
+        wireByGroup(adapter);
+        const herp = new InMemoryHerpClient([
+            {
+                bundle: "masterdata",
+                entity: "products",
+                values: { sku: "A", priceTable: { origin: "manual", tiers: [{ minQty: 1, price: 9 }], deviationPercent: -10 } },
+            },
+        ]);
+        const table = new AdapterTable(definition, adapter, herp, hashTable, ValueFunctions.fromObject({}));
+        await table.init();
+
+        await table.syncAllToHerpStart();
+        expect(herp.all("masterdata", "products")[0].values.priceTable).toEqual({
+            origin: "imported",
+            tiers: [{ minQty: 1, price: 5 }],
+            deviationPercent: -10,
+        });
         await table.dispose();
     });
 });

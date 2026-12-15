@@ -3,7 +3,7 @@ import { useDashboardPreview, useDashboardPreviewActions } from './DashboardPrev
 
 /**
  * @file Header toggle for the DashboardDesigner: structure ↔ preview (the shared kit
- * `PreviewModeToggle`, handover 10.10).
+ * `PreviewModeToggle`).
  *
  * No content picker — see `DashboardPreviewContext` for the rationale
  * (dashboards aren't bound to a record; each Display element fetches

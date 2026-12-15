@@ -1,15 +1,16 @@
 # What this app is. Read by herp-app at startup and by anyone opening the file.
 name: webdav
 label: WebDAV Access
-description: Serves herp content as a mountable WebDAV filesystem — folder trees are declared in the app configuration, files are Assets.
+description: Your herp records as a network drive. Records become folders, files stay assets in herp, and every user works with their own rights.
 
 # Identity the core registers the app under.
 hid: App.be3307c7faf48fa523cd10b1
-# No bundle of its own — runs on the shared system bundle.
+# Runs on the shared system bundle. The folder editor and the German texts ship in the app's own
+# bundle `webdav` (config/).
 bundle: Bundle.60225c7f7b6d3248e45a5f00
 
 # The version the core compares against what is installed: it decides whether an update is pending.
-version: 1.0.8
+version: 1.1.1
 
 # Ports this app needs reachable from outside herp. Asking, not taking: nothing is published until
 # the operator maps it, and they decide the host port and the interface.
@@ -17,3 +18,74 @@ ingress:
   - port: 7100
     label: WebDAV endpoint
     description: What a file manager mounts — Finder, Explorer or davfs2 connect to this port with a herp app password. Without it the app runs, but nothing can mount it.
+
+# What an admin sets in herp on the app's page (Settings). The app reads them when it is ready and
+# again each time they are saved, without a restart. "Folders" is the JSON text of the folder list;
+# its widget (config/fieldWidgets/) edits it as a tree or as JSON. The default folders are used as
+# they are, so `paths` is left out.
+settings:
+  fields:
+    mounts:
+      fieldType: string
+      label: Folders
+      description: The folder tree file managers see. Build it as a tree, or paste the JSON of the folders.
+      optional: true
+      defaultInputWidget: FieldWidget.6b1914c109ecac90dc1abc32
+    listLimit:
+      fieldType: number
+      label: Records per folder
+      description: The most records one folder lists, since WebDAV has no pages. A folder can set its own limit. Empty means 200.
+      optional: true
+      options:
+        min: 1
+    listCacheTtlMs:
+      fieldType: number
+      label: Listing cache (ms)
+      description: How long the app reuses a folder listing, because file managers ask for the same folder many times in a row. Empty means 1500, 0 switches it off.
+      optional: true
+      options:
+        min: 0
+    traceRequests:
+      fieldType: boolean
+      label: Log every request
+      description: Writes every WebDAV request with its answer to the app's log, to find out why a file manager gives up. Leave it off otherwise.
+      optional: true
+    notifications:
+      fieldType: document
+      label: Failure messages
+      description: File managers hide why a request failed, so the app tells the user in the bell and the admin in the system log.
+      optional: true
+      fields:
+        enabled:
+          fieldType: boolean
+          label: Send failure messages
+          optional: true
+          defaultValue: true
+        log:
+          fieldType: boolean
+          label: Also write warnings and errors to the system log
+          optional: true
+          defaultValue: true
+        minSeverity:
+          fieldType: enumeration
+          label: Lowest severity in the bell
+          description: Empty means info, so the user hears about every failure.
+          optional: true
+          items:
+            info: Info
+            warning: Warning
+            error: Error
+        throttleMs:
+          fieldType: number
+          label: Quiet time per failure (ms)
+          description: The same failure of the same user on the same path is reported once in this time. Empty means 60000.
+          optional: true
+          options:
+            min: 0
+        maxPerMinute:
+          fieldType: number
+          label: Messages per user and minute
+          description: Empty means 10.
+          optional: true
+          options:
+            min: 1

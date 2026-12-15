@@ -46,7 +46,7 @@ import styles from './MenuDesigner.module.css';
 
 /**
  * @file Menu designer: personas and their menu trees with drag-and-drop, edit sidebars and save.
- * The frame, drag preview and drop line are on herp-ui (handover 10.10).
+ * The frame, drag preview and drop line are on herp-ui.
  */
 
 type Props = {

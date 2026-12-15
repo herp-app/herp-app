@@ -1,0 +1,31 @@
+_hid: View.6afc8fe9304fb50ffb1f3d88
+type: view
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: inquiryPositionsOfInquiry
+label: Positions of an inquiry
+description: The positions of one inquiry as a table, for the inquiry page (designer, 2026-11-17)
+viewType:
+  table:
+    columns:
+      - sortable: false
+        field: Field__string.61794bacf9a6d6b7ed12d58c
+      - sortable: false
+        field: Field__enumeration.6a3a5cd1b4d97a00776177f7
+      - sortable: false
+        field: Field__reference.6a89421a37d47d1c2fc0b217
+      - sortable: false
+        field: Field__reference.61794c0201d384b838f98f6b
+      - sortable: false
+        field: Field__measure.61794c426f3b73b862d8a553
+    # A double click on a row edits the position.
+    rowActions:
+      - Menu.6aa7ed76e492751ffdceede4
+    settings:
+      disableFilter: true
+      disableSorting: true
+      disablePagination: true
+      disableBulkOperations: true
+entity: Entity.6aa7ed74bf0d5e6a3fdef3ed
+defaultSort: '{"position":1}'
+defaultLimit: 200

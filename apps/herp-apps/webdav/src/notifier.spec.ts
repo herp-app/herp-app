@@ -2,6 +2,11 @@ import Notifier from "./notifier.js";
 import type HerpApi from "./herpApi.js";
 import type { IPrincipalCredentials } from "./types.js";
 
+/**
+ * @file Specs of the notifier: which failures reach the bell and the system log, the throttle and
+ * the per-minute ceiling, and new settings taken while the app runs.
+ */
+
 const CREDS: IPrincipalCredentials = { keyId: "660d1a0fefbaa42b368316dc", secret: "s" };
 const noopLog = { info: () => undefined, warn: () => undefined, error: () => undefined };
 
@@ -26,6 +31,22 @@ const flush = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 const misconfig = { method: "PUT", path: "Kunden/ACME/Druckdateien/x.pdf", status: 400, reason: 'must be an array for field [customerFiles]' };
 
 describe("Notifier", () => {
+    it("takes new settings while it runs", async () => {
+        const { api, bell, log } = fakeApi();
+        const notifier = new Notifier(api, noopLog);
+
+        notifier.configure({ enabled: false });
+        notifier.report(CREDS, misconfig);
+        await flush();
+        expect(bell).toHaveLength(0);
+
+        notifier.configure({ log: false });
+        notifier.report(CREDS, misconfig);
+        await flush();
+        expect(bell).toHaveLength(1);
+        expect(log).toHaveLength(0);
+    });
+
     it("fires the bell AND the admin log for a warning+/error case", async () => {
         const { api, bell, log } = fakeApi();
         new Notifier(api, noopLog).report(CREDS, misconfig);

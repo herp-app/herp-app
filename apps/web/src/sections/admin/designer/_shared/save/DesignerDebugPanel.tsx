@@ -8,7 +8,7 @@ import styles from './DesignerDebugPanel.module.css';
 
 /**
  * @file Dev-only debug panel for DesignerSave. It shows the pending changes,
- * the save plan and tempHid references that no create covers. Built on herp-ui (handover 10.10).
+ * the save plan and tempHid references that no create covers. Built on herp-ui.
  */
 
 /**

@@ -1,0 +1,15 @@
+_hid: Timeline.6b009fbe6c11ea0ab358edec
+type: timeline
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a077a7a6cc90c1e87e74
+name: timelineCustomerArticleInfo
+label: Customer Article Info
+description: Changes and comments of a customer article info
+pageSize: 50
+collapseThreshold: 4
+collapseVisibleBefore: 1
+collapseVisibleAfter: 1
+target: Entity.6a8ff8f6dc41d228f4326796
+sources:
+  versions: true
+  comments: true

@@ -1,0 +1,38 @@
+_hid: Display.6a9fdd98982bf918e2657fd0
+type: display
+bundle: Bundle.6124a4aa8788c5b5028d333b
+feature: Feature.6b12a076cf6972be86c1c73e
+name: taxDisplay
+label: Tax Class
+description: A tax class
+headerTitle: >-
+  {{translate(eyJ0ZXh0IjoiVGF4IENsYXNzIiwicmVwbGFjZXIiOnt9fQ\=\=)}}:
+  {{context(contentValues:/name;defaultValue:-)}}
+defaultLabelPlacement: left
+hideEmptyFields: true
+entity: Entity.6374c13aa6f7431dcf9bfd9e
+layouts:
+  - layout: Layout.6affe724992187e33f949e59
+    slots:
+      - slotId: general
+        _hid: Item.6aff1259b92193ca379c9bad
+        element:
+          field:
+            fieldReference: Field__string.6374c147090fd03351d26383
+      - slotId: general
+        _hid: Item.6aff1259b92193ca379c9bae
+        element:
+          field:
+            fieldReference: Field__string.6a9fed5fa13173b35e6692ea
+      - slotId: timeline
+        _hid: Item.6affe725739460119fd04025
+        element:
+          timeline:
+            timelineReference: Timeline.6affe724cb8d9c3a1d6d7681
+    visibilityGroups:
+      - name: editOnly
+        filter: '{"_hid":"","fields":{"ctx_presentation":{"$ne":"read"}}}'
+        members:
+          - fieldset-record
+actions:
+  - Menu.6374c479ede3e5b36cec23d3

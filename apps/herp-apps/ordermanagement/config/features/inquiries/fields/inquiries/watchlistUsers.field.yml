@@ -1,0 +1,34 @@
+---
+_hid: Field__multiple.627a1b7d38b056daf92f3d15
+type: field
+fieldType: multiple
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: watchlistUser
+label: Watching
+defaultDisplayWidget: FieldWidget.627a2881dd376048f680a395
+items: Field__reference.627a1ba16a10d28b442b4c34
+optional: true
+
+---
+_hid: Field__reference.627a1ba16a10d28b442b4c34
+type: field
+fieldType: reference
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: watchingUser
+label: User
+reference:
+  type: Content__system__users
+
+---
+_hid: FieldWidget.627a2881dd376048f680a395
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: watchlistUserDisplay
+label: Reference Users Display
+forField: Field__multiple.627a1b7d38b056daf92f3d15
+widgetType: FieldWidgetType.627a29a49352b91ce12e6258
+configuration:
+  maxAvatars: 5

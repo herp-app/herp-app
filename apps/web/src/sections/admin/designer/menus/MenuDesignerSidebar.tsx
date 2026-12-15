@@ -10,7 +10,7 @@ import styles from './MenuDesignerSidebar.module.css';
 
 /**
  * @file Right sidebar of the menu designer: undo / redo, then the settings of the selected menu item
- * or persona, or a hint when nothing is selected. Built on herp-ui (handover 10.10).
+ * or persona, or a hint when nothing is selected. Built on herp-ui.
  */
 
 export default function MenuDesignerSidebar() {

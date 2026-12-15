@@ -1,5 +1,5 @@
 /**
- * @file Styles of the save dialogs' shared body (herp-ui, handover 10.10): the success note, the two
+ * @file Styles of the save dialogs' shared body (herp-ui): the success note, the two
  * columns (groups at least 200px, the log twice as wide), a group row by state (done: success tint;
  * error: error border; running: info icon; pending: disabled icon), the overall bar and the log stream
  * in a monospace caption size, its lines coloured by kind.

@@ -1,7 +1,7 @@
 import type { FieldPath, IForm, ISchema, IValues } from "herp-types";
 import type { FormActionRef } from "../../components/forms/FormAction";
 import Axios from "axios";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Form from "../../components/forms/Form";
 import { FormValidationModes } from "herp-types";
 import Config from "../../Config";
@@ -33,6 +33,7 @@ import { recordCapabilities, useReadOnlyFields } from "../../components/forms/re
 import { PageAreaTargetProvider, usePageHostTargets } from "../../ui/section/PageAreaTargetContext";
 import { useEmbeddedSection } from "../../ui/section/EmbeddedSection";
 import { refetchSettled } from "../../utils/refetchSettled";
+import { createSaveEchoGuard, type SaveEchoGuard } from "./saveEcho";
 import outer from "../../ui/spacing/outerSpacing.module.css";
 
 /**
@@ -41,7 +42,8 @@ import outer from "../../ui/spacing/outerSpacing.module.css";
  * user may not update in its current state is greyed out). Embedded in another page (a list +
  * detail pane) it leaves "Save & Back" out — back would leave that page. The reload after a save
  * waits for a fetch that really finished, also when a live refresh cancels it, so the form re-seeds
- * from the saved values. A save goes to the bundle name of the entity (`contentPathOf`), so the
+ * from the saved values. The first update event after a save is the form's own echo; a further one
+ * is a write that followed the save (a workflow), taken over when nothing was typed since. A save goes to the bundle name of the entity (`contentPathOf`), so the
  * page shows the form once that name is known. The page header offers the layout's page areas
  * their targets (header media and meta), and the layout's sidebar rail sits right of the whole
  * page; all disabled together with the form when the record may not be updated. The save buttons
@@ -50,7 +52,9 @@ import outer from "../../ui/spacing/outerSpacing.module.css";
  * and `onCreated` to take the new record of a create itself (then the form does not switch to the
  * record and the tab is not promoted to its edit). `onCreatedUnreadable` tells a host about a create
  * whose record the user may not read. An empty contentId in the own scope means "no record": a host
- * that shows a create form inside a record page hides that record with it. The prefill is checked
+ * that shows a create form inside a record page hides that record with it. A create form whose host
+ * set none publishes `contentId` without a value itself, so an element of its layout filtered by the
+ * record waits without a configuration warning, and an outer record stays out. The prefill is checked
  * field by field, so one refused value drops only itself.
  */
 
@@ -160,11 +164,25 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
     // under the bundle hid.
     const contentPath = useMemo(() => contentPathOf(configuration?.entity, nameOf), [configuration?.entity, nameOf]);
 
-    const [, setContentId] = useDataContextSet<{contentId: string}>("contentId");
+    const [, setContentId] = useDataContextSet<{contentId?: string}>("contentId");
+    // A create form has no record. Its own scope then publishes `contentId` without a value, unless
+    // the host set one (the create rail of a calendar). An element filtered by the record (a view
+    // placed in the form) waits, and that wait is no configuration mistake (useContextRequestGate).
+    // The `contentId` of an outer scope (the root follows the focused tab of a split) stays out.
+    const ownHasContentId = useOwnDataContextById("contentId") !== undefined;
+    useEffect(() => {
+        if (contentId || ownHasContentId) return;
+        setContentId({});
+    }, [contentId, ownHasContentId, setContentId]);
     const [saving, setSaving] = useState(false);
     const [resetSignal, setResetSignal] = useState(0);
     const [isOutOfSync, setIsOutOfSync] = useState(false);
-    const justSavedRef = useRef(false);
+    // Tells the echo of this form's own save from a write that followed it (see saveEcho.ts).
+    const saveEchoRef = useRef<SaveEchoGuard | null>(null);
+    if (!saveEchoRef.current) saveEchoRef.current = createSaveEchoGuard();
+    const saveEcho = saveEchoRef.current;
+    // The reload the form starts after its own save. A write that follows the save waits for it.
+    const ownReloadRef = useRef<Promise<void> | null>(null);
     // Set while a "Save & Back" is in flight: its create-branch must NOT
     // promote the tab to edit (that would push the create form into the tab's
     // backHistory, so the following back would return to the empty create
@@ -211,10 +229,21 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
 
 
     // Show a reload prompt when the server signals an external update on this contentId.
-    // Suppress own echo for a short window after a local save so the sender doesn't see it twice.
+    // The first update after a save of this form is its own echo, so the sender doesn't see it twice.
     useSystemEvents(["content"], ["update"], (updateEvent) => {
         if (!updateEvent || updateEvent.payload?.content !== contentId) return;
-        if (justSavedRef.current) return;
+        const echo = saveEcho.take();
+        if (echo === "own") return;
+        if (echo === "followUp") {
+            // A write that followed the save: a workflow the save started (a calculation, a price)
+            // wrote the record. The form takes it over once its own reload is through and nothing was
+            // typed since. While the user types on it stays quiet, as it does about its own echo.
+            void (ownReloadRef.current ?? Promise.resolve()).then(() => {
+                if (actionRef.current && !actionRef.current.hasUserEdits()) return triggerReload();
+                return undefined;
+            });
+            return;
+        }
 
         // Nothing typed here, nothing to lose: take the new data over silently. A workflow started
         // from this form (an offer, a price run) writes the record it was opened on — prompting
@@ -448,10 +477,9 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
 
                                 // update content
                                 if (contentId) {
-                                    // Suppress own echo of the resulting content:update socket event.
-                                    // Set BEFORE the PUT so the event arrives within the suppression window.
-                                    justSavedRef.current = true;
-                                    setTimeout(() => { justSavedRef.current = false; }, 5000);
+                                    // The resulting content:update socket event is this form's own echo.
+                                    // Said BEFORE the PUT so the event arrives within the window.
+                                    saveEcho.saved();
 
                                     await Axios.put(`${Config.backend_uri}/${contentPath}/${contentId}`, valuesToSend);
 
@@ -466,7 +494,9 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
                                         timestamp: new Date().toISOString(),
                                     });
                                     // The save was the user's own action — reload is the immediate consequence.
-                                    await triggerReload();
+                                    const ownReload = triggerReload();
+                                    ownReloadRef.current = ownReload;
+                                    await ownReload;
                                 }
                             } catch (e) {
                                 const answer = (e as { response?: { data?: Partial<ValidationErrorAnswer> } }).response?.data;

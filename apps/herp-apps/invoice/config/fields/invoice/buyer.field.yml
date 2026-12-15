@@ -1,0 +1,20 @@
+_hid: Field__document.6b1670bea1afcad27639017e
+type: field
+fieldType: document
+bundle: Bundle.6b166fc79df068864b25f42b
+name: buyer
+label: Buyer
+description: "The buyer as printed on the invoice, frozen when the invoice is made: a later change of the customer does not change it."
+optional: true
+fields:
+  partyName: Field__string.6b1670ba79af2d38c7cd78df
+  partyAddressLine1: Field__string.6b1670ba51a3ef67da61bd13
+  partyAddressLine2: Field__string.6b1670bb5fa3bba8c938cc75
+  partyPostalCode: Field__string.6b1670bbeed8f4d53ac4b5b0
+  partyCity: Field__string.6b1670bb9c38b4e6868db494
+  partyCountryCode: Field__string.6b1670bb039b14bd41412528
+  partyVatId: Field__string.6b1670bb272c8df2e926d42a
+  partyCustomerNumber: Field__string.6b1670bb6126c1fba88a59ee
+  partyBuyerReference: Field__string.6b1670bcffb6dd2c1f967a9f
+  partyEmail: Field__string.6b1670bc43c9812a89cac30a
+  partyContactName: Field__string.6b1670bccae440d4dabb4fc8

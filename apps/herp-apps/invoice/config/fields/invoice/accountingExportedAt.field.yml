@@ -1,0 +1,8 @@
+_hid: Field__date.6b1670cb9c451eb1eb6d67d5
+type: field
+fieldType: date
+bundle: Bundle.6b166fc79df068864b25f42b
+name: accountingExportedAt
+label: Exported to accounting
+description: Set by an accounting export app (for example DATEV) when it passed the invoice on.
+optional: true

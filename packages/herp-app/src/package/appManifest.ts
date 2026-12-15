@@ -1,6 +1,6 @@
 import type { IAppDocsDelivery, IAppIcon, IAppInstallationData, IAppManifest, IAppRelease, IAppReleaseImage } from "herp-types";
 import type { IAppFile } from "herp-types/app";
-import { appDocsFromFiles, DEFAULT_PATHS, DOCS_INDEX_FILE, docsPathOf, iconCandidatesOf, installationDataFromManifest, MANIFEST_FILE, MAX_DOC_IMAGE_BYTES, MAX_DOC_IMAGES, MAX_RELEASE_IMAGES, parseManifest, readmeCandidatesOf, releaseImageRefsOf, validateReleaseImage, validateAppIcon } from "herp-types/app";
+import { appDocsFromFiles, DEFAULT_PATHS, DOCS_INDEX_FILE, docsPathOf, iconCandidatesOf, installationDataFromManifest, MANIFEST_FILE, MAX_DOC_IMAGE_BYTES, MAX_DOC_IMAGES, MAX_RELEASE_IMAGES, migrationFeatureProblems, parseManifest, readmeCandidatesOf, releaseImageRefsOf, validateReleaseImage, validateAppIcon } from "herp-types/app";
 import * as Path from 'path';
 import * as Fs from 'fs';
 
@@ -11,7 +11,8 @@ export { MANIFEST_FILE };
  * install (configuration, migrations, release notes), the icon, the images of the release notes,
  * and the readme and documentation it answers on `GET /install/docs` (loadAppDocs). What the files
  * mean is decided in herp-types, by the same code the core runs on an image. The SDK is strict: a
- * package mistake fails at the author's own startup.
+ * package mistake fails at the author's own startup, also a migration whose `feature` names no
+ * feature yml of the package in its bundle.
  */
 
 /**
@@ -41,13 +42,20 @@ export function readManifest(workdir: string): IAppManifest {
  * Everything the app delivers at install, read from the folders the manifest points at.
  *
  * What the files *mean* is decided in herp-types, by the same code the core runs when it reads them
- * out of an image instead. Only the reading is here.
+ * out of an image instead. Only the reading is here. On top, the SDK checks the key `feature` of
+ * the migrations against the package: the core refuses a wrong one only at the operator's install,
+ * and the author should hear about it at their own startup. All wrong lines come at once.
  */
 export function loadInstallationData(manifest: IAppManifest, workdir: string): IAppInstallationData {
-    return installationDataFromManifest(manifest, (directory) => {
+    const data = installationDataFromManifest(manifest, (directory) => {
         const root = Path.resolve(workdir, directory);
         return Fs.existsSync(root) ? readFilesRecursively(root, root) : undefined;
     });
+    const problems = migrationFeatureProblems(data.migrations ?? [], data.configurations ?? []);
+    if (problems.length > 0) {
+        throw new Error(`The migrations of this package break the rules of feature:\n${problems.map((problem) => `- ${problem}`).join('\n')}`);
+    }
+    return data;
 }
 
 

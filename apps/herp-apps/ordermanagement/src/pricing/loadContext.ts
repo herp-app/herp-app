@@ -1,13 +1,20 @@
 import type { IListResponse, IValues, RestApiQueryString } from "herp-types";
 import { getHid, parseContentHid } from "herp-types";
 import type { ResolutionContext } from "./resolve.js";
+import { conditionMatches } from "./conditions.js";
 import { taxSchemeOf, type TaxSchemeFacts } from "./tax.js";
-import type { CalculatedPrice, InlinePosition, Measure, PriceDocument, PriceRule, PriceTable, ResolveRequest, TableLevel, TaxDocument, TaxRate, TaxScheme } from "./types.js";
+import {
+    appliesTo, entryLevel, entryRef, entryTiers, hasCondition, isCustomerEntry, isOffered, linkedEntry, providedPricesOf, rankEntries, resolveTiers,
+    type EntryLevel, type ProviderRanking,
+} from "./providedPrices.js";
+import type { InlinePosition, Measure, PriceDocument, PriceRule, PriceTable, ProvidedPrice, ResolveRequest, TableLevel, TaxDocument, TaxRate, TaxScheme } from "./types.js";
 
 /**
  * @file Loads what the price resolution needs for one position: the position with its order or
- * inquiry, customer, variant, product and product type, the article with its price levels and its
- * calculated price, the active rules and the tax matrix — through herp-connect. Each record is read
+ * inquiry, customer, variant, product and product type, the article with its price levels, the
+ * provided prices of position and article, the active rules and the tax matrix — through
+ * herp-connect. Which provided prices are offered and how providers rank on a tie comes in as a
+ * ProviderRanking (providerDirectory.ts). Each record is read
  * on its own and unpopulated: populating would also expand the virtual backwards lists a record
  * carries (an order's positions, each with its own references), so loading one position would cost
  * in proportion to the size of its order. What the resolution reads, compares, hashes and filters on
@@ -28,8 +35,8 @@ type Ref = string | { _hid?: string } | null | undefined;
 
 interface ArticleRecord extends IValues {
     priceTable?: PriceTable;
-    /** What another app computed for the article, next to its set tiers. */
-    calculatedPrice?: CalculatedPrice | null;
+    /** What other apps provide for the article, next to its set tiers. */
+    providedPrices?: unknown;
     tax?: Ref;
     product?: Ref | ProductRecord;
     productType?: Ref;
@@ -59,7 +66,10 @@ interface PositionRecord extends IValues {
     qty?: Measure | number;
     price?: Partial<PriceDocument> | null;
     tax?: Partial<TaxDocument> | null;
-    calculatedPrice?: CalculatedPrice | null;
+    providedPrices?: unknown;
+    /** The plain numbers an order position keeps next to its price. */
+    unitPrice?: unknown;
+    totalPrice?: unknown;
 }
 interface CustomerArticleInfo extends IValues {
     product?: Ref;
@@ -126,18 +136,14 @@ function filterOf(fields: Record<string, unknown>): string {
     return JSON.stringify({ _hid: "", fields: { deleted: { $ne: true }, ...fields } });
 }
 
-/**
- * The calculated price an article stores next to its price table (field `calculatedPrice`) as a
- * level of its own: the article's price when it has no set tiers, a visible alternative when it has.
- */
-function storedCalculation(source: "variantCalculated" | "productCalculated", ref: string | undefined, calculated: CalculatedPrice | null | undefined): TableLevel {
-    const tiers = Array.isArray(calculated?.tiers) && calculated.tiers.length > 0 ? calculated.tiers : undefined;
-    return {
-        source,
-        ref: calculated?.basis?.ref ?? ref ?? "",
-        table: tiers ? { tiers, origin: "calculated" } : undefined,
-        basis: calculated?.basis,
-    };
+/** A provided price as a level of its own; the frozen basis carries the entry's quantity mode. */
+function providedLevel(entry: ProvidedPrice, byChoice = false): TableLevel {
+    const basis = entry.basis || entry.mode ? { ...entry.basis, ...(entry.mode ? { mode: entry.mode } : {}) } : undefined;
+    return { source: "provided", ref: entryRef(entry), table: { tiers: entry.tiers }, basis, label: entry.label, providerRef: entry.providerRef, ...(byChoice ? { byChoice: true } : {}) };
+}
+
+function numberOrNull(value: unknown): number | null {
+    return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
 function qtyOf(qty: Measure | number | undefined): number {
@@ -183,15 +189,18 @@ async function customerArticleInfos(client: PricingClient, productHid: string): 
 
 /**
  * Loads everything `resolvePrice` needs for one position: the position (or the inline shape of an
- * unsaved one) with the records it names, the four table levels, the active rules, the tax matrix
- * rows of the article's class. Read-only; the workflow writes.
+ * unsaved one) with the records it names, the table levels and the provided prices between them,
+ * the active rules, the tax matrix rows of the article's class. Read-only; the workflow writes.
+ *
+ * `providers` names the installed apps and their order on a tie. Without it nothing is known about
+ * the apps: every entry is offered and providers rank by their app hid.
  *
  * The rule filters run against the contract the priceRule filter field names: the position as
  * stored, with its order (and the order's customer), its inquiry (and the inquiry's existing
  * customer), the customer, its variant (with the variant's product and product type) and its
  * product (with its product type) as records — every other reference, at any depth, as its hid.
  */
-export async function loadContext(client: PricingClient, request: ResolveRequest, now = new Date()): Promise<ResolutionContext> {
+export async function loadContext(client: PricingClient, request: ResolveRequest, now = new Date(), providers?: ProviderRanking): Promise<ResolutionContext> {
     const warnings: Array<string> = [];
 
     // The record when saved, the inline shape for a new position — and for a saved one the form
@@ -205,9 +214,9 @@ export async function loadContext(client: PricingClient, request: ResolveRequest
             position = { ...position, [key]: inline[key] };
         }
     }
-    // The form's computed tiers win over the record's (undefined = not sent, null = cleared).
-    if (inline.calculatedPrice !== undefined) {
-        position = { ...position, calculatedPrice: inline.calculatedPrice };
+    // The form's provided prices win over the record's (undefined = not sent, null = cleared).
+    if (inline.providedPrices !== undefined) {
+        position = { ...position, providedPrices: inline.providedPrices };
     }
 
     // The records as read, one request each (see `record`). An order position belongs to an order,
@@ -238,45 +247,93 @@ export async function loadContext(client: PricingClient, request: ResolveRequest
     const productHid = hidOf(product);
     const customerHid = hidOf(customer);
 
-    // A provider's tiers for this very position, ranked by what they were computed from: the
-    // position's own calculation beats everything, an article's calculation ranks behind that
-    // article's set tiers. Their identity goes into the context hash: a recomputation (new
-    // quantity, new attributes, another calculation) is a new price even when nothing else moved.
-    const calculated = stored.calculatedPrice;
-    let calculatedHash: string | null = null;
-    let calculatedLevel: TableLevel | undefined;
-    if (calculated?.tiers?.length) {
-        calculatedLevel = {
-            source: "calculated",
-            ref: calculated.basis?.ref ?? calculated.providerRef ?? calculated.provider ?? "",
-            table: { tiers: calculated.tiers, origin: "calculated" },
-            basis: calculated.basis,
-        };
-        calculatedHash = calculated.inputHash ?? calculated.calculatedAt ?? JSON.stringify(calculated.tiers);
+    // The provided prices of the position and of its article. An entry of an app that is no longer
+    // installed is not offered, an entry with customers only to them, an entry without tiers is no
+    // source at all.
+    const positionEntries = providedPricesOf(stored.providedPrices);
+    const variantEntries = providedPricesOf(variant?.providedPrices);
+    const productEntries = providedPricesOf(product?.providedPrices);
+    for (const entry of [...positionEntries, ...variantEntries, ...productEntries]) {
+        if (!isOffered(entry, providers)) {
+            warnings.push(`the provided price "${entry.label ?? entry.key}" of ${entry.provider} is not offered: the app is not installed`);
+        }
     }
-    const calculatedAt = (level: "position" | "variant" | "product"): Array<TableLevel> => {
-        if (!calculatedLevel) return [];
-        const basisLevel = calculatedLevel.basis?.level;
-        // A computation without a known basis (an older provider) counts as the position's own.
-        const own = basisLevel === undefined || basisLevel === "position" || basisLevel === "calculation";
-        return (level === "position" ? own : basisLevel === level) ? [calculatedLevel] : [];
+    // What a filter is tested against: the position with its order, customer and article populated.
+    // The rules use it, and the provided prices that carry a condition.
+    const documentDate = order?.createdAt ? new Date(order.createdAt) : inquiry?.createdAt ? new Date(inquiry.createdAt) : now;
+    const productInContext = product ? { ...product, productType: productType ?? product.productType } : undefined;
+    const filterContext: Record<string, unknown> = {
+        ...stored,
+        qty: stored.qty,
+        order: order ? { ...order, customer: customer ?? order.customer } : stored.order,
+        inquiry: inquiry ? { ...inquiry, customer: { ...(inquiry.customer ?? {}), existingCustomer: customer ?? inquiry.customer?.existingCustomer } } : stored.inquiry,
+        customer,
+        variant: variant ? { ...variant, product: productInContext ?? variant.product } : stored.variant,
+        product: productInContext ?? stored.product,
+    };
+    const usable = (entries: Array<ProvidedPrice>) => entries.filter((entry) => isOffered(entry, providers) && appliesTo(entry, customerHid) && entryTiers(entry));
+    const sources: Array<[Array<ProvidedPrice>, EntryLevel]> = [[usable(positionEntries), "position"], [usable(variantEntries), "variant"], [usable(productEntries), "product"]];
+    // One entry is one source: the first place it ranks on (the position's own copy) wins.
+    const seen = new Set<string>();
+    /** The entries of a level, the customer entries apart from the others (the position's own are one level). */
+    const providedAt = (level: EntryLevel, customers: boolean): Array<TableLevel> => {
+        const groups = sources.map(([entries, home]) => entries.filter((entry) => entryLevel(entry, home) === level && (level === "position" || isCustomerEntry(entry) === customers)));
+        return rankEntries(groups, providers)
+            .filter((entry) => !seen.has(entryRef(entry)) && Boolean(seen.add(entryRef(entry))))
+            // An entry whose condition the position does not meet is a candidate for a choice only.
+            .map((entry) => providedLevel(entry, !conditionMatches(entry, filterContext)));
     };
 
-    const levels: Array<TableLevel> = [...calculatedAt("position")];
+    // A linked tier follows the provided price of the article (`entries`): it sells at the provided
+    // tier that applies at its quantity, and keeps the price it was linked with while that entry is
+    // gone. A table linked as a whole (an older version) follows the tiers of its entry.
+    const linkedTable = (table: PriceTable | undefined, entries: Array<ProvidedPrice>, recordHid: string | undefined): PriceTable | undefined => {
+        if (!table) return table;
+        if (table.origin === "provided" && table.sourceRef) {
+            const tiers = entryTiers(linkedEntry(table, entries, providers));
+            if (tiers) return { ...table, tiers };
+            warnings.push(`the price table of ${recordHid ?? "the article"} is linked to the provided price ${table.sourceRef}, which is not there`);
+            return table;
+        }
+        const resolved = resolveTiers(table, entries, providers);
+        if (resolved.unresolved > 0) {
+            const one = resolved.unresolved === 1;
+            warnings.push(`${resolved.unresolved} linked ${one ? "tier" : "tiers"} of the price table of ${recordHid ?? "the article"} `
+                + `${one ? "follows" : "follow"} a provided price that is not there and ${one ? "keeps" : "keep"} the price ${one ? "it was" : "they were"} linked with`);
+        }
+        return resolved.tiers && resolved.tiers !== table.tiers ? { ...table, tiers: resolved.tiers } : table;
+    };
+
+    // The position's own provided prices belong to it like its quantity: a new computation (other
+    // tiers, another input hash) is a new price even when nothing else moved.
+    const identity = sources[0][0].map((entry) => `${entryRef(entry)}=${entry.inputHash ?? entry.calculatedAt ?? JSON.stringify(entry.tiers)}`).sort();
+    const providedHash = identity.length > 0 ? identity.join("|") : null;
+    // The provided prices with a condition that this position meets: starting or stopping to meet one
+    // (a changed category) is a new price. Without any the hash stays the one of before.
+    const met = sources.flatMap(([entries]) => entries).filter((entry) => hasCondition(entry) && conditionMatches(entry, filterContext)).map(entryRef);
+    const conditionalHash = met.length > 0 ? [...new Set(met)].sort().join("|") : null;
+
+    // Most specific first: the position's own provided prices, the customer's tables each followed
+    // by the customer's provided prices of that article level, then per article level the set
+    // tiers before the provided prices of the level.
+    const levels: Array<TableLevel> = [...providedAt("position", false)];
     if (productHid) {
         const infos = await customerArticleInfos(client, productHid);
         const forCustomer = infos.filter((info) => customerHid && hidOf(info.customer) === customerHid);
         const variantInfo = forCustomer.find((info) => variantHid && hidOf(info.variant) === variantHid);
         const productInfo = forCustomer.find((info) => !hidOf(info.variant));
-        levels.push({ source: "customerVariantTable", ref: hidOf(variantInfo) ?? "", table: variantInfo?.priceTable });
-        levels.push({ source: "customerProductTable", ref: hidOf(productInfo) ?? "", table: productInfo?.priceTable });
+        // A customer's table follows the provided prices of its article: the variant's, or the product's.
+        levels.push({ source: "customerVariantTable", ref: hidOf(variantInfo) ?? "", table: linkedTable(variantInfo?.priceTable, variantEntries, hidOf(variantInfo)) });
+        levels.push(...providedAt("variant", true));
+        levels.push({ source: "customerProductTable", ref: hidOf(productInfo) ?? "", table: linkedTable(productInfo?.priceTable, productEntries, hidOf(productInfo)) });
+        levels.push(...providedAt("product", true));
+    } else {
+        levels.push(...providedAt("variant", true), ...providedAt("product", true));
     }
-    // Per article level: the set tiers, then the level's calculation — computed for this position
-    // when the provider did, else as stored at the article by the last article run.
-    levels.push({ source: "variantTable", ref: variantHid ?? "", table: variant?.priceTable });
-    levels.push(...calculatedAt("variant"), storedCalculation("variantCalculated", variantHid, variant?.calculatedPrice));
-    levels.push({ source: "productTable", ref: productHid ?? "", table: product?.priceTable });
-    levels.push(...calculatedAt("product"), storedCalculation("productCalculated", productHid, product?.calculatedPrice));
+    levels.push({ source: "variantTable", ref: variantHid ?? "", table: linkedTable(variant?.priceTable, variantEntries, variantHid) });
+    levels.push(...providedAt("variant", false));
+    levels.push({ source: "productTable", ref: productHid ?? "", table: linkedTable(product?.priceTable, productEntries, productHid) });
+    levels.push(...providedAt("product", false));
 
     const rules = (await client.listRaw<PriceRule & IValues>("ordermanagement", "priceRule", {
         filter: filterOf({ active: { $ne: false } }),
@@ -291,9 +348,6 @@ export async function loadContext(client: PricingClient, request: ResolveRequest
         warnings.push("article has no tax class");
     }
 
-    const documentDate = order?.createdAt ? new Date(order.createdAt) : inquiry?.createdAt ? new Date(inquiry.createdAt) : now;
-    const productInContext = product ? { ...product, productType: productType ?? product.productType } : undefined;
-
     return {
         variant: variantHid,
         product: productHid,
@@ -302,22 +356,17 @@ export async function loadContext(client: PricingClient, request: ResolveRequest
         documentDate,
         today: now,
         levels,
-        calculatedHash,
+        providedHash,
         rules,
-        filterContext: {
-            ...stored,
-            qty: stored.qty,
-            order: order ? { ...order, customer: customer ?? order.customer } : stored.order,
-            inquiry: inquiry ? { ...inquiry, customer: { ...(inquiry.customer ?? {}), existingCustomer: customer ?? inquiry.customer?.existingCustomer } } : stored.inquiry,
-            customer,
-            variant: variant ? { ...variant, product: productInContext ?? variant.product } : stored.variant,
-            product: productInContext ?? stored.product,
-        },
+        conditionalHash,
+        filterContext,
         taxClass,
         taxScheme,
         taxRates,
         existing: stored.price ?? undefined,
         existingTax: stored.tax ?? undefined,
+        // Only an order position keeps the plain numbers, and only a saved one has them.
+        existingNumbers: request.positionHid && stored.order ? { unitPrice: numberOrNull(stored.unitPrice), totalPrice: numberOrNull(stored.totalPrice) } : undefined,
         warnings,
     };
 }

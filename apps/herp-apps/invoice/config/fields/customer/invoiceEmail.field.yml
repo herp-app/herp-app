@@ -1,0 +1,10 @@
+_hid: Field__string.6b18272293493adb4b53750c
+type: field
+fieldType: string
+bundle: Bundle.6b166fc79df068864b25f42b
+name: invoiceEmail
+label: Invoice email
+optional: true
+description: >-
+  Where the invoices of this customer are sent. Copied into the buyer of each
+  new invoice.

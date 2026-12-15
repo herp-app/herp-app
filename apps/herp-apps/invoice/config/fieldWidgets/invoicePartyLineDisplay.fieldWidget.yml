@@ -1,0 +1,10 @@
+# A party of the invoice (buyer, delivery party, seller) in one line: name and address. The three
+# share the party fields, so one widget serves them all.
+_hid: FieldWidget.6b1963820c7e8c37923af6e9
+type: fieldWidget
+bundle: Bundle.6b166fc79df068864b25f42b
+name: invoicePartyLineDisplay
+label: Party in one line
+widgetType: FieldWidgetType.627cd741d0872e395735d841
+configuration:
+  template: '{{context(documentValues:/partyName;)}}, {{context(documentValues:/partyAddressLine1;)}}, {{context(documentValues:/partyPostalCode;)}} {{context(documentValues:/partyCity;)}}'

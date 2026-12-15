@@ -1,0 +1,153 @@
+---
+_hid: Field__document.61f7fe04345449a4467773fb
+type: field
+fieldType: document
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: inquiryCustomerNew
+label: New Customer
+description: Add new customer details with minimal effort
+defaultInputWidget: FieldWidget.636bc4f575a1c40bfd17c70e
+defaultDisplayWidget: FieldWidget.627ccf0fc7ba9b2ad1293aec
+fields:
+  name: Field__string.613a74c26e698a08f5c25104
+  type: Field__enumeration.613b202230fe551c77823181
+  vatId: Field__string.6ab387f4c11832ba5bb3f398
+  phone: Field__phone.613b205b880b621d3a802611
+  email: Field__string.613b2398a874a61f4d0aa6fa
+  addition: Field__string.6ab20b59d25e436dc927de29
+  street: Field__string.636b8f5d2af4ae7c3347ee67
+  streetNumber: Field__string.6ab20b59cf54e81264ec1db9
+  zip: Field__string.636b8f500490d64a9c778bd2
+  city: Field__string.636b8f31a44e256d57f51850
+  country: Field__enumeration.6ab20b5a1a13a57169816ce3
+
+---
+_hid: FieldWidget.636bc4f575a1c40bfd17c70e
+type: fieldWidget
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: inquiryCustomerNewInput
+label: New Customer
+forField: Field__document.61f7fe04345449a4467773fb
+widgetType: FieldWidgetType.6274fde3a131b5453395861c
+configuration:
+  hideLabel: true
+  disableCard: true
+  layout:
+    layout: Layout.69c11d174fc4f9308910c4d7
+    slots:
+      - slotId: main
+        element:
+          field:
+            fieldReference: Field__string.613a74c26e698a08f5c25104
+      - slotId: main
+        element:
+          field:
+            fieldReference: Field__enumeration.613b202230fe551c77823181
+      - slotId: main
+        element:
+          field:
+            fieldReference: Field__phone.613b205b880b621d3a802611
+      - slotId: main
+        element:
+          field:
+            fieldReference: Field__string.613b2398a874a61f4d0aa6fa
+      - slotId: main
+        element:
+          field:
+            fieldReference: Field__string.636b8f5d2af4ae7c3347ee67
+      - slotId: main
+        element:
+          field:
+            fieldReference: Field__string.6ab20b59cf54e81264ec1db9
+      - slotId: main
+        element:
+          field:
+            fieldReference: Field__string.6ab20b59d25e436dc927de29
+      - slotId: main
+        element:
+          field:
+            fieldReference: Field__string.636b8f500490d64a9c778bd2
+      - slotId: main
+        element:
+          field:
+            fieldReference: Field__string.636b8f31a44e256d57f51850
+      - slotId: main
+        element:
+          field:
+            fieldReference: Field__enumeration.6ab20b5a1a13a57169816ce3
+
+---
+fieldType: string
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: newCustomerStreet
+type: field
+label: Street
+optional: true
+_hid: Field__string.636b8f5d2af4ae7c3347ee67
+defaultDisplayWidget: FieldWidget.6a3ce898d324010af17c5758
+
+---
+fieldType: string
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: newCustomerZip
+type: field
+label: Zip-Code
+optional: true
+_hid: Field__string.636b8f500490d64a9c778bd2
+defaultDisplayWidget: FieldWidget.6a3ce898d324010af17c579e
+
+---
+fieldType: string
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: newCustomerCity
+type: field
+label: City
+optional: true
+_hid: Field__string.636b8f31a44e256d57f51850
+defaultDisplayWidget: FieldWidget.6a3ce899d324010af17c57e4
+---
+fieldType: string
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: newCustomerStreetNumber
+type: field
+label: Streetnumber
+optional: true
+_hid: Field__string.6ab20b59cf54e81264ec1db9
+---
+fieldType: string
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: newCustomerAddition
+type: field
+label: Address addition
+optional: true
+_hid: Field__string.6ab20b59d25e436dc927de29
+---
+# The same list as the country of an address: the inquiry → order workflow copies it.
+fieldType: enumeration
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: newCustomerCountry
+type: field
+label: Country
+optional: true
+_hid: Field__enumeration.6ab20b5a1a13a57169816ce3
+options:
+  itemsSource: countries
+---
+# The customer's VAT id: with an EU country it puts the inquiry's prices under
+# reverse charge, and the order workflow carries it onto the customer record it creates.
+fieldType: string
+bundle: Bundle.6179165c20b32aa362bfba11
+feature: Feature.6b12a07626e9a95f4155233f
+name: newCustomerVatId
+type: field
+label: VAT id
+optional: true
+_hid: Field__string.6ab387f4c11832ba5bb3f398

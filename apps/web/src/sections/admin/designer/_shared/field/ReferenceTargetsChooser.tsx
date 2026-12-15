@@ -29,7 +29,7 @@ import styles from './ReferenceTargetsChooser.module.css';
  *
  * Entries no known entity stands for are kept and listed below the picker, so editable data
  * never disappears through the editor. The bundle names come from the bundle directory. Its
- * column is a CSS module class (herp-ui, handover 10.10).
+ * column is a CSS module class (herp-ui).
  */
 
 const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';

@@ -1,0 +1,11 @@
+_hid: Field__measure.6b1670c35fb6b50311ab7e90
+type: field
+fieldType: measure
+bundle: Bundle.6b166fc79df068864b25f42b
+name: chargeBaseAmount
+label: Base amount
+optional: true
+options:
+  dimension: "currency"
+  units:
+    - EUR
