@@ -1,0 +1,140 @@
+/**
+ * @file Styles of the herp-ui RadioGroup and Radio: the group's heading in the label style above a
+ * column of radios (`data-row`: a wrapping line); a radio is its 18px ring with a 1px control border
+ * inside a 32px round hit area that tints on hover, the label in body text and an optional
+ * description in the caption style below it. Chosen (`data-checked`, Base UI) the ring turns the
+ * readable blue and shows a blue dot; disabled dims ring, dot and texts.
+ */
+@layer herp.components {
+    .group {
+        display: flex;
+        flex-direction: column;
+        gap: var(--herp-space-0-5);
+        margin: 0;
+        font-family: var(--herp-font-sans);
+    }
+
+    .groupLabel {
+        color: var(--herp-color-text-muted);
+        font-size: var(--herp-text-label-size);
+        line-height: var(--herp-text-label-line-height);
+        font-weight: var(--herp-text-label-weight);
+        letter-spacing: var(--herp-text-label-letter-spacing);
+    }
+
+    .items {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .group[data-row] .items {
+        flex-flow: row wrap;
+        column-gap: var(--herp-space-2);
+    }
+
+    .item {
+        display: inline-flex;
+        align-items: flex-start;
+        gap: var(--herp-space-0-5);
+        margin: 0;
+        color: var(--herp-color-text);
+        font-size: var(--herp-text-body-size);
+        line-height: var(--herp-text-body-line-height);
+        font-weight: var(--herp-text-body-weight);
+        letter-spacing: var(--herp-text-body-letter-spacing);
+        cursor: pointer;
+    }
+
+    .item[data-disabled] {
+        color: var(--herp-color-text-disabled);
+        cursor: default;
+    }
+
+    .hitArea {
+        display: inline-flex;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+        width: var(--herp-size-row);
+        height: var(--herp-size-row);
+        border-radius: var(--herp-radius-round);
+    }
+
+    @media (hover: hover) {
+        .item:not([data-disabled]):hover .hitArea {
+            background-color: var(--herp-color-hover);
+        }
+    }
+
+    .ring {
+        box-sizing: border-box;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: var(--herp-size-checkbox);
+        height: var(--herp-size-checkbox);
+        margin: 0;
+        padding: 0;
+        border: 1px solid var(--herp-color-border-control);
+        border-radius: var(--herp-radius-round);
+        background-color: var(--herp-color-surface);
+        transition: border-color 120ms ease-out;
+    }
+
+    .ring[data-checked] {
+        border-color: var(--herp-color-primary-text);
+    }
+
+    .ring[data-disabled] {
+        border-color: var(--herp-color-text-disabled);
+    }
+
+    .ring:focus-visible {
+        outline: 2px solid var(--herp-color-focus-ring);
+        outline-offset: 2px;
+    }
+
+    .dot {
+        width: var(--herp-space-1);
+        height: var(--herp-space-1);
+        border-radius: var(--herp-radius-round);
+        background-color: var(--herp-color-primary-text);
+    }
+
+    .dot[data-unchecked] {
+        display: none;
+    }
+
+    .item[data-disabled] .dot {
+        background-color: var(--herp-color-text-disabled);
+    }
+
+    .text {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        padding-block: calc((var(--herp-size-row) - var(--herp-text-body-line-height)) / 2);
+    }
+
+    .label {
+        min-width: 0;
+    }
+
+    .description {
+        color: var(--herp-color-text-muted);
+        font-size: var(--herp-text-caption-size);
+        line-height: var(--herp-text-caption-line-height);
+        letter-spacing: var(--herp-text-caption-letter-spacing);
+    }
+
+    .item[data-disabled] .description {
+        color: var(--herp-color-text-disabled);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .ring {
+            transition: none;
+        }
+    }
+}

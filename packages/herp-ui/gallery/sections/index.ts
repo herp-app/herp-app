@@ -27,6 +27,7 @@ import { ReferenceProposalSection } from "./ReferenceProposalSection";
 import { RecordWindowProposalSection } from "./RecordWindowProposalSection";
 import { UnsavedChangesProposalSection } from "./UnsavedChangesProposalSection";
 import { SelectSection } from "./SelectSection";
+import { RadioSection } from "./RadioSection";
 import { SwitchSection } from "./SwitchSection";
 import { TableSection } from "./TableSection";
 import { TabsSection } from "./TabsSection";
@@ -75,6 +76,7 @@ export const GALLERY_SECTIONS: ReadonlyArray<GallerySection> = [
     { id: "avatar", title: "Avatar", component: AvatarSection },
     { id: "badge", title: "Badge", component: BadgeSection },
     { id: "switch", title: "Switch", component: SwitchSection },
+    { id: "radio", title: "Radio", component: RadioSection },
     { id: "menu", title: "Menu & Popover", component: MenuSection },
     { id: "context-menu", title: "ContextMenu", component: ContextMenuSection },
     { id: "alert", title: "Alert", component: AlertSection },

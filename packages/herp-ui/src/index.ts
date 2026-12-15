@@ -66,6 +66,7 @@ export {
     type LinearProgressProps,
     type ProgressColor,
 } from "./components/Progress/Progress";
+export { Radio, RadioGroup, type RadioGroupProps, type RadioProps } from "./components/Radio/Radio";
 export { Select, type SelectOption, type SelectProps } from "./components/Select/Select";
 export { Skeleton, type SkeletonProps } from "./components/Skeleton/Skeleton";
 export { Switch, type SwitchProps } from "./components/Switch/Switch";

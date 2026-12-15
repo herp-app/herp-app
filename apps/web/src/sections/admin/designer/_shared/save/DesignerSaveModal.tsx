@@ -1,6 +1,4 @@
-// The kit has no Radio yet (README status: open), so the "Next steps" choice stays MUI for now.
-import { FormControlLabel, Radio, RadioGroup } from '@mui/material';
-import { Alert, AlertTitle, Button, Text } from "herp-ui";
+import { Alert, AlertTitle, Button, Radio, RadioGroup, Text } from "herp-ui";
 import { useEffect, useMemo, useRef, useState } from 'react';
 import T, { useT } from '../../../../../components/translation/Translation';
 import { Modal } from '../../../../../app/modal/Modal';
@@ -15,7 +13,7 @@ import dialog from './SaveDialog.module.css';
 /**
  * @file Save dialog of the form, display and dashboard designers: runs the save, shows its progress
  * (shared `SaveProgressView`), asks to ignore or stop on an error (kit Alert) and offers the next
- * steps after success. Built on herp-ui (handover 10.10) except the next-steps radios.
+ * steps after success as radios, each with its description under the label.
  */
 
 /**
@@ -237,28 +235,10 @@ export default function DesignerSaveModal({
                 {phase === 'done' && availableActions.length > 0 && (
                     <div className={dialog.block}>
                         <Text className={dialog.blockTitle} variant="subtitle2"><T>Next steps</T></Text>
-                        <RadioGroup value={chosenActionId} onChange={(_, v) => setChosenActionId(v)}>
-                            <FormControlLabel
-                                value="__none__"
-                                control={<Radio size="small" />}
-                                label={<T>No action</T>}
-                            />
+                        <RadioGroup aria-label={t('Next steps')} value={chosenActionId} onValueChange={setChosenActionId}>
+                            <Radio value="__none__" label={t('No action')} />
                             {availableActions.map((a) => (
-                                <FormControlLabel
-                                    key={a.id}
-                                    value={a.id}
-                                    control={<Radio size="small" />}
-                                    label={
-                                        <span>
-                                            <Text variant="body2">{a.label}</Text>
-                                            {a.description && (
-                                                <Text variant="caption" color="muted">
-                                                    {a.description}
-                                                </Text>
-                                            )}
-                                        </span>
-                                    }
-                                />
+                                <Radio key={a.id} value={a.id} label={a.label} description={a.description} />
                             ))}
                         </RadioGroup>
                     </div>

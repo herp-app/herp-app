@@ -368,7 +368,7 @@ the sweep starts once all of them are covered.
 | Checkbox | Base UI Checkbox | **done**: `label`, `indeterminate`, `shape="round"` (single choice look), disabled; CheckboxGroup open | |
 | Table | none (native table elements) | **done**: TableContainer (`outlined`), Table (`size`, `stickyHeader`), TableHead/Body/Row (`hover`, `selected`), TableCell (`align`, `padding`, `sortDirection`), TableSortLabel, TablePagination | |
 | Switch | Base UI Switch | **done**: `onCheckedChange`, `label`, two sizes | |
-| Radio | Base UI Radio, RadioGroup | open | |
+| Radio | Base UI Radio, RadioGroup | **done**: `RadioGroup` (`value`, `onValueChange`, visible `label` or `aria-label`, `row`, `disabled`, `readOnly`, `name`) and `Radio` (`value`, `label`, optional `description` below it, `disabled`); arrow keys move the choice | |
 | ToggleGroup | Base UI ToggleGroup, Toggle | **done**: single choice as segments in a toolbar, `options` (label, icon, tooltip; the label stays the name), `iconOnly` (label as name + tooltip), two sizes, disabled; one option always chosen; look shared with MenuSegmentedItem | |
 | NumberField | Base UI NumberField | open | |
 | Popover | Base UI Popover | **done**: `open` / `anchorEl` / `onClose`, `placement` | |
