@@ -1,9 +1,0 @@
-fieldType: number
-bundle: Bundle.691304f599c1f62ba23b1d61
-label: Parcel Weight
-name: parcelWeight
-type: field
-optional: false
-options:
-  suffix: kg
-_hid: Field__number.69132063b1a75016b8d8c0c3
