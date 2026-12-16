@@ -1,5 +1,5 @@
 import type { FormActionRef } from "../components/forms/FormAction";
-import { Alert, CircularProgress, Text } from "herp-ui";
+import { Alert, Button as HerpButton, CircularProgress, Text } from "herp-ui";
 import type { ISchema } from "herp-types";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Axios from "axios";
@@ -13,6 +13,12 @@ import { TranslationLoader, TranslationProvider, useT } from "../components/tran
 import { DataContextProvider } from "../app/dataContext/DataContext";
 import outer from "../ui/spacing/outerSpacing.module.css";
 import u from "../ui/layout/utils.module.css";
+
+/**
+ * @file The install wizard of a fresh herp: first a notice that has to be confirmed (early
+ * development, updates can break, no right to free support, as is), then the first administrator,
+ * then the organization, which becomes the first tenant.
+ */
 
 type InstallStatus = "checking" | "needs-install" | "installed-during-flow" | "already-installed";
 
@@ -30,7 +36,20 @@ type TenantValues = {
     tenantBaseCurrency: string;
 };
 
+const noticeFormHid = generateTemporaryHid("Form");
 const userFormHid = generateTemporaryHid("Form");
+
+/** The one checkbox of the notice step: the install goes on only when it is checked. */
+const NOTICE_SCHEMA: ISchema = {
+    understood: {
+        _hid: generateTemporaryHid("Field__boolean"),
+        type: "field",
+        fieldType: "boolean",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        name: "understood",
+        label: "I understand this.",
+    } as unknown as ISchema[string],
+};
 const tenantFormHid = generateTemporaryHid("Form");
 
 /** Fetch translations for the install flow from the public endpoint. */
@@ -126,7 +145,8 @@ function buildTenantSchema(): ISchema {
 function InstallWizard({ onLanguageChange, countryCode }: { onLanguageChange: (code: string) => void; countryCode: string; }) {
     const t = useT();
     const actionRef = useRef<FormActionRef>(null);
-    const [step, setStep] = useState<0 | 1>(0);
+    const [step, setStep] = useState<0 | 1 | 2>(0);
+    const [understood, setUnderstood] = useState(false);
     const [userValues, setUserValues] = useState<InstallValues | null>(null);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -180,8 +200,9 @@ function InstallWizard({ onLanguageChange, countryCode }: { onLanguageChange: (c
 
     return (
         <>
-            <Text className={u.mb2} variant="h5">{t("Install herp")}</Text>
+            <Text className={u.mb2} variant="h5">{t("Install hERP")}</Text>
             <Stepper activeStep={step} sx={{ mb: 3 }}>
+                <Step><StepLabel>{t("Before you start")}</StepLabel></Step>
                 <Step><StepLabel>{t("Administrator")}</StepLabel></Step>
                 <Step><StepLabel>{t("Organization")}</StepLabel></Step>
             </Stepper>
@@ -189,6 +210,29 @@ function InstallWizard({ onLanguageChange, countryCode }: { onLanguageChange: (c
             {error && <Alert severity="error" className={outer.mb2}>{error}</Alert>}
 
             {step === 0 ? (
+                <>
+                    <Alert severity="warning" className={outer.mb2}>
+                        <Text variant="bodyStrong">{t("hERP is in early development.")}</Text>
+                        <ul>
+                            <li>{t("Updates can break things, also the update path between versions.")}</li>
+                            <li>{t("There is no right to free support. Paid support can be booked on herp.app.")}</li>
+                            <li>{t("hERP is provided as is, without any warranty. See the LICENSE file.")}</li>
+                        </ul>
+                    </Alert>
+                    <Form
+                        hid={noticeFormHid}
+                        name="installNoticeForm"
+                        showSaveButton={false}
+                        schema={NOTICE_SCHEMA}
+                        values={{ _hid: "", understood }}
+                        configuration={{ mode: FormValidationModes.create }}
+                        onChange={(values) => setUnderstood((values as { understood?: unknown }).understood === true)}
+                    />
+                    <HerpButton variant="contained" fullWidth className={outer.mt2} disabled={!understood} onClick={() => setStep(1)}>
+                        {t("Next")}
+                    </HerpButton>
+                </>
+            ) : step === 1 ? (
                 <>
                     <Text className={u.mb3} variant="body2" color="muted">
                         {t("Create the first administrator account.")}
@@ -207,7 +251,7 @@ function InstallWizard({ onLanguageChange, countryCode }: { onLanguageChange: (c
                         onSubmit={async (values) => {
                             setError(null);
                             setUserValues(values as unknown as InstallValues);
-                            setStep(1);
+                            setStep(2);
                         }}
                     />
                     <Button
@@ -234,7 +278,7 @@ function InstallWizard({ onLanguageChange, countryCode }: { onLanguageChange: (c
                         onSubmit={async (values) => { await finish(values as unknown as TenantValues); }}
                     />
                     <Box sx={{ display: "flex", gap: 1, mt: 2 }}>
-                        <Button variant="outlined" disabled={saving} onClick={() => { setError(null); setStep(0); }}>
+                        <Button variant="outlined" disabled={saving} onClick={() => { setError(null); setStep(1); }}>
                             {t("Back")}
                         </Button>
                         <Button
@@ -282,7 +326,7 @@ export default function InstallSection() {
             <Box sx={{ display: "flex", justifyContent: "center", alignItems: "center", minHeight: "100vh" }}>
                 <Paper sx={{ p: 4, maxWidth: 480, width: "100%" }}>
                     <Alert severity="info" className={outer.mb2}>The system is already installed.</Alert>
-                    <Button variant="contained" href="/" fullWidth>Go to herp</Button>
+                    <Button variant="contained" href="/" fullWidth>Go to hERP</Button>
                 </Paper>
             </Box>
         );
@@ -297,7 +341,7 @@ export default function InstallSection() {
                     <Box sx={{ display: "flex", justifyContent: "center", alignItems: "center", minHeight: "100vh", p: 2 }}>
                         <Box sx={{ width: "100%", maxWidth: 520, display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
                             {/* herp logo above the card, outside it, at half the card's width. */}
-                            <Box component="img" src={logo} alt="herp" sx={{ width: "50%", height: "auto" }} />
+                            <Box component="img" src={logo} alt="hERP" sx={{ width: "50%", height: "auto" }} />
                             <Paper sx={{ p: 4, width: "100%" }}>
                                 {topError && <Alert severity="warning" className={outer.mb2}>{topError}</Alert>}
                                 <InstallWizard onLanguageChange={setCountryCode} countryCode={countryCode} />
