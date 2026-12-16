@@ -150,8 +150,8 @@ enterprise apps in `apps/herp-ee` are not looked at.
 | Workflow | When | What it does |
 | --- | --- | --- |
 | `release-images.yml` | push to `main`, or by hand | Gate, then per unit one amd64 and one arm64 job that push by digest, then one manifest list carrying `<version>` and `latest` |
-| `release-packages.yml` | by hand (draft) | `pnpm publish -r` for the packages npm does not have |
-| `release-vscode.yml` | by hand (draft) | Regenerates the schema dump, builds and uploads the `.vsix` |
+| `release-packages.yml` | by hand | Packs and publishes the packages npm does not have |
+| `release-vscode.yml` | by hand | Regenerates the schema dump, builds the `.vsix` and publishes it when `publish` is ticked |
 | `pull-request.yaml` | every pull request | Build, type-check, tests, lint, the generated-files check and the phone app |
 
 `main` only ever receives release commits, which is why the push is the signal. The architectures
@@ -159,12 +159,34 @@ are built in separate jobs on purpose: both in one job runs two web builds at on
 memory, and the native arm64 runner costs nothing on a public repository. The tags appear only in
 the merge job, so a half-finished release never leaves `latest` pointing at one architecture.
 
-**Before the first real run** (all of it waits for the repository to be public):
+While the repository is private a push to `main` does nothing (the plan job checks it), so nothing
+eats the small included Actions allowance by accident.
 
-- secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`; `NPM_TOKEN` for the packages, `VSCE_PAT` for
-  the extension
-- while the repository is private a push to `main` does nothing (the plan job checks it), so nothing
-  eats the small included Actions allowance by accident
+### Set up once
+
+**Docker Hub.** Two repository secrets: `DOCKERHUB_USERNAME` is the personal login of someone who may
+create repositories in the organisation `herpapp`, `DOCKERHUB_TOKEN` a personal access token of that
+account with read and write. New repositories of the organisation have to be public by default.
+
+**npm.** No token is stored, npm trusts the workflow file itself. That trust is a setting of a
+package, so the very first version of each package goes out by hand:
+
+```bash
+pnpm install --frozen-lockfile
+pnpm --filter herp-ui tokens
+pnpm turbo run build --filter='./packages/**'
+npm login
+pnpm -r --filter './packages/**' publish --access public --no-git-checks
+```
+
+Then, for every package on npmjs.com under Settings → Trusted publishing: organisation `herp-app`,
+repository `herp-app`, workflow `release-packages.yml`, and tick that `npm publish` is allowed. npm
+drops a new entry that is not used within two days, so do this right before the next release of the
+packages.
+
+**VS Code marketplace.** No token either. On marketplace.visualstudio.com/manage open the publisher
+`herp`, then Trusted Publishing → Create: owner `herp-app`, repository `herp-app`, workflow
+`release-vscode.yml`.
 
 ## Where the pieces live
 
@@ -181,8 +203,8 @@ the merge job, so a half-finished release never leaves `latest` pointing at one 
 | `scripts/syncAppManifests.mjs` | writes each app's bumped `package.json` version into its `manifest.yml` |
 | `scripts/releaseMatrix.mjs` | asks Docker Hub and npm which versions in the tree are not published yet, and hands the rest to the build |
 | `.github/workflows/release-images.yml` | the image half of a release: gate, per-architecture build, manifest list |
-| `.github/workflows/release-packages.yml` | the npm half, still a draft |
-| `.github/workflows/release-vscode.yml` | the vscode extension, still a draft |
+| `.github/workflows/release-packages.yml` | the npm half of a release |
+| `.github/workflows/release-vscode.yml` | the vscode extension |
 | `apps/api/releases/<version>.md` | in-product release notes, audience-split, shipped in the image |
 | `apps/herp-apps/<app>/manifest.yml` | an app's version of record — what it registers under and what updates compare |
 | `apps/herp-apps/<app>/releases/<version>.md` | an app's release notes, shown in its install/update review |

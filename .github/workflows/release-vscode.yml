@@ -1,16 +1,16 @@
 # What this is: the vscode extension of the release — the schema dump it reads is generated from
 # the api, so the extension is only ever as current as the build that produced it.
 #
-# DRAFT, by hand only. It builds and uploads a .vsix, it does not publish to the marketplace yet:
-# that needs a publisher account and a `VSCE_PAT` secret, and the question whether the extension
-# goes to the marketplace at all is open until the repository is public.
+# Started by hand. It always builds the .vsix and keeps it as an artifact; it goes to the marketplace
+# only when `publish` is ticked. There is no stored token: the publisher `herp` trusts this workflow
+# file of this repository (trusted publishing), docs/RELEASING.md has the steps.
 name: Release vscode extension
 
 on:
   workflow_dispatch:
     inputs:
       publish:
-        description: "Also publish to the marketplace (needs VSCE_PAT)"
+        description: "Also publish to the marketplace"
         required: false
         default: false
         type: boolean
@@ -28,6 +28,10 @@ env:
 jobs:
   package:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # The proof of identity the marketplace accepts instead of a token.
+      id-token: write
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -47,8 +51,7 @@ jobs:
         with:
           name: vscode-herp
           path: tools/vscode-herp/*.vsix
+      # The very file that was kept above, not a second build.
       - name: Publish to the marketplace
         if: inputs.publish == true
-        run: pnpm -C tools/vscode-herp dlx @vscode/vsce publish --no-dependencies
-        env:
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        run: pnpm dlx @vscode/vsce@4 publish --oidc --packagePath tools/vscode-herp/*.vsix

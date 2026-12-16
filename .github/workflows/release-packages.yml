@@ -2,11 +2,13 @@
 # (herp-app and everything it pulls in). It plans the same way the images do: npm itself is asked
 # which versions are already there, and only the rest is published.
 #
-# DRAFT, by hand only, and publishing stays gated behind `dry_run`. Open before the first real run:
-# the `NPM_TOKEN` secret and a public repository, which npm needs for the provenance signature.
+# Started by hand. There is no npm token: npm trusts this workflow file of this repository (trusted
+# publishing), GitHub signs who is calling, and the packages carry a provenance signature once the
+# repository is public. Every package has to name this workflow as its trusted publisher on
+# npmjs.com first, docs/RELEASING.md has the steps. Renaming this file breaks that trust.
 #
-# `pnpm publish` rewrites the `workspace:*` ranges to real versions on the way out, which is what
-# makes the separate packages install cleanly for someone outside this repository.
+# `pnpm pack` rewrites the `workspace:*` ranges to real versions, which is what makes the separate
+# packages install cleanly for someone outside this repository.
 name: Release packages
 
 on:
@@ -54,8 +56,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      # npm provenance signs the published tarball with this token. It only works on a public
-      # repository, which is the other reason this workflow waits.
+      # The proof of identity npm accepts instead of a token.
       id-token: write
     steps:
       - uses: actions/checkout@v4
@@ -70,13 +71,17 @@ jobs:
       # token design (`tokens.css`) is generated, so herp-ui gets its own step.
       - run: pnpm --filter herp-ui tokens
       - run: pnpm turbo run build --filter='./packages/**'
-      # Exactly the planned packages: `publish -r` on its own would ignore the `only` input.
+      # Exactly the planned packages. pnpm packs, because only it knows the workspace ranges, and npm
+      # publishes, because it speaks trusted publishing (from 11.5.1 on, Node 24 brings it).
       - name: Publish what npm does not have
         run: |
           set -euo pipefail
-          mapfile -t filters < <(jq -r '.[] | "--filter=" + .name' <<< "$PLANNED")
-          pnpm "${filters[@]}" publish -r --access public --no-git-checks
+          mkdir -p "$RUNNER_TEMP/packed"
+          for name in $(jq -r '.[].name' <<< "$PLANNED"); do
+            pnpm --filter "$name" pack --pack-destination "$RUNNER_TEMP/packed"
+          done
+          for tarball in "$RUNNER_TEMP"/packed/*.tgz; do
+            npm publish "$tarball" --access public
+          done
         env:
           PLANNED: ${{ needs.plan.outputs.matrix }}
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-          NPM_CONFIG_PROVENANCE: "true"
