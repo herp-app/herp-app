@@ -36,10 +36,8 @@ During the transition both live side by side.
 
 ## Commands
 
-You need Node 22 or newer (the Docker images pin Node 24) and pnpm 10.14 (`corepack enable`).
-Run `pnpm install --frozen-lockfile` once at the repo root. Always install with `--frozen-lockfile`:
-the lockfile also lists in-house apps (`apps/his-apps`) that not every checkout has, and a plain
-`pnpm install` without them drops their entries.
+You need Node 24 (the version in `.nvmrc`) and pnpm 10.14 (`corepack enable`). Run
+`pnpm install --frozen-lockfile` once at the repo root.
 
 | Command | What it does |
 |---|---|

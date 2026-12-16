@@ -4,6 +4,9 @@
   "description": "The software solution to digitalize your company",
   "main": "index.js",
   "packageManager": "pnpm@10.14.0",
+  "engines": {
+    "node": "^24.21.0"
+  },
   "scripts": {
     "test": "turbo run test",
     "test:coverage": "turbo run test:coverage",

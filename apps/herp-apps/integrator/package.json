@@ -20,7 +20,7 @@
         "@types/jest": "^30.0.0",
         "@types/js-yaml": "^4.0.9",
         "@types/lodash": "^4.17.20",
-        "@types/node": "^24.1.0",
+        "@types/node": "^24.10.9",
         "fastify-tsconfig": "^3.0.0",
         "jest": "^30.2.0",
         "nodemon": "^3.1.10",

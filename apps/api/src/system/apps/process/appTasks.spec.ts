@@ -13,7 +13,7 @@ const TASK = { name: 'article-import', path: '/tasks/article-import' };
 
 function serviceWith(endpoints: Array<{ task?: { name: string; path: string } }>): AppService {
     return {
-        requireAppById: () => ({ host: 'his-general', port: 6100, endpoints }),
+        requireAppById: () => ({ host: 'example-app', port: 6100, endpoints }),
     } as unknown as AppService;
 }
 
@@ -46,7 +46,7 @@ describe('starting an app task', () => {
     it('returns what the app answered', async () => {
         jest.spyOn(Axios, 'post').mockResolvedValue({ data: { done: false, percentage: 0 } });
         await expect(startTask(serviceWith([{ task: TASK }]), 'App.1', TASK.name)).resolves.toEqual({ done: false, percentage: 0 });
-        expect(Axios.post).toHaveBeenCalledWith('http://his-general:6100/tasks/article-import', {}, expect.objectContaining({ timeout: 15000 }));
+        expect(Axios.post).toHaveBeenCalledWith('http://example-app:6100/tasks/article-import', {}, expect.objectContaining({ timeout: 15000 }));
     });
 
     // The app was reachable and failed on its own side: the operator has to read that as the

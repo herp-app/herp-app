@@ -14,7 +14,7 @@
     "license": "",
     "devDependencies": {
         "@types/nconf": "^0.10.7",
-        "@types/node": "^24.1.0",
+        "@types/node": "^24.10.9",
         "@types/react": "^18.0.15",
         "ts-node": "^10.9.2",
         "typescript": "~5.9.2"

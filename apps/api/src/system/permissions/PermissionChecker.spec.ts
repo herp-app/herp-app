@@ -1025,7 +1025,7 @@ describe("PermissionChecker tests", () => {
 
         it("every grant the installation, the app manifests and the stored roles use keeps its intended coverage", () => {
             // [grant schema, checks it covers, checks it must not cover] — the schemas granted by
-            // the installation's roles, the herp-apps / his-apps manifests and the local roles.
+            // the installation's roles, the app manifests and the local roles.
             const inventory: Array<[string, Array<string>, Array<string>]> = [
                 ["Content", ["Content__system__users", "Content__system__assets", "Content__ordermanagement__calculationResult"], ["Version__his__order", "Comment__his__order"]],
                 ["Content__system__users", ["Content__system__users"], ["Content__system__userApiKeys", "Content__system__userDevicesLoggedIn"]],

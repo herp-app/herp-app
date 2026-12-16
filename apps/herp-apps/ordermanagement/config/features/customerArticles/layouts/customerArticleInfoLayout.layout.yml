@@ -4,7 +4,7 @@ bundle: Bundle.6179165c20b32aa362bfba11
 feature: Feature.6b12a077a7a6cc90c1e87e74
 name: customerArticleInfoLayout
 label: Customer Article Info Layout
-# Like the contract price of his-general: a key-facts strip with the customer and the quantities (and
+# A key-facts strip with the customer and the quantities (and
 # the article while reading), the price table over the full width, then the end text. At the bottom
 # the article and the record: a record made on its variant or product has them set already, so the
 # pickers are out of the way. Both bottom cards are for editing.

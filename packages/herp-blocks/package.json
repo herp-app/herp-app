@@ -25,7 +25,7 @@
     "test": "pnpm run typecheck && tsx --test \"src/**/*.test.ts\" && TZ=America/Los_Angeles tsx --test \"src/format.test.ts\" && TZ=Pacific/Auckland tsx --test \"src/format.test.ts\""
   },
   "devDependencies": {
-    "@types/node": "^24.1.0",
+    "@types/node": "^24.10.9",
     "typescript": "~5.9.3"
   }
 }
