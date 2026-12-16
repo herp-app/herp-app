@@ -9,7 +9,7 @@ import { showOnlyHumanUsersAtom } from '../../../../../app/AppContext';
 import { useWorkflowDesignerActions, useWorkflowMeta, useWorkflowRestoreVersion } from '../WorkflowDesignerContext';
 
 /**
- * @file Workflow-level settings form (label, name, debug, disabled, cancellable, concurrency, …).
+ * @file Workflow-level settings form (label, name, debug, disabled, cancellable, concurrency, priority, …).
  */
 
 /**
@@ -28,6 +28,7 @@ const META_FIELDS: ReadonlyArray<keyof IWorkflow & string> = [
     'disabled',
     'cancellable',
     'concurrency',
+    'priority',
     'timeout',
     'runAs',
 ];
