@@ -1,4 +1,5 @@
-import type { ICloudConnectStatus, IListResponse } from "herp-types";
+import type { ICloudConnectStatus } from "herp-core";
+import type { IListResponse } from "herp-types";
 import type { AxiosResponse, InternalAxiosRequestConfig } from "axios";
 import type { ICloudCardTenant } from "./cloudConnectStatus";
 import Axios, { AxiosError, AxiosHeaders } from "axios";

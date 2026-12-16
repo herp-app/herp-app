@@ -1,6 +1,6 @@
 import * as Haptics from "expo-haptics";
 import type { IListResponse, IWorkflowTaskWire } from "herp-types";
-import type { MobileScreen } from "herp-types/mobile";
+import type { MobileScreen } from "herp-core/mobile";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLatest } from "../app/useLatest";
 import { connectJobSocket } from "../jobs/jobSocket";

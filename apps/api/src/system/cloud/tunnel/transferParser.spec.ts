@@ -1,5 +1,5 @@
-import { CLOUD_TUNNEL_LIMITS } from 'herp-types/cloud';
-import type { CloudErrorCode, ICloudTransferOpen } from 'herp-types/cloud';
+import { CLOUD_TUNNEL_LIMITS } from 'herp-core/cloud';
+import type { CloudErrorCode, ICloudTransferOpen } from 'herp-core/cloud';
 import { parseCloudTransferOpen } from './transferParser.js';
 import { CloudTunnelError } from './tunnelErrors.js';
 

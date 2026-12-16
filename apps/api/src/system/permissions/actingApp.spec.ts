@@ -1,5 +1,5 @@
 import type { IPermission } from "./Permission.js";
-import { ACTING_APP_ACTIONS, isAdministratorGrant } from "herp-types/utils";
+import { ACTING_APP_ACTIONS, isAdministratorGrant } from "herp-core";
 import ContentGenerator from "../../../test/ContentGenerator.js";
 import TestSetup from "../../../test/TestSetup.js";
 import { actingAppMayCheck, actingAppRole } from "./actingApp.js";

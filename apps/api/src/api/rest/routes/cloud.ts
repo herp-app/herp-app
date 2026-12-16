@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
-import type { ICloudConnectClaimRequest, ICloudConnectTunnelRequest } from 'herp-types';
+import type { ICloudConnectClaimRequest, ICloudConnectTunnelRequest } from 'herp-core';
 import CloudResolver from '../../../resolvers/CloudResolver.js';
 import { CloudConnectError } from '../../../system/cloud/cloudErrors.js';
 

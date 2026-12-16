@@ -84,6 +84,7 @@
     "generate-password": "^1.7.1",
     "herp-blocks": "workspace:*",
     "herp-context": "workspace:*",
+    "herp-core": "workspace:*",
     "herp-expressions": "workspace:*",
     "herp-times": "workspace:*",
     "herp-types": "workspace:*",

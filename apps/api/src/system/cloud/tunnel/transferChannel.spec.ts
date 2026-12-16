@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import { Readable } from 'node:stream';
 import WebSocket, { WebSocketServer } from 'ws';
-import { CLOUD_TRANSFER_CHUNK_BYTES, CLOUD_TRANSFER_CLOSE, parseCloudTransferControl } from 'herp-types/cloud';
+import { CLOUD_TRANSFER_CHUNK_BYTES, CLOUD_TRANSFER_CLOSE, parseCloudTransferControl } from 'herp-core/cloud';
 import CloudTransferChannel from './transferChannel.js';
 import type { ICloudTransferChannelOptions } from './transferChannel.js';
 

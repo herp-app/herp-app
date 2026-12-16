@@ -5,7 +5,7 @@ import * as Path from 'node:path';
 import Mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import type { SystemLogVariant } from 'herp-types';
-import type { CloudInstanceId } from 'herp-types/cloud';
+import type { CloudInstanceId } from 'herp-core/cloud';
 import { claimRequestProblems, thumbprintOf } from '../../../test/cloudContract.js';
 import { StubCloudApi } from '../../../test/stubCloudApi.js';
 import type { IStubCloudRequest } from '../../../test/stubCloudApi.js';

@@ -4,8 +4,10 @@ import type { INodeTypeMeta } from "../NodeType.js";
 import {
     SCAN_CODE_KEY_MAX_LENGTH,
     SCAN_CODE_MAX_BYTES,
-    WORKFLOW_NODE_TYPES,
     isScanTriggerKey,
+} from "herp-core";
+import {
+    WORKFLOW_NODE_TYPES,
     parseWorkflowUserForm,
     workflowUserFormSchema,
 } from "herp-types";
@@ -16,7 +18,7 @@ import WorkflowUserFormSchema from "../../tasks/WorkflowUserFormSchema.js";
 
 /**
  * @file Trigger node type `workflow/trigger/scan`: fired when a phone scans a printed herp scan
- * code (`herp-types` `scanCode.ts`) that names this workflow and the node's key. The optional
+ * code (`herp-core` `scanCode.ts`) that names this workflow and the node's key. The optional
  * payload schema is the only validation of the code's payload `d`; the validated values become
  * `context.trigger.data` (source `scan`). Payload fields are limited to flat types a code can
  * carry: scalars, references, enumerations and their multiples.

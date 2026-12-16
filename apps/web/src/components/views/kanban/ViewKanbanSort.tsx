@@ -1,4 +1,4 @@
-import { sortPathForField } from "herp-types";
+import { sortPathForField } from "herp-core";
 import { Button, Divider, Icon, ListItemText, Menu, MenuItem } from "herp-ui";
 import { useState } from "react";
 import { useT } from "../../translation/Translation";

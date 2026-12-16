@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { IWorkflowTaskFileIntake } from "herp-types/mobile";
+import type { IWorkflowTaskFileIntake } from "herp-core/mobile";
 import { HttpError, OfflineError } from "../session/sessionClient";
 import {
     cameraCanSubmit,

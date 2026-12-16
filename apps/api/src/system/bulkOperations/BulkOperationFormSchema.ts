@@ -1,4 +1,5 @@
-import { BULK_EXCLUDED_FIELD_NAMES, BULK_EXCLUDED_FIELD_TYPES, isBulkClosedComposite, isBulkEditableFieldType } from "herp-types";
+import { BULK_EXCLUDED_FIELD_NAMES, BULK_EXCLUDED_FIELD_TYPES, isBulkEditableFieldType } from "herp-types";
+import { isBulkClosedComposite } from "herp-core";
 import type { ISchema } from "../schemas/ISchema.js";
 import type { IField } from "../fields/Field.js";
 import Schema from "../schemas/Schema.js";

@@ -11,7 +11,7 @@ import type SchemaBase from "../schemas/SchemaBase.js";
 import type { GuardedType, OwnerField } from "./guardedTypes.js";
 import _ from "lodash";
 import { contentTypeOf, hidType, REVEAL_ONCE_KEY } from "herp-types";
-import { IDENTITY_PERMISSION_SCHEMA, isIdentityEntry, isIdentityGrant } from "herp-types/utils";
+import { IDENTITY_PERMISSION_SCHEMA, isIdentityEntry, isIdentityGrant } from "herp-core";
 import { hidOf } from "../utils/helper.js";
 import { sensitivePaths } from "../utils/sensitiveValues.js";
 import { holdsRecord, isWalkable, MAX_VALUE_DEPTH } from "../utils/valuePaths.js";

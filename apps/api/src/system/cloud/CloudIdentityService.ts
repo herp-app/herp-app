@@ -2,9 +2,9 @@ import { createPrivateKey, generateKeyPairSync, randomBytes } from 'node:crypto'
 import type { KeyObject } from 'node:crypto';
 import * as Fs from 'node:fs';
 import * as Path from 'node:path';
-import type { CloudConnectIdentityState } from 'herp-types';
-import { isCloudInstanceId } from 'herp-types/cloud';
-import type { CloudInstanceId, CloudPublicJwk, ICloudFingerprint } from 'herp-types/cloud';
+import type { CloudConnectIdentityState } from 'herp-core';
+import { isCloudInstanceId } from 'herp-core/cloud';
+import type { CloudInstanceId, CloudPublicJwk, ICloudFingerprint } from 'herp-core/cloud';
 import { getCloudConfig } from '../../serverconfig/index.js';
 import HerpId from '../utils/idProvider/IdProvider.js';
 import SystemLogMessageService from '../systemLogMessages/SystemLogMessageService.js';
@@ -12,6 +12,11 @@ import CloudStateStore from './CloudStateStore.js';
 import type { ICloudIdentityRecord } from './CloudStateStore.js';
 import { cloudJwkThumbprint, cloudPublicJwkOf, sha256Hex } from './cloudKeys.js';
 import type { ICloudInstanceSigner } from './cloudTokens.js';
+
+/**
+ * @file The instance's identity towards herp Cloud: the instance id, the private key file and the
+ * host marker beside it.
+ */
 
 /** The host marker's file name, beside the key file. */
 export const HOST_MARKER_FILE = 'host-marker';

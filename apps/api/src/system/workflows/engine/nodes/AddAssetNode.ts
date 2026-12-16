@@ -5,7 +5,7 @@ import type { INodeExecuteArgs, INodeOutcome, INodeTypeMeta } from "../NodeType.
 import { Readable } from "node:stream";
 import Axios from "axios";
 import { APP_FILE_TOKEN_HEADER, WORKFLOW_NODE_TYPES, isHidOfType } from "herp-types";
-import { decodeDataUri, isAppFileReference, isInlineFileReference, isTaskFileReference } from "herp-types/utils";
+import { decodeDataUri, isAppFileReference, isInlineFileReference, isTaskFileReference } from "herp-core";
 import { WorkflowNodeType } from "../NodeType.js";
 import AppService from "../../../apps/AppService.js";
 import BlobService from "../../../blobs/BlobService.js";

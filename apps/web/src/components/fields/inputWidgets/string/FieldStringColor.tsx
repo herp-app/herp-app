@@ -5,7 +5,7 @@ import ClearIcon from '@mui/icons-material/Clear';
 import CheckIcon from '@mui/icons-material/Check';
 import React, { useState, useMemo, useCallback } from 'react';
 import { HexColorPicker } from 'react-colorful';
-import { isColorValue } from 'herp-types/utils';
+import { isColorValue } from 'herp-core';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { useT } from '../../../translation/Translation';
 import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';

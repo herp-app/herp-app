@@ -1,6 +1,6 @@
-import type { MobilePageMessage, MobileShellMessage } from "herp-types";
+import type { MobilePageMessage, MobileShellMessage } from "herp-core";
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { parseMobilePageMessage } from "herp-types/utils";
+import { parseMobilePageMessage } from "herp-core";
 import type { BridgeHost } from "./pageBridge";
 import { createPageBridge, TOKEN_REQUEST_TIMEOUT_MS } from "./pageBridge";
 

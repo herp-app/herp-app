@@ -1,7 +1,7 @@
 import * as Fs from 'node:fs';
 import * as Path from 'node:path';
 import type { SystemLogVariant } from 'herp-types';
-import type { CloudErrorCode } from 'herp-types/cloud';
+import type { CloudErrorCode } from 'herp-core/cloud';
 import { getCloudConfig, getServerConfigs } from '../../serverconfig/index.js';
 import CronService from '../cron/CronService.js';
 import SystemLogMessageService from '../systemLogMessages/SystemLogMessageService.js';

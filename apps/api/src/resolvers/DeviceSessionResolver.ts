@@ -1,4 +1,4 @@
-import type { IPairingStatus, IPairingTokenResponse, IPairRequest, IPairResponse } from "herp-types";
+import type { IPairingStatus, IPairingTokenResponse, IPairRequest, IPairResponse } from "herp-core";
 import Bcrypt from "bcryptjs";
 import * as Configs from "../serverconfig/index.js";
 import UserService, { type IAccessTokenClaims, type PairingRefusal, type RequestCredential } from "../system/user/UserService.js";

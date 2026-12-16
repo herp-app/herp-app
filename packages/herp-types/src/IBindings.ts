@@ -4,7 +4,7 @@ import type { IValues } from "./general.js";
 /**
  * @file Contracts of bindings: a `keyValue` field whose keys name a field inside a sibling
  * structure (a list of blocks or documents, or a single block) and whose values are expressions
- * the consumer resolves later. The key format lives in `herp-types/utils` (`parseBindingKey`,
+ * the consumer resolves later. The key format lives in `herp-core` (`parseBindingKey`,
  * `bindingKeyOf`); the core's bindings input widget edits such a field with this configuration.
  */
 

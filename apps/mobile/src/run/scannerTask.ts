@@ -1,6 +1,7 @@
-import type { IWorkflowTaskScannerPresentation, WORKFLOW_TASK_SUBMIT_KEY, WorkflowCodeFormat } from "herp-types";
-import type { MobileTaskButton } from "herp-types/mobile";
-import { MOBILE_TASK_BUTTONS_MAX, WORKFLOW_CODE_FORMATS, isWorkflowCodeFormat, toMobileTaskButton, workflowScanPatternMatches } from "herp-types/mobile";
+import type { IWorkflowTaskScannerPresentation, WorkflowCodeFormat } from "herp-core";
+import type { WORKFLOW_TASK_SUBMIT_KEY } from "herp-types";
+import type { MobileTaskButton } from "herp-core/mobile";
+import { MOBILE_TASK_BUTTONS_MAX, WORKFLOW_CODE_FORMATS, isWorkflowCodeFormat, toMobileTaskButton, workflowScanPatternMatches } from "herp-core/mobile";
 import { HttpError, OfflineError } from "../session/sessionClient";
 
 /**

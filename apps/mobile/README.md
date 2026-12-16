@@ -11,13 +11,13 @@ once the web moves to React 19.
 
 - Install with pnpm inside this folder only. Never commit a `package-lock.json` (npm rejects the
   `link:` dependency).
-- `herp-types` is linked from `../../packages/herp-types` and read from its built `lib/`. Build it
+- `herp-core` and `herp-types` are linked from `../../packages/` and read from their built `lib/`. Build them
   **at the repo root first**, and again after every change to it:
 
   ```sh
   # repo root
   pnpm install
-  pnpm -F "herp-types..." build   # herp-types and the workspace packages it imports (herp-expressions)
+  pnpm -F "herp-core..." build    # herp-core and the workspace packages it imports (herp-types, herp-expressions)
 
   # then here
   cd apps/mobile
@@ -104,11 +104,11 @@ remote`, `autoIncrement`); the marketing version is `version` in `app.config.ts`
 
 EAS builds from an archive of the git repository, also with `--local`. The root `.easignore`
 replaces every `.gitignore` for that archive: it holds only `apps/mobile` and the built
-`packages/herp-types` (its `lib/` is git-ignored but the app links it). So build herp-types first;
-`eas-build-pre-install` stops the build otherwise.
+`packages/herp-core` and `packages/herp-types` (their `lib/` is git-ignored but the app links them).
+So build them first; `eas-build-pre-install` stops the build otherwise.
 
 ```sh
-pnpm --filter herp-types build          # at the repository root
+pnpm -F "herp-core..." build            # at the repository root
 cd apps/mobile
 npm i -g eas-cli && eas login           # once; a free Expo account
 eas init                                # once; links the EAS project (add the projectId it prints to app.config.ts)

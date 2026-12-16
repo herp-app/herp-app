@@ -1,7 +1,7 @@
 import * as Application from "expo-application";
 import * as Device from "expo-device";
 import * as SplashScreen from "expo-splash-screen";
-import type { IMobileConnectionTarget } from "herp-types/mobile";
+import type { IMobileConnectionTarget } from "herp-core/mobile";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Alert, Platform } from "react-native";
 import { ALLOW_HTTP } from "../app/appVariant";

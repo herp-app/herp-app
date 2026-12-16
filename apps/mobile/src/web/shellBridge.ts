@@ -1,14 +1,14 @@
-import type { MobilePageMessage, MobileScreen, MobileScreenKind, MobileShellMessage, MobileTaskButton, MobileTokenUnavailableReason } from "herp-types/mobile";
+import type { MobilePageMessage, MobileScreen, MobileScreenKind, MobileShellMessage, MobileTaskButton, MobileTokenUnavailableReason } from "herp-core/mobile";
 import {
     MOBILE_OPEN_EXTERNAL_PROTOCOLS,
     MOBILE_PAGE_PATH,
     MOBILE_VIEWPORT_MAX_BOTTOM_INSET,
     parseMobilePageMessage,
     parseMobileShellMessage,
-} from "herp-types/mobile";
+} from "herp-core/mobile";
 
 /**
- * @file Shell side of the WebView bridge. The contract is `IMobileBridge` in herp-types. One bridge
+ * @file Shell side of the WebView bridge. The contract is `IMobileBridge` in herp-core. One bridge
  * per WebView; `WebScreen.tsx` is a thin host that feeds WebView events in and carries out the
  * returned effects. Pure module: no React Native import, the random source is injected, and timers
  * are effects (`armTimer` / `clearTimer`) that the host turns into real timeouts and reports back

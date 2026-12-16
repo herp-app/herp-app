@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
-import { CLOUD_TUNNEL_HOST, parseCloudBearer } from 'herp-types/cloud';
-import type { CloudMethod } from 'herp-types/cloud';
+import { CLOUD_TUNNEL_HOST, parseCloudBearer } from 'herp-core/cloud';
+import type { CloudMethod } from 'herp-core/cloud';
 
 /**
  * @file The Bearer bridge: turns an internet consumer's `Authorization: Bearer <keyId>.<secret>` into

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { IWorkflowTaskScannerOptions, IWorkflowTaskScannerPresentation } from "herp-types";
-import { MOBILE_TASK_BUTTONS_MAX, WORKFLOW_CODE_FORMATS } from "herp-types/mobile";
+import type { IWorkflowTaskScannerOptions, IWorkflowTaskScannerPresentation } from "herp-core";
+import { MOBILE_TASK_BUTTONS_MAX, WORKFLOW_CODE_FORMATS } from "herp-core/mobile";
 import { HttpError, OfflineError } from "../session/sessionClient";
 import {
     SCANNER_SUBMIT_BUTTON,

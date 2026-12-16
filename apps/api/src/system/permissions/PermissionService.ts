@@ -21,7 +21,7 @@ import PermissionError from "./PermissionError.js";
 import PermissionChecker from "./PermissionChecker.js";
 import type { IPermissionSubject } from "./PermissionChecker.js";
 import Resolver from "../resolver/Resolver.js";
-import { isAdministratorGrant } from "herp-types/utils";
+import { isAdministratorGrant } from "herp-core";
 import { FIELD_TYPE_ROOT, isHidOfType, typeFamilyOf } from "herp-types";
 
 /**

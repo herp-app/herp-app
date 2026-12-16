@@ -1,5 +1,5 @@
-import { CLOUD_METHODS, CLOUD_REQUEST_HEADERS, CLOUD_TUNNEL_LIMITS, cloudRequestTarget } from 'herp-types/cloud';
-import type { CloudMethod, ICloudRequest } from 'herp-types/cloud';
+import { CLOUD_METHODS, CLOUD_REQUEST_HEADERS, CLOUD_TUNNEL_LIMITS, cloudRequestTarget } from 'herp-core/cloud';
+import type { CloudMethod, ICloudRequest } from 'herp-core/cloud';
 import { CloudTunnelError } from './tunnelErrors.js';
 
 /**
@@ -7,10 +7,10 @@ import { CloudTunnelError } from './tunnelErrors.js';
  * anything of it reaches the REST stack. The raw value is `unknown` and narrowed field by field.
  *
  * The validators (`utf8ByteLength`, `isWhatwgTarget`, the header-value grammar) read the envelope
- * as `herp-types/cloud` describes it (`ICloudRequest`, `CLOUD_TUNNEL_LIMITS`), and the relay must
+ * as `herp-core/cloud` describes it (`ICloudRequest`, `CLOUD_TUNNEL_LIMITS`), and the relay must
  * read it the same, to the byte: a target the relay passes and the core refuses fails one request,
  * but a header the core answers that the relay refuses closes the tunnel. Whether the two agree is
- * proven where both run together, until the validators move into herp-types.
+ * proven where both run together, until the validators move into herp-core.
  */
 
 /** A UTF-16 low surrogate, the second half of a pair. */

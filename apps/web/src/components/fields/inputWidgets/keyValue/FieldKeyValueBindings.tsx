@@ -1,5 +1,5 @@
 import type { IBindingsInputConfiguration, IField, IFieldKeyValue, IFieldsInputWidgetProps, IFieldWidget } from "herp-types";
-import { bindingEntriesOf } from "herp-types/utils";
+import { bindingEntriesOf } from "herp-core";
 import { Alert, Autocomplete, Box, Button, FormHelperText, Grid, IconButton, Stack, TextField, Tooltip, Typography, useTheme } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import DeleteIcon from "@mui/icons-material/Delete";

@@ -2,7 +2,7 @@ import type { INodeExecuteArgs, INodeOutcome } from "../NodeType.js";
 import type { IField } from "../../../fields/Field.js";
 import type { ITaskFileReference, IWorkflowTaskButton, IWorkflowTaskFileIntake, IWorkflowTaskPresentation } from "herp-types";
 import { WORKFLOW_TASK_FILE_MAX_BYTES, WORKFLOW_TASK_SUBMIT_KEY, workflowTaskButtons } from "herp-types";
-import { isTaskFileReference } from "herp-types/utils";
+import { isTaskFileReference } from "herp-core";
 import { field } from "./nodeFields.js";
 import { optionalDate, optionalString, requiredString } from "./nodeInputs.js";
 import {

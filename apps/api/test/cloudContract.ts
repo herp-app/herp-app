@@ -12,11 +12,11 @@ import {
     cloudJwkThumbprintInput,
     isCloudInstanceId,
     isCloudPublicJwk,
-} from 'herp-types/cloud';
-import type { CloudInstanceTokenAudience, CloudPublicJwk } from 'herp-types/cloud';
+} from 'herp-core/cloud';
+import type { CloudInstanceTokenAudience, CloudPublicJwk } from 'herp-core/cloud';
 
 /**
- * @file What the core sends herp Cloud, held against the public contract in `herp-types/cloud` and
+ * @file What the core sends herp Cloud, held against the public contract in `herp-core/cloud` and
  * nothing else: the token types and claims (`ICloudInstanceTokenClaims`), the claim body
  * (`ICloudClaimRequest`), the answer an envelope gets (`ICloudResponse`) and the tunnel limits.
  *

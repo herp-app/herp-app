@@ -2,7 +2,7 @@ import type { ILayoutElement, ILayoutPageAreaData, ILayoutRegion, PageAreaKind }
 import type { ReactElement, ReactNode } from 'react';
 import { createContext, useContext, useLayoutEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { layoutChildRegions } from 'herp-types/utils';
+import { layoutChildRegions } from 'herp-core';
 import LayoutRegion from './LayoutRegion';
 import { LayoutVisibilityProvider, useLayoutVisibilityContext, type LayoutVisibilityApi } from './LayoutVisibility';
 import { useLayoutSlotState } from './LayoutSlotState';

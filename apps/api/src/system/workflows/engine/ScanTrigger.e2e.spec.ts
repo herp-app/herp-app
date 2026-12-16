@@ -5,7 +5,7 @@ import type { IValues } from "../../fields/BaseCollection.js";
 import type { IListResponse } from "../../utils/query/IQuery.js";
 import type User from "../../user/User.js";
 import type { IApiKeyPair, RolePermission } from "../../../../test/restHarness.js";
-import { buildScanTriggerCode, parseScanCode } from "herp-types";
+import { buildScanTriggerCode, parseScanCode } from "herp-core";
 import ConfigurationGenerator from "../../../../test/ConfigurationGenerator.js";
 import ContentGenerator from "../../../../test/ContentGenerator.js";
 import TestSetup from "../../../../test/TestSetup.js";

@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { IValues } from "../fields/BaseCollection.js";
 import type { IAccount, IApiKeyPair, Method, RolePermission } from "../../../test/restHarness.js";
 import Crypto from "crypto";
-import { isAdministratorEntry } from "herp-types/utils";
+import { isAdministratorEntry } from "herp-core";
 import TestSetup from "../../../test/TestSetup.js";
 import {
     ADMIN_GRANT,
@@ -18,6 +18,10 @@ import {
 import ContentResolver from "../../resolvers/ContentResolver.js";
 import CoreUpdateResolver from "../../resolvers/CoreUpdateResolver.js";
 import { getHid } from "../utils/helper.js";
+
+/**
+ * @file End-to-end spec that a user of the default role cannot gain rights through users and roles.
+ */
 
 /**
  * Default-role users cannot escalate through users and roles (0.8.6).

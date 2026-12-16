@@ -1,8 +1,12 @@
 import type { ISchema as ISchemaBase } from "herp-types";
-import { sortedSchemaEntries } from "herp-types";
+import { sortedSchemaEntries } from "herp-core";
 import type { ISchema as ISchemaInternal } from "../../schemas/ISchema.js";
 import Schema from "../../schemas/Schema.js";
 import { extractEmbeddedWidgets, reattachEmbeddedWidgets } from "./dynamicDocumentEmbeddedWidgets.js";
+
+/**
+ * @file Serializes an effective runtime schema for the client, every entry through its field class.
+ */
 
 /**
  * The effective runtime schema as the CLIENT needs it: every entry is run

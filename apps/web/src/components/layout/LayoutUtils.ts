@@ -1,5 +1,5 @@
 import type { ILayoutRegion, LayoutGapSize, LayoutGridSpan } from 'herp-types';
-import { layoutTreeSlotIds } from 'herp-types/utils';
+import { layoutTreeSlotIds } from 'herp-core';
 import gapStyles from './LayoutGap.module.css';
 
 /**

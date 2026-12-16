@@ -15,7 +15,7 @@ import SystemConfigurationService from "../configurations/SystemConfigurationSer
 import { getFieldInstance } from "../fields/fields/index.js";
 import _ from 'lodash';
 import HerpId from "../utils/idProvider/IdProvider.js";
-import { pageAreaViolations, sidebarRailViolations } from "herp-types/utils";
+import { pageAreaViolations, sidebarRailViolations } from "herp-core";
 import ValidationError, { ValidationErrorType } from "../schemas/ValidationError.js";
 import { labelPlacementItems, wrapperLabelPlacementItems } from "./presentationItems.js";
 import { FEATURE_KEY } from "herp-types";

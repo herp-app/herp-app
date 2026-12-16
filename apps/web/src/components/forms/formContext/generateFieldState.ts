@@ -1,5 +1,10 @@
 import type { FieldPath, FormFieldStates, IField, IFormState } from "herp-types";
-import { generateFieldState as sharedGenerateFieldState } from "herp-types/utils";
+import { generateFieldState as sharedGenerateFieldState } from "herp-core";
+
+/**
+ * @file Web side of `generateFieldState` of herp-core: creates the form state of one field with the
+ * form's configuration.
+ */
 
 type Props = {
     field: IField;

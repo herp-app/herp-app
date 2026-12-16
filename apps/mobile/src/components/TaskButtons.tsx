@@ -1,5 +1,5 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
-import type { MobileTaskButton } from "herp-types/mobile";
+import type { MobileTaskButton } from "herp-core/mobile";
 import { useCallback, useMemo } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { colors, font, radius, spacing } from "../theme/theme";

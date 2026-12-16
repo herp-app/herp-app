@@ -8,7 +8,7 @@ import { workflowTaskPresentation } from "./workflowTask.js";
  * it alone. The presentation only tells a client how to capture (camera, gallery, downscaling, the
  * document scanner); it never changes validation, and a client that does not know it shows the
  * generic file picker.
- * Dependency-free on purpose: `herp-types/mobile` re-exports it (see `mobile.test.ts`).
+ * Dependency-free on purpose: `herp-types/slim` re-exports it (see `slim.test.ts`).
  */
 
 /** Hard ceiling of one uploaded task file, whatever a node configures. */

@@ -1,5 +1,5 @@
 import type { IBindingTarget, IField, ISchema } from "herp-types";
-import { bindingKeyOf, parseBindingKey } from "herp-types/utils";
+import { bindingKeyOf, parseBindingKey } from "herp-core";
 
 /**
  * @file Path derivation of the bindings widget, pure and schema-driven: which structure the
@@ -7,7 +7,7 @@ import { bindingKeyOf, parseBindingKey } from "herp-types/utils";
  * units the form currently holds (from its field paths), which leaf fields a unit offers, the
  * target key and label of each, a stored key located again (also as the offered target it names
  * under another spelling), and a clicked field path turned into a target. The key format is
- * `herp-types/utils`' bindings key (`parseBindingKey`).
+ * herp-core's bindings key (`parseBindingKey`).
  */
 
 /** One list on the way from the bindings field's document to the units. */

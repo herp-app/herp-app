@@ -1,7 +1,7 @@
 import * as Fs from 'node:fs';
 import * as Path from 'node:path';
-import { isCloudPublicJwk } from 'herp-types/cloud';
-import type { CloudPublicJwk } from 'herp-types/cloud';
+import { isCloudPublicJwk } from 'herp-core/cloud';
+import type { CloudPublicJwk } from 'herp-core/cloud';
 import { cloudJwkThumbprint } from './cloudKeys.js';
 
 /**

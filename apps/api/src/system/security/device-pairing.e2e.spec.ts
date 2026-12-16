@@ -1,6 +1,6 @@
 import { jest } from "@jest/globals";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
-import type { IPairingStatus, IPairingTokenResponse, IPairResponse } from "herp-types";
+import type { IPairingStatus, IPairingTokenResponse, IPairResponse } from "herp-core";
 import type { IValues } from "../fields/BaseCollection.js";
 import type { IApiKeyPair, Method } from "../../../test/restHarness.js";
 import Crypto from "crypto";

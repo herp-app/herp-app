@@ -1,9 +1,10 @@
-import type { MobilePageMessage, MobileShellMessage } from "herp-types";
-import { parseMobilePageMessage, parseMobileShellMessage, randomUuid } from "herp-types/utils";
+import type { MobilePageMessage, MobileShellMessage } from "herp-core";
+import { parseMobilePageMessage, parseMobileShellMessage } from "herp-core";
+import { randomUuid } from "herp-types/utils";
 import type { AccessTokenGrant } from "../../utils/tokenManager";
 
 /**
- * @file The page side of the shell bridge (contract `IMobileBridge` in herp-types): accepts the
+ * @file The page side of the shell bridge (contract `IMobileBridge` in herp-core): accepts the
  * shell's `init` once, stamps every outgoing message with the session nonce, requests tokens
  * single-flight with a timeout, and fans shell events (`resume`, `back`, the task bar's
  * `pressButton` and `viewport`) out to subscribers. The receive endpoint `window.herpMobileBridge`
@@ -60,7 +61,7 @@ type PendingTokenRequest = {
 };
 
 /**
- * The page side of the shell bridge (contract in `herp-types` `IMobileBridge`).
+ * The page side of the shell bridge (contract in `herp-core` `IMobileBridge`).
  *
  * Installs `herpMobileBridge.receive` on the host as a frozen, non-writable, non-configurable
  * global — a second install throws. Everything the shell sends is read through

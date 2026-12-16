@@ -13,7 +13,7 @@
     "ios": "APP_VARIANT=development expo run:ios",
     "test": "tsx --test \"src/**/*.test.ts\"",
     "type-check": "tsc --noEmit",
-    "eas-build-pre-install": "node -e \"require('fs').accessSync('../../packages/herp-types/lib/mobile.js')\" || (echo 'Build herp-types first: pnpm --filter herp-types build' && exit 1)"
+    "eas-build-pre-install": "node -e \"require('fs').accessSync('../../packages/herp-core/lib/mobile.js'); require('fs').accessSync('../../packages/herp-types/lib/slim.js')\" || (echo 'Build herp-core first: pnpm -F \"herp-core...\" build' && exit 1)"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.1.1",
@@ -33,6 +33,7 @@
     "expo-status-bar": "~58.0.5",
     "expo-system-ui": "~58.0.7",
     "fast-json-patch": "3.1.1",
+    "herp-core": "link:../../packages/herp-core",
     "herp-types": "link:../../packages/herp-types",
     "pdf-lib": "1.17.1",
     "react": "19.3.0",

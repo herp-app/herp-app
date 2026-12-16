@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { IFilter } from "herp-types";
-import { FILTER_STARTS_WITH_OPERATOR, buildStartsWithRegex, parseStartsWithRegexPrefix } from "herp-types";
+import { FILTER_STARTS_WITH_OPERATOR, buildStartsWithRegex, parseStartsWithRegexPrefix } from "herp-core";
 import { Query } from "mingo";
 import { buildIFilterFromState, buildStateFromIFilter } from "./filterWidgetConverter";
 import { buildFilterSchemaInfo } from "./useFilterSchema";

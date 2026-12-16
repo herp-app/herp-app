@@ -1,6 +1,6 @@
 import type { IEntity, ILayoutRegion, IVisibilityGroup } from 'herp-types';
 import { Button, IconButton, Text } from "herp-ui";
-import { layoutChildRegions } from 'herp-types/utils';
+import { layoutChildRegions } from 'herp-core';
 import { useMemo, useState } from 'react';
 import { Box, Checkbox, Collapse, FormControlLabel, TextField, Tooltip } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { IMobileConnectionTarget } from "herp-types/mobile";
+import type { IMobileConnectionTarget } from "herp-core/mobile";
 import {
     DEFAULT_TIMEOUTS,
     HttpError,

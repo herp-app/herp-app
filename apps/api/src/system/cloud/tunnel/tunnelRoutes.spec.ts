@@ -1,6 +1,6 @@
 import type { FastifyInstance, HTTPMethods } from 'fastify';
 import nconf from 'nconf';
-import { CLOUD_TRANSFER_ROUTES } from 'herp-types/cloud';
+import { CLOUD_TRANSFER_ROUTES } from 'herp-core/cloud';
 import { buildRestApp } from '../../../../test/restHarness.js';
 import { CLOUD_TUNNEL_ROUTES, isCloudTunnelAppPath, isCloudTunnelAppRoute, isCloudTunnelContentAccess, isCloudTunnelPath, isCloudTunnelRoute } from './tunnelRoutes.js';
 

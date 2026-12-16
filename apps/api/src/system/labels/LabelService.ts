@@ -4,7 +4,7 @@ import type { ISchemaValidationOptions } from "../schemas/ISchema.js";
 import { getHid } from "../utils/helper.js";
 import { populateByPath } from "../schemas/SchemaUtils.js";
 import { deriveLabelPopulatePaths, resolveLabelTemplate } from "./referenceLabelTemplate.js";
-import { defaultLabelOf } from "herp-types/utils";
+import { defaultLabelOf } from "herp-core";
 
 /**
  * @file Labels a document (`_label`) by its schema's reference label template, resolved against

@@ -1,5 +1,5 @@
 import type { DisplayLabelMode, FieldDisplayVariant, IField, IFieldsDisplayDefaultConfiguration, IValues } from 'herp-types';
-import { resolveLabelPlacement } from 'herp-types/utils';
+import { resolveLabelPlacement } from 'herp-core';
 import { Text } from 'herp-ui';
 import { createContext, useContext, type ReactNode } from 'react';
 import T from '../../translation/Translation';

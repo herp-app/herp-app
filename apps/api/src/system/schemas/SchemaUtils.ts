@@ -8,7 +8,7 @@ import Resolver from "../resolver/Resolver.js";
 import SchemaBase from "./SchemaBase.js";
 import _ from 'lodash';
 import { resolveLabelTemplate } from "../labels/referenceLabelTemplate.js";
-import { defaultLabelOf } from "herp-types/utils";
+import { defaultLabelOf } from "herp-core";
 import { FIELD_TYPE_ROOT, hidType, isHid, typeFamilyOf } from "herp-types";
 import Schema from "./Schema.js";
 import ValidationError from "./ValidationError.js";

@@ -1,4 +1,4 @@
-import type { MobileTaskButton } from "herp-types";
+import type { MobileTaskButton } from "herp-core";
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { createDevTaskBar } from "./devTaskBar";
 

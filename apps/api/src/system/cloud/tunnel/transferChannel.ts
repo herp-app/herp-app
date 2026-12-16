@@ -1,10 +1,10 @@
 import { Readable } from 'node:stream';
 import type WebSocket from 'ws';
-import { CLOUD_TRANSFER_CHUNK_BYTES, CLOUD_TRANSFER_CLOSE, parseCloudTransferControl } from 'herp-types/cloud';
-import type { CloudTransferResponseHeader } from 'herp-types/cloud';
+import { CLOUD_TRANSFER_CHUNK_BYTES, CLOUD_TRANSFER_CLOSE, parseCloudTransferControl } from 'herp-core/cloud';
+import type { CloudTransferResponseHeader } from 'herp-core/cloud';
 
 /**
- * @file The core's end of one transfer socket (herp-types `cloud/transfer.ts`): the relay's frames
+ * @file The core's end of one transfer socket (herp-core `cloud/transfer.ts`): the relay's frames
  * become the request body stream the route reads, and the route's answer goes back as head, chunks
  * and `end`. Neither side is buffered whole: the socket pauses while the route does not read, and
  * each chunk of the answer leaves only after the one before has.

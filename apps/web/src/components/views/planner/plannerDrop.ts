@@ -1,4 +1,4 @@
-import { RANK_STEP, rankBetween } from "herp-types/utils";
+import { RANK_STEP, rankBetween } from "herp-core";
 import type { IValues } from "herp-types";
 import { dayBounds, toInstant, toLocal, type Day } from "herp-times";
 import { getHid } from "../../../utils/helper";

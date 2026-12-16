@@ -1,13 +1,13 @@
-import type { IScanTriggerCode } from "herp-types";
-import type { IMobileConnectionTarget, IParseMobileConnectionOptions } from "herp-types/mobile";
-import { classifyScannedCode, parseMobileConnection, parseScanCode } from "herp-types/mobile";
+import type { IScanTriggerCode } from "herp-core";
+import type { IMobileConnectionTarget, IParseMobileConnectionOptions } from "herp-core/mobile";
+import { classifyScannedCode, parseMobileConnection, parseScanCode } from "herp-core/mobile";
 
 /**
  * @file What the phone makes of a scanned QR code, as pure functions. The home scan button's camera
  * (`triggerScanRead`) starts a herp scan code at once and gives a hint for anything else (a pairing
  * code, a foreign code) while scanning goes on; the scan-to-connect screen (`connectScanRead`)
  * pairs with a connection code and tells a herp scan code to connect first. Scanned text is only
- * ever parsed by the strict herp-types parsers: a scanned URL is never opened.
+ * ever parsed by the strict herp-core parsers: a scanned URL is never opened.
  */
 
 /** Hint for a pairing code under the home scan button. */

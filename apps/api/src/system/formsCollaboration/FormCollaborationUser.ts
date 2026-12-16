@@ -6,11 +6,15 @@ import { presentUserValues } from "../user/userProjections.js";
 import SharedDocumentUser from "../sharedDocument/SharedDocumentUser.js";
 import Permission from "../permissions/Permission.js";
 import { forEachValueDeep } from "../utils/helper.js";
-import { schemaRunner } from "herp-types/utils";
+import { schemaRunner } from "herp-core";
 import jsonPatch from "fast-json-patch";
 import PermissionService from "../permissions/PermissionService.js";
 import PermissionChecker, { subjectOf } from "../permissions/PermissionChecker.js";
 import _ from 'lodash';
+
+/**
+ * @file One user of a collaborative form: their value changes, checked against their permissions.
+ */
 
 export default class FormCollaborationUser extends SharedDocumentUser<IFormCollaborationData> {
 

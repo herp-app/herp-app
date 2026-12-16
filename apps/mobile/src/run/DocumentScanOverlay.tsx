@@ -2,7 +2,7 @@ import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { File, Paths } from "expo-file-system";
 import * as Haptics from "expo-haptics";
 import type { IWorkflowTaskFileWire } from "herp-types";
-import type { IWorkflowTaskDocumentScannerPresentation, IWorkflowTaskFileIntake, MobileTaskButton } from "herp-types/mobile";
+import type { IWorkflowTaskDocumentScannerPresentation, IWorkflowTaskFileIntake, MobileTaskButton } from "herp-core/mobile";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";

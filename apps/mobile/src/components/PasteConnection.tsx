@@ -1,4 +1,4 @@
-import type { IMobileConnectionTarget } from "herp-types/mobile";
+import type { IMobileConnectionTarget } from "herp-core/mobile";
 import { useCallback, useState } from "react";
 import { StyleSheet, Text, TextInput, View, type StyleProp, type ViewStyle } from "react-native";
 import { ALLOW_HTTP } from "../app/appVariant";

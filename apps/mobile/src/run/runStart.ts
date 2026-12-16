@@ -1,4 +1,5 @@
-import type { IMobileTrigger, IScanTriggerCode, ScanCodeData } from "herp-types";
+import type { IMobileTrigger } from "herp-types";
+import type { IScanTriggerCode, ScanCodeData } from "herp-core";
 import { triggerKey } from "../home/homeModel";
 
 /**

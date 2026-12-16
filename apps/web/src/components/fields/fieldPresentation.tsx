@@ -11,9 +11,9 @@ import { createContext, useContext, useMemo, type ReactNode } from 'react';
  * host's presentation; structural slots, placement mappings and wrappers (label proposal, and
  * `compact` for a `strip`) override only the keys they set through
  * `FieldPresentationProvider`; every field opens a `FieldPresentationScope` for its subtree. Each
- * component merges with the parent value, so the nearest ancestor wins per key. The resolver and the
- * one system default of the label axis live in herp-types (`resolveLabelPlacement`,
- * `DEFAULT_LABEL_PLACEMENT`).
+ * component merges with the parent value, so the nearest ancestor wins per key. The resolver
+ * lives in herp-core (`resolveLabelPlacement`), the one system default of the label axis in
+ * herp-types (`DEFAULT_LABEL_PLACEMENT`).
  */
 
 /** What the presentation cascade hands to the current subtree. */

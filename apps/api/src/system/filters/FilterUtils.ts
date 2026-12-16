@@ -1,5 +1,5 @@
-import { FILTER_NOT_FIELD, FILTER_OPERATORS, FILTER_REGEX_OPTIONS_FIELD, filterOperatorKeysForField } from "herp-types";
-import type { FilterMode } from "herp-types";
+import { FILTER_NOT_FIELD, FILTER_OPERATORS, FILTER_REGEX_OPTIONS_FIELD, filterOperatorKeysForField } from "herp-core";
+import type { FilterMode } from "herp-core";
 import type { IField } from "../fields/Field.js";
 import type { IFieldMultiple } from "../fields/fields/FieldMultiple.js";
 import type { ISchema } from "../schemas/ISchema.js";
@@ -11,7 +11,7 @@ import { isOfType } from "../utils/helper.js";
  */
 
 // Operator sets, labels and names come from the SHARED module
-// herp-types/filterOperators — the single source the web-side condition
+// herp-core/filterOperators — the single source the web-side condition
 // builders consume too. This file only owns the api Field/ISchema
 // construction around them.
 

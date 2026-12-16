@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { IRole } from "../../../system/user/Role.js";
 import type { IUser } from "../../../system/user/User.js";
-import type { OwnAction } from "herp-types/utils";
+import type { OwnAction } from "herp-core";
 import { DEFAULT_USER_ROLE_HID, DEFAULT_USER_ROLE_TITLE } from "herp-types";
 import UserService from "../../../system/user/UserService.js";
 import HerpId from "../../../system/utils/idProvider/IdProvider.js";

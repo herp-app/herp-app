@@ -1,10 +1,12 @@
-import type { FilterOperatorKey, IFilter, ISchema, IValues } from 'herp-types';
+import type { FilterOperatorKey } from 'herp-core';
+import type { IFilter, ISchema, IValues } from 'herp-types';
 import { Text } from "herp-ui";
 import type { Node } from 'reactflow';
 import type { ConditionFieldOption } from '../nodeOutputSchemas';
 import type { WorkflowNodeData } from '../workflowTypes';
 import { useCallback, useMemo, useState } from 'react';
-import { FILTER_OPERATORS, filterOperatorKeysForFieldType, isOperatorObject, parseWorkflowConditions } from 'herp-types';
+import { FILTER_OPERATORS, filterOperatorKeysForFieldType, isOperatorObject } from 'herp-core';
+import { parseWorkflowConditions } from 'herp-types';
 import { stableStringify } from 'herp-types/utils';
 import T from '../../../../../components/translation/Translation';
 import Form from '../../../../../components/forms/Form';
@@ -16,13 +18,18 @@ import useEntitySchemas from '../useEntitySchemas';
 import { syntheticField } from '../utils/syntheticFields';
 import u from "../../../../../ui/layout/utils.module.css";
 
+/**
+ * @file Editor for the conditions of workflow nodes: a filter builder over the context paths a node
+ * can read.
+ */
+
 /** Generic operator set for paths whose value shape is unknown at design
  *  time (untyped options, freeSolo custom paths, computed `{{…}}` keys):
  *  the full comparison range with `unknown` value inputs (JSON/text editor —
  *  numbers stay numbers, strings stay strings). The engine's loose
  *  comparison makes cross-type operands behave at runtime. Workflow-builder
  *  specific (deliberately no $regex on untyped values) — labels and typed
- *  sets come from the SHARED herp-types/filterOperators module. */
+ *  sets come from the SHARED filterOperators module of herp-core. */
 const GENERIC_OPERATOR_KEYS: readonly FilterOperatorKey[] = ['$eq', '$ne', '$gt', '$gte', '$lt', '$lte', '$in', '$exists'];
 
 /** The path fieldTypes whose value editor is SELF-CONTAINED (the type name

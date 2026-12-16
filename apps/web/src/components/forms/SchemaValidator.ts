@@ -3,7 +3,7 @@ import * as Yup from "yup";
 import { ObjectSchema } from "yup";
 import { getHid } from "../../utils/helper";
 import { FormValidationModes } from "herp-types";
-import { isColorValue, toColorValue } from "herp-types/utils";
+import { isColorValue, toColorValue } from "herp-core";
 import { validateDateRange } from "herp-times";
 
 /**

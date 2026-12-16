@@ -1,5 +1,6 @@
-import type { IWorkflowTaskScannerPresentation, IWorkflowTaskWire } from "herp-types";
-import type { IWorkflowTaskCameraPresentation, IWorkflowTaskDocumentScannerPresentation, IWorkflowTaskFileIntake } from "herp-types/mobile";
+import type { IWorkflowTaskScannerPresentation } from "herp-core";
+import type { IWorkflowTaskWire } from "herp-types";
+import type { IWorkflowTaskCameraPresentation, IWorkflowTaskDocumentScannerPresentation, IWorkflowTaskFileIntake } from "herp-core/mobile";
 import type { IIdRing } from "./idRing";
 import {
     WORKFLOW_TASK_CAMERA_RENDERER,
@@ -13,7 +14,7 @@ import {
     workflowTaskOpenOn,
     workflowTaskPresentation,
     workflowTaskScannerPresentation,
-} from "herp-types/mobile";
+} from "herp-core/mobile";
 
 /**
  * @file How the phone presents a workflow task. Pure module, used by useRun for tasks the job

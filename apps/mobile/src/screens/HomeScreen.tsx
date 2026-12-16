@@ -1,4 +1,5 @@
-import type { IMobileTrigger, IScanTriggerCode, IWorkflowMessageSignal, IWorkflowTaskWire } from "herp-types";
+import type { IMobileTrigger, IWorkflowMessageSignal, IWorkflowTaskWire } from "herp-types";
+import type { IScanTriggerCode } from "herp-core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
     ActivityIndicator,

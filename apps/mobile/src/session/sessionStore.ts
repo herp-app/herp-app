@@ -1,4 +1,4 @@
-import { MOBILE_API_PATH, MOBILE_PAGE_PATH } from "herp-types/mobile";
+import { MOBILE_API_PATH, MOBILE_PAGE_PATH } from "herp-core/mobile";
 
 /**
  * @file The phone's persisted device session. Only the refresh token and what is

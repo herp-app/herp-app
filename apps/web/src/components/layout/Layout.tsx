@@ -2,7 +2,7 @@ import type { HerpId, ILayoutConfiguration, ILayoutRegion, ILayoutSlotMapping, L
 import React, { useCallback, useMemo, useState } from 'react';
 import { useAtomValue } from 'jotai';
 import { FieldRowList } from 'herp-ui';
-import { layoutChildRegions } from 'herp-types/utils';
+import { layoutChildRegions } from 'herp-core';
 import LayoutRegion from './LayoutRegion';
 import LayoutEmbedded from '../layout/LayoutEmbedded';
 import LayoutText from './LayoutText';

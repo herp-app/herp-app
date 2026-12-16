@@ -2,8 +2,13 @@ import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fas
 import Fastify from 'fastify';
 import FastifyApiKey from 'fastify-api-key';
 import type { FastifyApiKeyOptions } from 'fastify-api-key';
-import { CLOUD_TUNNEL_HOST } from 'herp-types/cloud';
+import { CLOUD_TUNNEL_HOST } from 'herp-core/cloud';
 import { bridgeCloudBearer } from './bearerBridge.js';
+
+/**
+ * @file Spec of the bridge that turns a Bearer api key into a request signature the api key plugin
+ * verifies.
+ */
 
 const KEY_ID = '0123456789abcdef01234567';
 /** A secret from the alphabet core api keys are generated from, with the characters that need care. */

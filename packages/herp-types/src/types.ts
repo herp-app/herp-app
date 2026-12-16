@@ -1,7 +1,7 @@
 /**
  * @file Root barrel of herp-types: every shared contract and the runtime helpers that belong to
- * the root entry (the narrower entries `./mobile`, `./utils`, `./app`, `./cloud` and `./bundle`
- * live in their own barrels).
+ * the root entry (the narrower entries `./slim`, `./utils`, `./app`, `./cloud` and `./bundle`
+ * live in their own barrels). Code that only the core needs lives in `herp-core`.
  */
 
 function Test () {
@@ -16,7 +16,6 @@ export * from './general.js';
 export * from './uiState.js';
 export * from './IApp.js';
 export * from './ICore.js';
-export * from './ICloudConnect.js';
 export * from './IAppManifest.js';
 export * from './IAppSettings.js';
 export * from './IAppInstallRun.js';
@@ -33,9 +32,7 @@ export * from './IFeature.js';
 export * from './IEntity.js';
 export * from './IEventLog.js';
 export * from './IFilter.js';
-export * from './filterOperators.js';
 export * from './bulkOperations.js';
-export * from './compositeFields.js';
 export * from './IBulkOperation.js';
 export * from './IForm.js';
 export * from './ILayout.js';
@@ -54,8 +51,6 @@ export * from './IFields.js';
 export * from './IFieldWidgetType.js';
 export * from './IBindings.js';
 export * from './fields/index.js';
-export * from './utils/composeEffectiveSchema.js';
-export * from './utils/dynamicSchemaOrder.js';
 export * from './utils/enumerationItems.js';
 export * from './fields/IFieldDynamicDocumentSchema.js';
 export * from './fields/IFieldDynamicDocumentValues.js';
@@ -84,8 +79,6 @@ export * from './fields/IFieldKeyValue.js';
 export * from './fields/IFieldAsset.js';
 export * from './fields/IFieldFilter.js';
 export * from './IUser.js';
-export * from './IMobile.js';
-export * from './IMobileBridge.js';
 export * from './ITranslation.js';
 export * from './IFormCollaboration.js';
 export * from './ISharedDocument.js';
@@ -93,9 +86,7 @@ export * from './IFileReference.js';
 export * from './IWorkflow.js';
 export * from './IWorkflowUserForm.js';
 export * from './utils/workflowTask.js';
-export * from './utils/workflowTaskScanner.js';
 export * from './utils/workflowTaskCapture.js';
-export * from './utils/scanCode.js';
 export * from "./api.js";
 export * from './IMigration.js';
 export * from './IFieldMigrationDecision.js';

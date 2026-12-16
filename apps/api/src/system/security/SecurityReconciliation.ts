@@ -5,7 +5,7 @@ import type { IMigration } from "herp-types";
 import type { SystemLogVariant } from "../systemLogMessages/SystemLogMessageError.js";
 import type { GuardedType } from "../permissions/guardedTypes.js";
 import { parseMigrations } from "herp-types/app";
-import { IDENTITY_PERMISSION_SCHEMA, grantSchemaCovers, isAdministratorEntry, isAdministratorGrant, isIdentityGrant } from "herp-types/utils";
+import { IDENTITY_PERMISSION_SCHEMA, grantSchemaCovers, isAdministratorEntry, isAdministratorGrant, isIdentityGrant } from "herp-core";
 import MongoAdapter from "../../adapters/MongoAdapter.js";
 import MigrationService from "../migrations/MigrationService.js";
 import { runDatabaseScript } from "../migrations/runDatabaseScript.js";

@@ -1,7 +1,7 @@
-import type { ICloudConnectClaimRequest, ICloudConnectEntitlement, ICloudConnectStatus, ICloudConnectTunnelRequest } from 'herp-types';
+import type { ICloudConnectClaimRequest, ICloudConnectEntitlement, ICloudConnectStatus, ICloudConnectTunnelRequest } from 'herp-core';
 import { isHidOfType } from 'herp-types';
-import { CLOUD_CLAIM_LABEL_MAX_LENGTH, CLOUD_PAIRING_CODE_MAX_LENGTH } from 'herp-types/cloud';
-import { CLOUD_PERMISSION_SCHEMA, isCloudManageEntry, isCloudManageGrant } from 'herp-types/utils';
+import { CLOUD_CLAIM_LABEL_MAX_LENGTH, CLOUD_PAIRING_CODE_MAX_LENGTH } from 'herp-core/cloud';
+import { CLOUD_PERMISSION_SCHEMA, isCloudManageEntry, isCloudManageGrant } from 'herp-core';
 import BundleService from '../system/bundles/BundleService.js';
 import PermissionError from '../system/permissions/PermissionError.js';
 import PermissionService from '../system/permissions/PermissionService.js';

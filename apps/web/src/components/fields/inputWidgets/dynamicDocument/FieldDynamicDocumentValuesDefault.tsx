@@ -1,7 +1,8 @@
 import type { FieldPath, IFieldsInputWidgetProps, IFieldWidget, ISchema, IValues } from 'herp-types';
 import { Text } from "herp-ui";
 import type { IFieldDynamicDocumentValues } from 'herp-types';
-import { hidType, parseContentType, sortSchema } from 'herp-types';
+import { hidType, parseContentType } from 'herp-types';
+import { sortSchema } from 'herp-core';
 import { Box, FormHelperText, IconButton, Tooltip } from '@mui/material';
 import LinkIcon from '@mui/icons-material/Link';
 import LinkOffIcon from '@mui/icons-material/LinkOff';

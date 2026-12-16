@@ -132,6 +132,9 @@ importers:
       herp-context:
         specifier: workspace:*
         version: link:../../packages/herp-context
+      herp-core:
+        specifier: workspace:*
+        version: link:../../packages/herp-core
       herp-expressions:
         specifier: workspace:*
         version: link:../../packages/herp-expressions
@@ -1184,6 +1187,9 @@ importers:
       herp-context:
         specifier: workspace:*
         version: link:../../packages/herp-context
+      herp-core:
+        specifier: workspace:*
+        version: link:../../packages/herp-core
       herp-expressions:
         specifier: workspace:*
         version: link:../../packages/herp-expressions
@@ -1506,6 +1512,22 @@ importers:
 
   packages/herp-context:
     devDependencies:
+      typescript:
+        specifier: ~5.9.3
+        version: 5.9.3
+
+  packages/herp-core:
+    dependencies:
+      herp-expressions:
+        specifier: workspace:*
+        version: link:../herp-expressions
+      herp-types:
+        specifier: workspace:*
+        version: link:../herp-types
+    devDependencies:
+      '@types/node':
+        specifier: ^24.10.9
+        version: 24.10.9
       typescript:
         specifier: ~5.9.3
         version: 5.9.3

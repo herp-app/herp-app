@@ -3,8 +3,8 @@
  * shell) and the engine: where a fresh task opens on its own (`openOn`), what kind of task it is
  * (`kind`), the optional presentation hint a client may use to render a form task natively and
  * the record a `display` task shows (`displayTarget`).
- * Dependency-free on purpose: `herp-types/mobile` re-exports it, and that entry must not pull in
- * the rest of the package (see `mobile.test.ts`).
+ * Dependency-free on purpose: `herp-types/slim` re-exports it, and that entry must not pull in
+ * the rest of the package (see `slim.test.ts`).
  */
 
 /**

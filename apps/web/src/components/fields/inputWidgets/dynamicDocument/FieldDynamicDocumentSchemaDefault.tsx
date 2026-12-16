@@ -1,7 +1,8 @@
 import type { IField, IFieldsInputWidgetProps, IFieldTypeInformation, IFieldWidget, ISchema, IValues } from 'herp-types';
 import { Text } from "herp-ui";
 import type { IFieldDynamicDocumentSchema } from 'herp-types';
-import { hidType, parseContentType, sortedSchemaEntries } from 'herp-types';
+import { hidType, parseContentType } from 'herp-types';
+import { sortedSchemaEntries } from 'herp-core';
 import type { IEntryRow } from './entryModel';
 import { Box, Button, Divider, FormHelperText, IconButton, List, Tooltip } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';

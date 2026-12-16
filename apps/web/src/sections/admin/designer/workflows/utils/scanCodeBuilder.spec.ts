@@ -1,10 +1,11 @@
 import type { IField, ISchema } from 'herp-types';
 import { describe, expect, it } from 'vitest';
-import { SCAN_CODE_MAX_BYTES, buildScanTriggerCode, fieldTypeOf, parseScanCode, toHid } from 'herp-types';
+import { SCAN_CODE_MAX_BYTES, buildScanTriggerCode, parseScanCode } from 'herp-core';
+import { fieldTypeOf, toHid } from 'herp-types';
 import { scanCodeDraft, scanCodeFileName, scanCodePayload, toScanCodeValue } from './scanCodeBuilder';
 
 /**
- * @file Unit tests of the scan trigger's QR code builder core: the code text equals herp-types
+ * @file Unit tests of the scan trigger's QR code builder core: the code text equals herp-core
  * `buildScanTriggerCode`, form values become flat payload values, and the downloads are gated on
  * a saved workflow, a valid key, valid and encodable values and the size limit.
  */

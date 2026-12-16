@@ -1,7 +1,8 @@
 import type { Edge, Node } from 'reactflow';
 import type { IField, IFieldDocument, ISchema } from 'herp-types';
 import type { WorkflowNodeData } from './workflowTypes';
-import { WORKFLOW_JOB_META_PATHS, WORKFLOW_NODE_TYPES, contentTypeOf, isCompositeFieldType, parseWorkflowUserForm, workflowUserFormSchema } from 'herp-types';
+import { WORKFLOW_JOB_META_PATHS, WORKFLOW_NODE_TYPES, contentTypeOf, parseWorkflowUserForm, workflowUserFormSchema } from 'herp-types';
+import { isCompositeFieldType } from 'herp-core';
 import {
     contentReferenceBinding,
     elementFieldOf,

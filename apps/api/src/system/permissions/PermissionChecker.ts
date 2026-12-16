@@ -20,7 +20,7 @@ import _ from 'lodash';
 import { Query } from "mingo";
 import { CONTENT_TYPE_ROOT, typeFamilyOf } from "herp-types";
 import { hidType } from "herp-types";
-import { OWN_ACTIONS, grantSchemaCovers, isAdministratorEntry, isAdministratorGrant, isOwnAction, specialFlagSchema } from "herp-types/utils";
+import { OWN_ACTIONS, grantSchemaCovers, isAdministratorEntry, isAdministratorGrant, isOwnAction, specialFlagSchema } from "herp-core";
 import { ownerFieldOf } from "./guardedTypes.js";
 import { actingAppMayCheck } from "./actingApp.js";
 

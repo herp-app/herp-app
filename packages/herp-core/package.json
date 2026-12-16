@@ -1,0 +1,41 @@
+{
+  "name": "herp-core",
+  "version": "0.1.0",
+  "license": "FSL-1.1-ALv2",
+  "private": true,
+  "type": "module",
+  "files": [
+    "lib"
+  ],
+  "dependencies": {
+    "herp-expressions": "workspace:*",
+    "herp-types": "workspace:*"
+  },
+  "types": "./lib/index.d.ts",
+  "main": "./lib/index.js",
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "import": "./lib/index.js",
+      "require": "./lib/index.js"
+    },
+    "./cloud": {
+      "types": "./lib/cloud/index.d.ts",
+      "import": "./lib/cloud/index.js",
+      "require": "./lib/cloud/index.js"
+    },
+    "./mobile": {
+      "types": "./lib/mobile.d.ts",
+      "import": "./lib/mobile.js",
+      "require": "./lib/mobile.js"
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.9",
+    "typescript": "~5.9.3"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "tsc -p tsconfig.test.json && tsx --test \"src/**/*.test.ts\""
+  }
+}

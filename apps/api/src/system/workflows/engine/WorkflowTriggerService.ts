@@ -1,5 +1,6 @@
 import type { IWorkflowNode, WorkflowPriority } from "herp-types";
-import { SCAN_CODE_MAX_BYTES, WORKFLOW_JOB_META_PATHS, WORKFLOW_NODE_TYPES, parseContentHid } from "herp-types";
+import { SCAN_CODE_MAX_BYTES } from "herp-core";
+import { WORKFLOW_JOB_META_PATHS, WORKFLOW_NODE_TYPES, parseContentHid } from "herp-types";
 import type EventLog from "../../eventLogs/EventLog.js";
 import type User from "../../user/User.js";
 import type Workflow from "../Workflow.js";

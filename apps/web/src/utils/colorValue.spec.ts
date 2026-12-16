@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { COLOR_ACCENT_NAMES, LEGACY_COLOR_ALIASES } from "herp-types/utils";
+import { COLOR_ACCENT_NAMES, LEGACY_COLOR_ALIASES } from "herp-core";
 import { ACCENT_ALIASES, ACCENT_COLORS } from "herp-ui";
 import { chipColorOf, cssColorOf } from "./colorValue";
 
 /**
  * @file Tests of the colour helpers of the web: a stored colour becomes the token colour of its herp-ui
  * colour (semantic names and older MUI names included) or stays a hex, and a value that is no colour
- * gives nothing, so it never reaches a style. Also checks that herp-types and the herp-ui kit name the
+ * gives nothing, so it never reaches a style. Also checks that herp-core and the herp-ui kit name the
  * same ten colours and map the older MUI names the same way.
  */
 
@@ -54,7 +54,7 @@ describe("chipColorOf", () => {
     });
 });
 
-describe("herp-types and the herp-ui kit", () => {
+describe("herp-core and the herp-ui kit", () => {
     it("name the same ten colours", () => {
         expect([...COLOR_ACCENT_NAMES]).toEqual([...ACCENT_COLORS]);
     });

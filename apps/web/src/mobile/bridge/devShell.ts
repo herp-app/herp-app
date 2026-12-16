@@ -1,6 +1,6 @@
-import type { MobileScreen, MobileShellMessage } from "herp-types";
+import type { MobileScreen, MobileShellMessage } from "herp-core";
 import { isHid } from "herp-types";
-import { parseMobilePageMessage } from "herp-types/utils";
+import { parseMobilePageMessage } from "herp-core";
 import Config from "../../Config";
 import { createDevTaskBar } from "./devTaskBar";
 

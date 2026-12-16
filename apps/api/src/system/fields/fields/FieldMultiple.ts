@@ -12,7 +12,7 @@ import type { IFieldMultiple as IFieldMultipleBase, IFieldOptions, Hid } from "h
 import { fieldTypeOf, joinType } from "herp-types";
 import type { OverrideKeys } from "../../utils/TypescriptHelpers.js";
 import HerpId from "../../utils/idProvider/IdProvider.js";
-import { ITEM_HID_TYPE, itemHidOf } from "herp-types/utils";
+import { ITEM_HID_TYPE, itemHidOf } from "herp-core";
 
 /**
  * @file The multiple field type. Its value is a list of items of one field. The items have a

@@ -11,7 +11,7 @@ import SchemaStarter from '../../schemas/SchemaStarter.js';
 import ValidationError from '../../schemas/ValidationError.js';
 import HerpId from '../../utils/idProvider/IdProvider.js';
 import { getListServiceInstance } from '../../lists/listServiceAccessor.js';
-import { isColorValue, toColorValue } from 'herp-types/utils';
+import { isColorValue, toColorValue } from 'herp-core';
 
 /**
  * @file The enumeration field type. Its value is one key out of fixed items or the items of a list

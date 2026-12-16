@@ -1,6 +1,6 @@
 import type { IWorkflowTaskButton } from "herp-types";
 import { describe, it, expect } from "vitest";
-import { MOBILE_TASK_BUTTONS_MAX, parseMobilePageMessage } from "herp-types/utils";
+import { MOBILE_TASK_BUTTONS_MAX, parseMobilePageMessage } from "herp-core";
 import { toTaskBarButtons } from "./taskBarButtons";
 
 /**

@@ -1,5 +1,9 @@
-import { CLOUD_TUNNEL_BYTE_BUDGETS, CLOUD_TUNNEL_LIMITS } from 'herp-types/cloud';
+import { CLOUD_TUNNEL_BYTE_BUDGETS, CLOUD_TUNNEL_LIMITS } from 'herp-core/cloud';
 import { CloudByteBudget } from './byteBudget.js';
+
+/**
+ * @file Spec of the byte budget of the tunnel: reserving, giving back and refilling.
+ */
 
 const MIB = 1024 * 1024;
 

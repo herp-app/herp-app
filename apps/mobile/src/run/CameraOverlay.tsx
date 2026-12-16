@@ -4,7 +4,7 @@ import * as Haptics from "expo-haptics";
 import { ImageManipulator, SaveFormat, type ImageRef } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import type { IWorkflowTaskFileWire } from "herp-types";
-import { TENANT_HEADER, type IWorkflowTaskCameraPresentation, type IWorkflowTaskFileIntake, type MobileTaskButton } from "herp-types/mobile";
+import { TENANT_HEADER, type IWorkflowTaskCameraPresentation, type IWorkflowTaskFileIntake, type MobileTaskButton } from "herp-core/mobile";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Image, Platform, Pressable, ScrollView, StyleSheet, Text, View, type ImageURISource } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";

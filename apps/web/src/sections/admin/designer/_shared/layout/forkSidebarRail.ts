@@ -1,6 +1,6 @@
 import type { ILayoutRegion, ILayoutSidebarRail } from 'herp-types';
 import { defaultSidebarRail } from 'herp-types';
-import { layoutTreeSlotIds } from 'herp-types/utils';
+import { layoutTreeSlotIds } from 'herp-core';
 
 /**
  * @file The sidebar rail of an own layout a designer forks from a template: the template's sections

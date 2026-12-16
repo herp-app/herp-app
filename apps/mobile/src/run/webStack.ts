@@ -1,4 +1,4 @@
-import type { MobileScreen, MobileTaskButton } from "herp-types/mobile";
+import type { MobileScreen, MobileTaskButton } from "herp-core/mobile";
 import type { NativeTaskView } from "./taskPresentation";
 
 /**

@@ -15,14 +15,14 @@ Run from the repo root. Nothing below should be skipped for a release build.
 | --- | --- | --- |
 | Install | `pnpm install --frozen-lockfile` | lockfile unchanged |
 | Type-check (api, web) | `pnpm --filter api --filter web run type-check` | 0 errors |
-| Type-check (packages) | `pnpm --filter herp-types --filter herp-context --filter herp-expressions --filter herp-times exec tsc --noEmit` | 0 errors |
-| Unit tests | `pnpm turbo run test --filter=api --filter=web --filter=herp-app --filter=herp-types --filter=herp-expressions --filter=herp-times` | all pass |
+| Type-check (packages) | `pnpm --filter herp-types --filter herp-core --filter herp-context --filter herp-expressions --filter herp-times exec tsc --noEmit` | 0 errors |
+| Unit tests | `pnpm turbo run test --filter=api --filter=web --filter=herp-app --filter=herp-types --filter=herp-core --filter=herp-expressions --filter=herp-times` | all pass |
 
 Notes:
 - The test gate is **api + web + herp-app**. `herp-connect` ships integration tests that need a
   live herp server (`pnpm --filter herp-connect test:integration`), run separately, not in this gate.
-- `herp-context` has no unit tests. `herp-types` type-checks its node:test files strictly
-  (`tsconfig.test.json`) and runs them with tsx; `herp-expressions` runs its node:test files with tsx.
+- `herp-context` has no unit tests. `herp-types` and `herp-core` type-check their node:test files strictly
+  (`tsconfig.test.json`) and run them with tsx; `herp-expressions` runs its node:test files with tsx.
 - `herp-times` runs its node:test files three times: in the process zone, with `TZ=America/Los_Angeles` and with
   `TZ=Pacific/Auckland`, so no hidden use of the machine zone stays. The web date specs run the same way with `pnpm --filter web test:tz`.
 

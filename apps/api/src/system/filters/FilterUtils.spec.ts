@@ -49,7 +49,7 @@ describe("Filter Utils Tests", () => {
 
     // ── Regression lock: the exact served filter-schema shape ───────────────
     // Guards the extraction of the operator tables into the shared
-    // herp-types/filterOperators module: operator KEY ORDER, labels and names
+    // herp-core/filterOperators module: operator KEY ORDER, labels and names
     // per representative field type in BOTH modes must not change.
 
     /** `{ $op: label }` for every operator entry of a built field filter. */

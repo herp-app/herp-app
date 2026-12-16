@@ -38,10 +38,10 @@
       "import": "./lib/cloud/index.js",
       "require": "./lib/cloud/index.js"
     },
-    "./mobile": {
-      "types": "./lib/mobile.d.ts",
-      "import": "./lib/mobile.js",
-      "require": "./lib/mobile.js"
+    "./slim": {
+      "types": "./lib/slim.d.ts",
+      "import": "./lib/slim.js",
+      "require": "./lib/slim.js"
     }
   },
   "devDependencies": {

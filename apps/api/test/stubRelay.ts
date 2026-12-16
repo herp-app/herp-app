@@ -6,7 +6,7 @@ import { Server } from 'socket.io';
 import type { ExtendedError, Socket } from 'socket.io';
 import { WebSocketServer } from 'ws';
 import type WebSocket from 'ws';
-import { CLOUD_CAPABILITIES, CLOUD_PROTOCOL_VERSION, CLOUD_RELAY_ROUTES, CLOUD_SOCKET_EVENTS, CLOUD_TUNNEL_LIMITS, cloudTransferIdOfPath, isCloudInstanceId } from 'herp-types/cloud';
+import { CLOUD_CAPABILITIES, CLOUD_PROTOCOL_VERSION, CLOUD_RELAY_ROUTES, CLOUD_SOCKET_EVENTS, CLOUD_TUNNEL_LIMITS, cloudTransferIdOfPath, isCloudInstanceId } from 'herp-core/cloud';
 import type {
     CloudInstanceId,
     ICloudTransferOpen,
@@ -19,7 +19,7 @@ import type {
     ICloudRequest,
     ICloudResponse,
     ICloudSocketNotice,
-} from 'herp-types/cloud';
+} from 'herp-core/cloud';
 import { cloudResponseProblems, decodeJwt } from './cloudContract.js';
 
 /**
@@ -35,7 +35,7 @@ import { cloudResponseProblems, decodeJwt } from './cloudContract.js';
  *
  * It records what the core sent: handshakes with their tokens decoded but unverified, heartbeats,
  * answers, disconnects and the transfer sockets the core dials (`/transfer/<id>`, taken as they come).
- * What departs from the public contract in `herp-types/cloud` (the
+ * What departs from the public contract in `herp-core/cloud` (the
  * handshake's `ICloudSocketAuth`, a packet's JSON part above `maxJsonPartBytes`, a heartbeat that is
  * no `ICloudHeartbeat`, an answer that is no `ICloudResponse`) is noted in `contractProblems` and
  * otherwise passed on as it came, so the specs see the core's own behaviour and assert the list empty.

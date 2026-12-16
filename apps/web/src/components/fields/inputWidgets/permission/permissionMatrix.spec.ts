@@ -1,5 +1,5 @@
 import type { IRegisteredPermission, IRolePermission } from "./permissionMatrix";
-import { isOwnAction } from "herp-types/utils";
+import { isOwnAction } from "herp-core";
 import {
     actionLabel,
     buildMatrix,

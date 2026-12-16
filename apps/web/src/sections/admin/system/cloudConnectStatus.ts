@@ -1,5 +1,6 @@
-import type { CloudConnectTunnelState, ICloudConnectStatus, IValues } from "herp-types";
-import { CLOUD_CLAIM_LABEL_MAX_LENGTH } from "herp-types/cloud";
+import type { CloudConnectTunnelState, ICloudConnectStatus } from "herp-core";
+import type { IValues } from "herp-types";
+import { CLOUD_CLAIM_LABEL_MAX_LENGTH } from "herp-core/cloud";
 
 /**
  * @file The card's view of `GET /api/cloud/status`: the query key, how often it asks again, the

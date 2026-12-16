@@ -1,8 +1,8 @@
-import { CLOUD_ERROR_STATUS } from 'herp-types/cloud';
-import type { CloudErrorCode, ICloudErrorBody, ICloudResponse } from 'herp-types/cloud';
+import { CLOUD_ERROR_STATUS } from 'herp-core/cloud';
+import type { CloudErrorCode, ICloudErrorBody, ICloudResponse } from 'herp-core/cloud';
 
 /**
- * @file The tunnel's refusals as protocol errors: a code from `herp-types/cloud` with its status and
+ * @file The tunnel's refusals as protocol errors: a code from `herp-core/cloud` with its status and
  * `Retry-After`, answered in the shape the relay and every consumer already know from the relay.
  */
 

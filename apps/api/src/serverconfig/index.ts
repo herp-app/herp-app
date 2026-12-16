@@ -1,6 +1,6 @@
 import { existsSync } from "fs";
 import { fileURLToPath } from "node:url";
-import type { IMobileConnectionSettings } from "herp-types";
+import type { IMobileConnectionSettings } from "herp-core";
 import nconf from "nconf";
 import * as path from "path";
 

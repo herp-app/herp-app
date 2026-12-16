@@ -1,7 +1,12 @@
 import type { IField, IFieldWidget, ISchema } from 'herp-types';
-import { entryOrder, nextEntryOrder } from 'herp-types';
+import { entryOrder, nextEntryOrder } from 'herp-core';
 import { getHid } from '../../../../utils/helper';
 import { localFieldHid, localWidgetHid } from '../../../../utils/localFieldHid';
+
+/**
+ * @file The entry rows of the dynamic schema manager: which types it can author, sorting, pasting
+ * and serializing entries.
+ */
 
 /** Container types the manager cannot author — the storage contract forbids
  *  them as entries anyway (`multiple` is the sanctioned exception and is

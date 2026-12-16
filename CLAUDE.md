@@ -3,7 +3,7 @@
 
 - _hid is the main identifier of a content beginning with its Type / Schema name and a Object.ID based hash number
 - always use english even when the user suggests text in other languages.
-- types are shared in ./packages/herp-types
+- types are shared in ./packages/herp-types (Apache 2.0, what apps need). Code that only the core (api, web, mobile) and herp Cloud share belongs in ./packages/herp-core (FSL, private). herp-types never imports herp-core.
 - herp features are structure-independent: platform code (API core, field types, engines) never contains domain structure or domain logic. Domain structure and logic are implemented with herp features in the configuration — workflows are the designated tool for domain logic and automation. New backend code is only justified for generic platform capabilities.
 - write tests before writing code. run test to check it fails, then write code and check if the tests are green.
 

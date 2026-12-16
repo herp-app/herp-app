@@ -1,9 +1,13 @@
 import { generateKeyPairSync } from 'node:crypto';
 import jwt from 'jsonwebtoken';
-import { CLOUD_TOKEN_TYPES } from 'herp-types/cloud';
-import type { CloudInstanceId, ICloudEntitlementClaims } from 'herp-types/cloud';
+import { CLOUD_TOKEN_TYPES } from 'herp-core/cloud';
+import type { CloudInstanceId, ICloudEntitlementClaims } from 'herp-core/cloud';
 import { TestEntitlementSigner } from '../../../test/stubCloudApi.js';
 import { verifyCloudEntitlement } from './entitlementVerifier.js';
+
+/**
+ * @file Spec of the entitlement verifier: which signed grants it reads and which it refuses.
+ */
 
 const INSTANCE: CloudInstanceId = 'Instance.6acdbad5d35ae2c62c534ca9';
 const NOW = Math.floor(Date.parse('2026-10-15T12:00:00.000Z') / 1000);

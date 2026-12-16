@@ -1,7 +1,7 @@
 import { createHash, createPublicKey } from 'node:crypto';
 import type { KeyObject } from 'node:crypto';
-import { cloudJwkThumbprintInput, isCloudPublicJwk } from 'herp-types/cloud';
-import type { CloudPublicJwk } from 'herp-types/cloud';
+import { cloudJwkThumbprintInput, isCloudPublicJwk } from 'herp-core/cloud';
+import type { CloudPublicJwk } from 'herp-core/cloud';
 
 /**
  * @file The key arithmetic Cloud Connect shares between the instance identity and the trust anchor:

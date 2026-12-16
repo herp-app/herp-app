@@ -1,4 +1,4 @@
-import { MOBILE_OPEN_EXTERNAL_PROTOCOLS } from "herp-types/utils";
+import { MOBILE_OPEN_EXTERNAL_PROTOCOLS } from "herp-core";
 
 /**
  * @file Link guard of the mobile entry: keeps the WebView's main frame on `/mobile.html` by

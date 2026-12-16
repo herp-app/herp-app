@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import type { ICloudFeatures } from 'herp-types/cloud';
+import type { ICloudFeatures } from 'herp-core/cloud';
 import { resolveCloudPublicApp } from './publicApps.js';
 import type { IPublicApiCandidate } from '../../apps/ingress/publicApiPrefix.js';
 

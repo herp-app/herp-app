@@ -1,12 +1,12 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { KeyObject } from 'node:crypto';
 import jwt from 'jsonwebtoken';
-import { CLOUD_INSTANCE_TOKEN_TTL_SECONDS, CLOUD_JWT_ALGORITHM, CLOUD_TOKEN_TYPES } from 'herp-types/cloud';
-import type { CloudInstanceId, CloudInstanceTokenAudience, ICloudFingerprint, ICloudInstanceTokenClaims } from 'herp-types/cloud';
+import { CLOUD_INSTANCE_TOKEN_TTL_SECONDS, CLOUD_JWT_ALGORITHM, CLOUD_TOKEN_TYPES } from 'herp-core/cloud';
+import type { CloudInstanceId, CloudInstanceTokenAudience, ICloudFingerprint, ICloudInstanceTokenClaims } from 'herp-core/cloud';
 
 /**
  * @file Instance tokens: the core speaking for itself to herp Cloud. Only the core mints
- * them, with the instance key, and the cloud verifies them against the contract in `herp-types/cloud`
+ * them, with the instance key, and the cloud verifies them against the contract in `herp-core/cloud`
  * (`ICloudInstanceTokenClaims`). Every rule of that contract is met here on purpose, not by library
  * defaults:
  *
@@ -83,7 +83,7 @@ export const HANDSHAKE_IAT_LEEWAY_SECONDS = 30;
 
 /**
  * The `iat` of the next tunnel handshake. The tunnel belongs to the handshake with the newest `iat`
- * (`ICloudSocketNotice` in `herp-types/cloud`), so a handshake must never carry a lower one than the
+ * (`ICloudSocketNotice` in `herp-core/cloud`), so a handshake must never carry a lower one than the
  * last that connected, even when the relay's clock offset moves backwards: it then reuses the last
  * `iat`. A remembered `iat` further ahead than `HANDSHAKE_IAT_LEEWAY_SECONDS` came from a clock the
  * core no longer believes, and keeping it would mint tokens the relay refuses as from the future,

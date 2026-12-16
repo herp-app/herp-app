@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import * as Mongoose from 'mongoose';
-import type { ICloudConnectPairing } from 'herp-types';
-import type { CloudInstanceId, CloudPublicJwk } from 'herp-types/cloud';
+import type { ICloudConnectPairing } from 'herp-core';
+import type { CloudInstanceId, CloudPublicJwk } from 'herp-core/cloud';
 
 /**
  * @file Cloud Connect's installation-local state in one MongoDB document: identity, pairing,

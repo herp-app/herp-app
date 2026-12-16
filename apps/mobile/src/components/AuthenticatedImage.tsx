@@ -1,4 +1,4 @@
-import { TENANT_HEADER } from "herp-types/mobile";
+import { TENANT_HEADER } from "herp-core/mobile";
 import { useCallback, useEffect, useMemo, useReducer, useRef, type ReactNode } from "react";
 import { Image, StyleSheet, View, type ImageResizeMode, type StyleProp, type ViewStyle } from "react-native";
 import { useLatest } from "../app/useLatest";
