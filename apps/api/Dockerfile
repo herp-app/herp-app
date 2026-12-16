@@ -1,7 +1,7 @@
 # herp core image — API + bundled web SPA in one container.
 #
 # Build from the REPO ROOT (the whole pnpm workspace is needed):
-#   docker build -f apps/api/Dockerfile -t registry.his/herp-app:<version> .
+#   docker build -f apps/api/Dockerfile -t herpapp/herp-app:<version> .
 #
 # Two stages: the builder installs the workspace, compiles the api, builds the web SPA and prunes
 # to a self-contained production deployment; the runtime carries only node + that deployment.
@@ -38,7 +38,7 @@ RUN pnpm --filter api --legacy deploy --prod /app
 
 # ---- Runtime ---------------------------------------------------------------
 FROM node:24-alpine AS runtime
-LABEL maintainer="HIS Print & Service"
+LABEL maintainer="Johannes Hoffmann"
 
 # musl runtime shim some prebuilt native addons expect.
 RUN apk add --no-cache libc6-compat

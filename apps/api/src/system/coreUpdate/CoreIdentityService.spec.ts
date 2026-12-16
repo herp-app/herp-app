@@ -11,6 +11,10 @@ import SystemLogMessageService from '../systemLogMessages/SystemLogMessageServic
 import ContainerRuntimeService from '../apps/runtime/ContainerRuntimeService.js';
 import FakeContainerRuntime from '../../../test/FakeContainerRuntime.js';
 
+/**
+ * @file Specs for CoreIdentityService: which version and which image the running core says it is.
+ */
+
 // Each test works on a fresh, un-inited instance — identity is boot-state, and the tests are the boots.
 // @ts-ignore
 CoreIdentityService.getInstance = jest.fn().mockImplementation(() => {
@@ -180,11 +184,11 @@ describe('CoreIdentityService', () => {
         ContainerRuntimeService.getInstance().setRuntime(runtime);
         nconf.set('containerRuntime', {
             provider: 'docker',
-            core: { containerName: 'herp-app', image: 'registry.his/herp/core:stable' },
+            core: { containerName: 'herp-app', image: 'registry.example.com/herp/core:stable' },
         });
 
         const overridden = CoreIdentityService.getInstance();
         await overridden.init({ appRoots: [root] });
-        expect(overridden.followedImage()).toBe('registry.his/herp/core:stable');
+        expect(overridden.followedImage()).toBe('registry.example.com/herp/core:stable');
     });
 });

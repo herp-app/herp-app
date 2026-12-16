@@ -20,7 +20,7 @@ describe("parseImageReference", () => {
         ["acme/shipping", { registry: "docker.io", repository: "acme/shipping", tag: "latest", digest: undefined }],
         ["docker.io/acme/shipping:2", { registry: "docker.io", repository: "acme/shipping", tag: "2", digest: undefined }],
         ["index.docker.io/library/nginx", { registry: "docker.io", repository: "library/nginx", tag: "latest", digest: undefined }],
-        ["registry.his/herp-apps/shipping:latest", { registry: "registry.his", repository: "herp-apps/shipping", tag: "latest", digest: undefined }],
+        ["registry.example.com/herp-apps/shipping:latest", { registry: "registry.example.com", repository: "herp-apps/shipping", tag: "latest", digest: undefined }],
         ["localhost:5000/shipping:dev", { registry: "localhost:5000", repository: "shipping", tag: "dev", digest: undefined }],
         ["localhost:5000/shipping", { registry: "localhost:5000", repository: "shipping", tag: "latest", digest: undefined }],
         ["[::1]:5000/app", { registry: "[::1]:5000", repository: "app", tag: "latest", digest: undefined }],
@@ -47,7 +47,7 @@ describe("registryEndpoint", () => {
 
     it("speaks https to every other registry", () => {
         expect(registryEndpoint("ghcr.io")).toBe("https://ghcr.io");
-        expect(registryEndpoint("registry.his")).toBe("https://registry.his");
+        expect(registryEndpoint("registry.example.com")).toBe("https://registry.example.com");
     });
 
     // Docker treats 127.0.0.0/8 registries as insecure by default, and so does this.
@@ -62,7 +62,7 @@ describe("isLoopbackHost", () => {
         expect(isLoopbackHost("127.0.0.1:8080")).toBe(true);
         expect(isLoopbackHost("[::1]:5000")).toBe(true);
         expect(isLoopbackHost("::1")).toBe(true);
-        expect(isLoopbackHost("registry.his")).toBe(false);
+        expect(isLoopbackHost("registry.example.com")).toBe(false);
         expect(isLoopbackHost("localhost.evil.example")).toBe(false);
         expect(isLoopbackHost("[::1")).toBe(false);
     });
@@ -75,7 +75,7 @@ describe("sameRepository", () => {
     });
 
     it("tells a mirror from the original", () => {
-        expect(sameRepository(parseImageReference("nginx:latest"), parseImageReference(`registry.his/mirror/nginx@${DIGEST}`))).toBe(false);
+        expect(sameRepository(parseImageReference("nginx:latest"), parseImageReference(`registry.example.com/mirror/nginx@${DIGEST}`))).toBe(false);
         expect(sameRepository(parseImageReference("acme/x:1"), parseImageReference("acme/y:1"))).toBe(false);
     });
 });

@@ -123,10 +123,9 @@ written — the per-line split only shapes the in-product notes.
    The running core reads its version from `manifest.yml`
    (`apps/api/src/system/coreUpdate/CoreIdentityService.ts`); `package.json` is only the dev fallback.
 
-5. **Ship.** Build the Docker image, tag it and push to `registry.his`, then deploy.
-   See [DEPLOY.md](DEPLOY.md) for the core's image + compose steps, and
-   [../apps/herp-apps/backup/DEPLOY.md](../apps/herp-apps/backup/DEPLOY.md) for what shipping an app
-   looks like — build, push, then add or update it through the herp UI.
+5. **Ship.** Push to `main`, the pipeline below builds the images and puts them on Docker Hub.
+   Instances then find the new versions by themselves. [DEPLOY.md](DEPLOY.md) shows how to build an
+   image by hand.
 
 ## The pipeline on GitHub
 
@@ -143,6 +142,10 @@ started again, and you can always ask the same question locally:
 node scripts/releaseMatrix.mjs images
 node scripts/releaseMatrix.mjs packages
 ```
+
+The backup client is the one image that is neither the core nor an app. Its version stands in
+`apps/herp-apps/backup/client/package.json` and in `CLIENT_VERSION` in its `src/config.ts`, raise
+both together.
 
 Packages with `private: true` (`herp-core`, `herp-mcp`, `herp-context`) never go to npm, and the
 enterprise apps in `apps/herp-ee` are not looked at.

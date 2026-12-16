@@ -110,8 +110,9 @@ jobs:
       - id: build
         uses: docker/build-push-action@v6
         with:
-          # The whole workspace is the context: every app depends on the packages next to it.
-          context: .
+          # The whole workspace for the core and the apps, because they depend on the packages next
+          # to them. The backup client has only its own folder.
+          context: ${{ matrix.unit.context }}
           file: ${{ matrix.unit.dockerfile }}
           platforms: linux/${{ matrix.arch }}
           outputs: type=image,name=docker.io/${{ matrix.unit.image }},push-by-digest=true,name-canonical=true,push=true

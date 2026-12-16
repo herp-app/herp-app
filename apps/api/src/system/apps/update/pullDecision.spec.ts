@@ -37,7 +37,7 @@ describe('decidePull', () => {
         // The same bytes under another repository say nothing about where THIS tag points.
         it('is pulled when the digest is held only under another repository', async () => {
             runtime.registry.set('nginx:latest', { kind: 'found', digest: DIGEST_A });
-            runtime.repoDigests.set('nginx:latest', [`registry.his/mirror/nginx@${DIGEST_A}`]);
+            runtime.repoDigests.set('nginx:latest', [`registry.example.com/mirror/nginx@${DIGEST_A}`]);
 
             expect(await decidePull(runtime, 'nginx:latest')).toEqual({ pull: true, registry: 'docker.io' });
         });

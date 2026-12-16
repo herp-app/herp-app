@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 #
 # Build from the repository root, not from this directory:
-#   docker build -f apps/herp-apps/pdf/Dockerfile -t registry.his/herp/pdf:dev .
+#   docker build -f apps/herp-apps/pdf/Dockerfile -t herpapp/pdf:dev .
 #
 # The app depends on the herp-app / herp-connect / herp-types workspace
 # packages, so the whole workspace has to be part of the build context.

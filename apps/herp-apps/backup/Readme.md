@@ -26,7 +26,7 @@ decoupled from the herp schema.
 |------|------------|
 | [`server/`](./server) | The `herp-app-backup` mediator (Fastify, herp-app framework). Owns enrollment, backup definitions, job reporting and stale-job reconcile. Core-facing port `6100`, client API on `7100`. |
 | [`client/`](./client) | The privileged Docker container deployed on each machine. Runs the backups (docker-based dumps + rclone), reports status. Near-zero-config. |
-| [`DEPLOY.md`](./DEPLOY.md) | Building both images and rolling them out: app via the herp UI, clients per machine. |
+| [`DEPLOY.md`](./DEPLOY.md) | Installing and updating: the app via the herp UI, a client per machine. |
 | `apps/api/configurations/his/backup` | The herp-side config module (bundle `backup`): entities, fields, dashboard, displays, views, persona. See its [Readme](../../api/configurations/his/backup/Readme.md). |
 
 ## Data flow

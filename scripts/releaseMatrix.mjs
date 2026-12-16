@@ -30,10 +30,6 @@ const ROOT = Path.resolve(Path.dirname(fileURLToPath(import.meta.url)), '..');
 /** The Docker Hub namespace every image of this repository lives in. */
 const NAMESPACE = 'herpapp';
 
-/** Apps are published as `app-<folder>`, so every other name in the namespace stays free for the
- *  core and whatever else comes with it. */
-const APP_PREFIX = 'app-';
-
 const json = (file) => JSON.parse(readFileSync(file, 'utf8'));
 
 /** The manifest's version, read without a yaml parser: CI has no install behind it. */
@@ -44,18 +40,35 @@ function manifestVersion(file) {
 
 
 /**
- * Every image this repository ships: the core, and each app that carries a manifest next to a
- * Dockerfile. Found by walking, not listed by hand — a new app is in the pipeline the moment it
- * has the two files. The enterprise apps in `apps/herp-ee` are
- * not looked at: their images do not go to the public namespace.
+ * The client of the backup app: it runs on every machine that is backed up, so it is an image of its
+ * own without being an app. It stands outside the workspace build, so its folder is its context.
+ */
+function backupClientUnit() {
+    const folder = 'apps/herp-apps/backup/client';
+    const version = json(Path.join(ROOT, folder, 'package.json')).version;
+    // The client reports the constant to the app, the image is tagged with the package version.
+    const reported = readFileSync(Path.join(ROOT, folder, 'src/config.ts'), 'utf8').match(/CLIENT_VERSION = "([^"]+)"/)?.[1];
+    if (reported !== version) {
+        fail(`backup-client: CLIENT_VERSION says ${reported}, package.json says ${version}`);
+    }
+    return { name: 'backup-client', image: `${NAMESPACE}/backup-client`, dockerfile: `${folder}/Dockerfile`, context: folder, version };
+}
+
+
+/**
+ * Every image this repository ships: the core, the backup client, and each app that carries a
+ * manifest next to a Dockerfile. The apps are found by walking, not listed by hand — a new app is in
+ * the pipeline the moment it has the two files. The enterprise apps in `apps/herp-ee` are not looked
+ * at: their images do not go to the public namespace.
  */
 function imageUnits() {
     const units = [{
         name: 'core',
         image: `${NAMESPACE}/herp-app`,
         dockerfile: 'apps/api/Dockerfile',
+        context: '.',
         version: json(Path.join(ROOT, 'apps/api/package.json')).version,
-    }];
+    }, backupClientUnit()];
 
     const appsRoot = Path.join(ROOT, 'apps/herp-apps');
     for (const folder of readdirSync(appsRoot, { withFileTypes: true })) {
@@ -83,8 +96,10 @@ function imageUnits() {
             }
             units.push({
                 name: folder.name,
-                image: `${NAMESPACE}/${APP_PREFIX}${folder.name}`,
+                // The marketplace catalog on herp.app names the images the same way.
+                image: `${NAMESPACE}/${folder.name}`,
                 dockerfile: `apps/herp-apps/${candidate}/Dockerfile`,
+                context: '.',
                 version,
             });
             break;

@@ -42,55 +42,18 @@ The apps in [apps/herp-ee](apps/herp-ee) will be part of a later enterprise edit
 
 ## Installation
 
-herp runs with Docker. You need Docker with the compose plugin.
+herp runs with Docker Compose on your own server. The stack has three containers: the herp core (api
+and web app in one image, [`herpapp/herp-app`](https://hub.docker.com/r/herpapp/herp-app)), MongoDB
+and Meilisearch.
 
-The stack has three containers: the herp core (api and web app in one image), MongoDB and Meilisearch.
-
-1. Copy the [deploy/](deploy/) folder to your server and go into it.
-
-2. Create the `.env` file and set a long random `MEILI_MASTER_KEY`:
-
-   ```bash
-   cp .env.example .env
-   ```
-
-3. Open `config.production.json` and set two values:
-   - `server.jwtSecret`: a long random secret
-   - `search.apiKey`: the same value as `MEILI_MASTER_KEY`
-
-4. Create the folder for your configuration:
-
-   ```bash
-   mkdir configurations
-   ```
-
-5. Start the stack:
-
-   ```bash
-   docker compose -f docker-compose.prod.yml --env-file .env up -d
-   ```
-
-6. Open `http://localhost:5050` and create the first admin user.
-
-To let herp install and update apps, mount the Docker socket into the core. The comment in [docker-compose.prod.yml](deploy/docker-compose.prod.yml) shows how.
-
-### Update
-
-```bash
-docker compose -f docker-compose.prod.yml --env-file .env pull
-docker compose -f docker-compose.prod.yml --env-file .env up -d
-```
-
-herp runs the needed migrations on the next start. Your data stays in the Docker volumes.
-
-### Backup
-
-Back up the volumes `herp-data`, `mongo-data`, `meili-data` and the `configurations` folder. Read [deploy/README.md](deploy/README.md) before you back up `herp-keys` and `herp-secrets`, they have special rules.
+**[Install hERP](https://herp.app/docs/install)** has the compose file and every step: the first
+start, the first administrator, updates and backups. [Install an
+app](https://herp.app/docs/install-app) shows how to add apps afterwards.
 
 ## Documentation
 
-- [deploy/README.md](deploy/README.md): all details about the Docker setup
-- [docs/DEPLOY.md](docs/DEPLOY.md): how to build and ship a release
+- [herp.app/docs](https://herp.app/docs): how to install and use herp
+- [docs/DEPLOY.md](docs/DEPLOY.md): how to build and test your own image
 - [docs/RELEASING.md](docs/RELEASING.md): versioning, changesets and how a release is cut
 
 ## Contributing

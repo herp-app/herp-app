@@ -308,4 +308,4 @@ pnpm --filter herp-app-mcp-admin type-check
 - For a local run, create `configuration/` yourself (it is gitignored) with a free core-facing
   port and a `server.publicPort` other than the 7100 of the MCP Server app.
 - The image is built from the repository root:
-  `docker build -f apps/herp-apps/mcp-admin/Dockerfile -t registry.his/herp/mcp-admin:dev .`
+  `docker build -f apps/herp-apps/mcp-admin/Dockerfile -t herpapp/mcp-admin:dev .`
