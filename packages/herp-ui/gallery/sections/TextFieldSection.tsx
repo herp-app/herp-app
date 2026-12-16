@@ -116,7 +116,7 @@ export function TextFieldSection() {
             <TileGroup title="Combinations of the string input widget">
                 <TileGrid>
                     <ActionFieldTile format="email" label="E-mail" initialValue="info@example.com" />
-                    <ActionFieldTile format="url" label="Website" initialValue="hisprint.de" />
+                    <ActionFieldTile format="url" label="Website" initialValue="example.com" />
                     <ActionFieldTile format="email" label="E-mail" initialValue="" />
                 </TileGrid>
             </TileGroup>

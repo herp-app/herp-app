@@ -72,7 +72,7 @@ There is no paid Apple Developer account yet. Builds are signed with Xcode's fre
 1. Xcode → Settings → Accounts: add your Apple ID.
 2. Open `ios/*.xcworkspace` once after the first prebuild, select the app target → Signing &
    Capabilities, and choose your personal team. If the bundle id is taken, use a unique one
-   locally (do not commit it) that **still ends in `.dev`**, for example `de.hisprint.herp.dev`:
+   locally (do not commit it) that **still ends in `.dev`**, for example `com.example.herp.dev`:
    the app recognises the dev variant by that suffix, and without it it refuses the http dev QR
    as an invalid code. A changed id lives in `ios/` and is lost when `ios/` is regenerated.
 3. On the iPhone: enable Developer Mode (Settings → Privacy & Security), and after the first

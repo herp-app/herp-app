@@ -476,8 +476,8 @@ describe("visibleGroups", () => {
     });
 
     it("matches every term against segments and the translated label", () => {
-        const translate = (text: string) => text === "his" ? "Hisprint" : text;
-        const groups = visibleGroups(matrix, permissions, { search: "hisprint order" }, "schema", translate);
+        const translate = (text: string) => text === "his" ? "Example Print" : text;
+        const groups = visibleGroups(matrix, permissions, { search: "example order" }, "schema", translate);
         expect(groups.map((g) => g.key)).toEqual(["Content", "Version"]);
         expect(groups[0].rows.map((r) => r.row.schema)).toEqual(["Content__his__order"]);
         expect(groups[0].rows[0].expandForSearch).toBe(false);
