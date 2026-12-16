@@ -47,7 +47,8 @@ import {
  * between loop levels in one batch action (drops, "Move out of loop"); the
  * store keeps parents before children and grows enclosing containers to fit.
  * Revalidation re-derives the always-on errors (unknown type, detached
- * persisted parent, unmet requirements) from durable node data.
+ * persisted parent, unmet requirements) from durable node data. A run the
+ * run list asks for enters trace mode once its workflow is loaded.
  */
 
 export const WORKFLOW_HISTORY_MODULE_ID = 'workflowDesigner';
@@ -127,6 +128,12 @@ workflowRestoreVersionAtom.debugLabel = 'WorkflowDesigner:restoreVersion';
  *  state: NOT part of the history — undo/redo never re-enters trace mode. */
 const workflowTraceJobIdAtom = atom<Record<string, string | undefined>>({});
 workflowTraceJobIdAtom.debugLabel = 'WorkflowDesigner:traceJobId';
+
+/** A run another page (the run list) asked to show in trace mode once the
+ *  designer of its workflow is loaded. Global: the asking page has no
+ *  designer instance to address. */
+export const requestedTraceJobAtom = atom<{ workflowHid: string; jobId: string } | undefined>(undefined);
+requestedTraceJobAtom.debugLabel = 'WorkflowDesigner:requestedTraceJob';
 
 // ── Action atoms ─────────────────────────────────────────────────────
 // Each mutating action returns a { prev, next } snapshot pair so the hook
@@ -505,6 +512,19 @@ export function useWorkflowSelectedNode(): Node<WorkflowNodeData> | undefined {
         () => (selectedId ? nodes.find((n) => n.id === selectedId) : undefined),
         [nodes, selectedId],
     );
+}
+
+/** Enters trace mode for the run the run list asked for, once, when it
+ *  belongs to the workflow loaded in this designer. */
+export function useRequestedTraceJob(workflowHid: string | undefined): void {
+    const requested = useAtomValue(requestedTraceJobAtom);
+    const setRequested = useSetAtom(requestedTraceJobAtom);
+    const { setTraceJob } = useWorkflowDesignerActions();
+    useEffect(() => {
+        if (!requested || !workflowHid || requested.workflowHid !== workflowHid) return;
+        setTraceJob(requested.jobId);
+        setRequested(undefined);
+    }, [requested, workflowHid, setTraceJob, setRequested]);
 }
 
 /** The job shown in trace mode, undefined while editing. */

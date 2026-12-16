@@ -1,12 +1,13 @@
 import type { IWorkflowIterationStep, WorkflowJobLeftoversCause } from 'herp-types';
-import type { IWorkflowJobRecord, IWorkflowNodeRun, WorkflowNodeRunStatus } from '../workflowTypes';
+import type { IWorkflowJobRecord, IWorkflowNodeRun, WorkflowJobStatus, WorkflowNodeRunStatus } from '../workflowTypes';
 import { formatWorkflowIterationPath } from 'herp-types';
 
 /**
  * @file Pure aggregation of a job's `nodeRuns[]` trace into per-canvas-node
- * information, and the leftovers of a job that may have left records behind —
- * its undo failed, or it was cancelled or crashed after creating them (no
- * React, no Jotai — unit-tested in workflowTrace.spec).
+ * information, the leftovers of a job that may have left records behind —
+ * its undo failed, or it was cancelled or crashed after creating them — and
+ * the status colour and duration every run list shows (no React, no Jotai —
+ * unit-tested in workflowTrace.spec).
  *
  * Loop child runs carry their real node id plus structured
  * `containerId`/`iteration` fields for the innermost loop and, in nested
@@ -34,6 +35,25 @@ export interface NodeTraceInfo {
     /** Containers only: number of iterations their children ran — for a
      *  nested loop summed over every pass of its enclosing loops. */
     iterations?: number;
+}
+
+/** Chip color per job status — the ONE mapping every run list uses. */
+export const JOB_STATUS_COLOR: Record<WorkflowJobStatus, 'default' | 'info' | 'warning' | 'success' | 'error'> = {
+    pending: 'default',
+    running: 'info',
+    suspended: 'warning',
+    compensating: 'warning',
+    done: 'success',
+    failed: 'error',
+    cancelled: 'default',
+    compensated: 'error',
+};
+
+/** How long a job ran, from its start (or creation) to its end; undefined while it runs. */
+export function jobDurationMs(job: { createdAt: string; startedAt?: string; endedAt?: string }): number | undefined {
+    if (!job.endedAt) return undefined;
+    const ms = Date.parse(job.endedAt) - Date.parse(job.startedAt ?? job.createdAt);
+    return Number.isNaN(ms) ? undefined : Math.max(0, ms);
 }
 
 export function runDurationMs(run: IWorkflowNodeRun): number | undefined {

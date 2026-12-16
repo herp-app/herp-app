@@ -37,6 +37,7 @@ import {
     useWorkflowEdges,
     useWorkflowMeta,
     useWorkflowNodes,
+    useRequestedTraceJob,
     useWorkflowTraceJobId,
 } from './WorkflowDesignerContext';
 import {
@@ -79,7 +80,8 @@ import outer from "../../../../ui/spacing/outerSpacing.module.css";
  * renders the ReactFlow canvas (placeholders, edge-drop ghost, palette drag & drop, comment
  * drag-along, image export, nested loop containers with per-level layering, drop target
  * feedback and the drop refusal hint), the sidebar, the save modal, the context publisher and
- * the saved-hid provider for sidebar widgets such as the scan trigger's QR code builder.
+ * the saved-hid provider for sidebar widgets such as the scan trigger's QR code builder. A run
+ * picked in the run list opens straight in trace mode.
  */
 
 /** Widest zoom-out (ReactFlow default is 0.5) — large graphs need to fit. */
@@ -170,6 +172,8 @@ function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
     // Trace mode: the canvas becomes a read-only overlay of one job's trace.
     const traceJobId = useWorkflowTraceJobId();
     const traceMode = traceJobId !== undefined;
+    // A run picked in the run list opens straight in trace mode.
+    useRequestedTraceJob(contentId);
 
     // A freshly created workflow adopts the SaveResult hid as its contentId
     // so subsequent saves become updates.
