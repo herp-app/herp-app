@@ -14,7 +14,7 @@ import FieldHid, { type IFieldHid } from "./FieldHid.js";
  */
 
 describe("FieldHid Tests", () => {
-    Date.now = jest.fn(() => Date.parse('2020-02-14T08:00:00.000'));
+    Date.now = jest.fn(() => Date.parse('2020-02-14T07:00:00.000Z'));
 
     const fieldConfiguration: IFieldHid = {
         type: "field", 

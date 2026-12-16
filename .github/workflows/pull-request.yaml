@@ -1,189 +1,112 @@
-name: Tests
+# What this is: the checks every pull request has to pass. It runs on GitHub's own runners — the
+# self-hosted runner this used to need is gone — and on the Node version the images are built with,
+# so a failure here is a failure in production too.
+#
+# The scope of the gate is the units that are shipped: `tools/` does not compile any more (legacy
+# code against an old axios), the backup client has no tests, and the website app in `apps/herp-ee`
+# links a package from a repository of its own, so a run over the whole workspace
+# would always be red for reasons that have nothing to do with the change under review.
+name: Pull request
 
 on: [pull_request]
 
-env:
-  MONGOMS_VERSION: 4.4.5
+# A new push to the pull request makes the run before it pointless.
+concurrency:
+  group: pull-request-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
+# The code under review may come from anyone, so the token can only read.
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: "24"
 
 jobs:
-
-  test:
-    runs-on: self-hosted
-    strategy:
-      matrix:
-        node-version: [18.x, 20.x]
-
+  gate:
+    runs-on: ubuntu-latest
+    env:
+      CI: true
+      MONGOMS_DISABLE_POSTINSTALL: "1"
     steps:
       - uses: actions/checkout@v4
-
-      - uses: pnpm/action-setup@v3
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
         with:
-          version: 8
-
-      - name: Use Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v4
-        with:
-          node-version: ${{ matrix.node-version }}
-
-      - name: npm install and test
-        run: |
-          pnpm install
-          pnpm run test -- --testTimeout=50000 --maxWorkers=50% --no-cache
-        env:
-          CI: true
-
-
-
-  build:
-    runs-on: self-hosted
-
-    steps:
-      - uses: actions/checkout@v4
-    
-      - uses: pnpm/action-setup@v3
-        with:
-          version: 8
-
-      - name: Use Node.js 20.x
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20.x
-
-      - name: pnpm install, build
-        run: |
-          pnpm install
-          pnpm run build
-        env:
-          CI: true
-          MONGOMS_DISABLE_POSTINSTALL: 1
-
-
-
-
-  type-check:
-    runs-on: self-hosted
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: pnpm/action-setup@v3
-        with:
-          version: 8
-
-      - name: Use Node.js 20.x
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20.x
-
-      - name: pnpm install, type-check
-        run: |
-          pnpm install
-          pnpm run type-check
-        env:
-          CI: true
-          MONGOMS_DISABLE_POSTINSTALL: 1
-
-
-
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # sqlite3 stands on the workspace's ignoredBuiltDependencies, so pnpm never runs its install
+      # script, not even with `pnpm rebuild`. Without the binding the integrator tests all fail.
+      - run: cd node_modules/.pnpm/sqlite3@*/node_modules/sqlite3 && npm run install
+      # Two steps, and few suites at once: api and web each bring a worker per core, and every api
+      # worker starts its own MongoDB. All of it together runs a runner out of memory.
+      - run: pnpm turbo run build type-check --concurrency=2 --filter=./apps/api --filter=./apps/web --filter='./packages/**' --filter='./apps/herp-apps/**' --filter='!herp-backup-client'
+      - run: pnpm turbo run test --concurrency=1 --filter=./apps/api --filter=./apps/web --filter='./packages/**' --filter='./apps/herp-apps/**' --filter='!herp-backup-client'
 
   lint:
-    runs-on: self-hosted
-
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - uses: pnpm/action-setup@v3
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
         with:
-          version: 8
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run lint
+      - run: pnpm run lint:css
+      - run: pnpm --filter api run test:lint-rules
+      - run: pnpm --filter herp-ui run check:imports
+    env:
+      CI: true
+      MONGOMS_DISABLE_POSTINSTALL: "1"
 
-      - name: Use Node.js 20.x
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20.x
-
-      - name: pnpm install, lint
-        run: |
-          pnpm install
-          pnpm run lint
-          pnpm run lint:css
-          pnpm --filter api run test:lint-rules
-        env:
-          CI: true
-          MONGOMS_DISABLE_POSTINSTALL: 1
-
-
-
-
-  coverage:
-    runs-on: self-hosted
+  # Files that are generated and committed: the schema dump the vscode extension reads and the
+  # token css of herp-ui. A pull request that changes a schema or a token without regenerating them
+  # leaves the extension and the stylesheet behind, which nobody notices until much later.
+  generated:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - run: |
-          git fetch --no-tags --depth=1 origin ${{ github.base_ref }}
-          git fetch --no-tags --depth=1 origin ${{ github.head_ref }}
-          git checkout origin/${{ github.base_ref }}
-          git checkout origin/${{ github.head_ref }}
-          git checkout ${{ github.sha }}
-
-      - uses: pnpm/action-setup@v3
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
         with:
-          version: 8
-
-      - name: Use Node.js 20.x
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20.x
-
-      - name: npm run test-coverage
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter herp-ui tokens
+      # The dump imports the packages from their `lib`, so they are built first.
+      - run: pnpm --filter "api^..." run build
+      - run: pnpm --filter api run dump-schemas
+      - name: Nothing generated may differ from what is committed
         run: |
-          pnpm install
-          pnpm run test:coverage -- --testTimeout=50000 --forceExit --no-cache --maxWorkers=50% --changedSince=origin/${{ github.base_ref }}
-          mkdir -p coverage/workspaces
-          pnpm -r exec bash -c '[ ! -f coverage/coverage-final.json ] && exit 0 || cp coverage/coverage-final.json '$(pwd)'/coverage/workspaces/$(basename $(pwd))-coverage-final.json'
-          npx nyc merge coverage/workspaces coverage/monorepo-coverage.json
-          npx nyc report -t coverage --report-dir coverage --reporter=lcov
-        env:
-          CI: true
-          MONGOMS_DISABLE_POSTINSTALL: 1
+          set -euo pipefail
+          if ! git diff --quiet; then
+            echo "These generated files are out of date — run them locally and commit the result:" >&2
+            git diff --name-only >&2
+            exit 1
+          fi
+    env:
+      CI: true
+      MONGOMS_DISABLE_POSTINSTALL: "1"
 
-      - name: comment coverage result
-        uses: romeovs/lcov-reporter-action@v0.3.1
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          lcov-file: ./coverage/lcov.info
-          filter-changed-files: true
-
-
-
+  # The phone app is an island with its own lockfile and its own React version, so it installs and
+  # runs on its own. It needs herp-core and what that depends on, nothing else of the workspace.
   mobile:
-    runs-on: self-hosted
-
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - uses: pnpm/action-setup@v3
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
         with:
-          version: 10.14.0
-
-      - name: Use Node.js 22.x
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22.x
-
-      - name: pnpm install, build herp-core and its dependencies (herp-types among them)
-        run: |
-          pnpm install
-          pnpm -F "herp-core..." build
-        env:
-          CI: true
-          MONGOMS_DISABLE_POSTINSTALL: 1
-
-      - name: apps/mobile install, test, type-check
-        run: |
-          pnpm -C apps/mobile install --frozen-lockfile
-          pnpm -C apps/mobile test
-          pnpm -C apps/mobile type-check
-        env:
-          CI: true
+          node-version: ${{ env.NODE_VERSION }}
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -F "herp-core..." build
+      - run: pnpm -C apps/mobile install --frozen-lockfile
+      - run: pnpm -C apps/mobile test
+      - run: pnpm -C apps/mobile type-check
+    env:
+      CI: true
+      MONGOMS_DISABLE_POSTINSTALL: "1"

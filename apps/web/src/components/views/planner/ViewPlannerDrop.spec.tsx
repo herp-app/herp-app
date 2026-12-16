@@ -319,7 +319,7 @@ describe("planner drop", () => {
         expect(titlesIn(dayColumn("2026-11-25"))).toEqual(["F", "C", "D", "H", "A", "E"]);
         expect(titlesIn(dayColumn("2026-11-23"))).toEqual(["B"]);
 
-        await act(async () => { answer.resolve({ data: {} }); });
+        await act(async () => { answer.resolve({ data: { _hid: hidOf("A") } }); });
         echo(hidOf("A"));
         await settle(100);
         expect(contentPuts(put.mock.calls)).toHaveLength(1);
@@ -342,7 +342,7 @@ describe("planner drop", () => {
         expect(server.requests.length).toBe(before);
         expect(titlesIn(dayColumn("2026-11-24"))).toEqual(["A"]);
 
-        await act(async () => { answer.resolve({ data: {} }); });
+        await act(async () => { answer.resolve({ data: { _hid: hidOf("A") } }); });
         await waitFor(() => expect(server.requests.length).toBeGreaterThan(before));
         await settle(100);
         expect(titlesIn(dayColumn("2026-11-24"))).toEqual(["A"]);

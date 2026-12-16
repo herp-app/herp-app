@@ -1,0 +1,182 @@
+# What this is: the release build of every docker image this repository ships — the core and each
+# app — straight to the public Docker Hub namespace `herpapp`.
+#
+# The release itself is cut by hand before this runs (release notes, `changeset version`,
+# `syncAppManifests`), and `main` only ever receives those release commits. So a push to `main` is
+# the signal, and `scripts/releaseMatrix.mjs` decides what it means: it asks Docker Hub which of the
+# versions in the tree are already served and builds only the rest. A push that is not a release
+# finds nothing, a half-failed run can be started again, and nothing is remembered between runs.
+#
+# While the repository is private every run would be billed against the small included allowance,
+# so a push builds nothing until it is public. Starting it by hand stays possible at any time —
+# that is a deliberate act, on the ref you pick, which is also how a release branch gets its images
+# before the merge.
+name: Release images
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "Only these units, comma separated (core,email,pdf). Empty means everything with a version Docker Hub does not have."
+        required: false
+        type: string
+      dry_run:
+        description: "Only report what would be built"
+        required: false
+        default: true
+        type: boolean
+      skip_gate:
+        description: "Skip tests and type-check (they ran locally before the release)"
+        required: false
+        default: false
+        type: boolean
+
+# One release at a time: two runs would push the same tags and race over `latest`.
+concurrency:
+  group: release-images
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: "24"
+
+jobs:
+  plan:
+    # A push only counts once the repository is public; by hand it always counts.
+    if: github.event_name == 'workflow_dispatch' || github.event.repository.private == false
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      count: ${{ steps.plan.outputs.count }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - id: plan
+        run: node scripts/releaseMatrix.mjs images --only "$ONLY" --github-output
+        env:
+          ONLY: ${{ inputs.only }}
+
+  # The same gate the release was cut under, run once for the whole release rather than per image.
+  # tools/ does not compile (legacy) and the backup client has no tests, so the scope is the units
+  # that are actually shipped.
+  gate:
+    needs: plan
+    if: needs.plan.outputs.count != '0' && inputs.dry_run != true && inputs.skip_gate != true
+    runs-on: ubuntu-latest
+    env:
+      CI: true
+      MONGOMS_DISABLE_POSTINSTALL: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # sqlite3 stands on the workspace's ignoredBuiltDependencies, so pnpm never runs its install
+      # script, not even with `pnpm rebuild`. Without the binding the integrator tests all fail.
+      - run: cd node_modules/.pnpm/sqlite3@*/node_modules/sqlite3 && npm run install
+      # Two steps, and few suites at once: api and web each bring a worker per core, and every api
+      # worker starts its own MongoDB. All of it together runs a runner out of memory.
+      - run: pnpm turbo run build type-check --concurrency=2 --filter=./apps/api --filter=./apps/web --filter='./packages/**' --filter='./apps/herp-apps/**' --filter='!herp-backup-client'
+      - run: pnpm turbo run test --concurrency=1 --filter=./apps/api --filter=./apps/web --filter='./packages/**' --filter='./apps/herp-apps/**' --filter='!herp-backup-client'
+
+  # One job per unit and architecture, each pushed by digest only. Building both platforms in one
+  # job runs two web builds at once and dies on memory; and the native arm64 runner is free for a
+  # public repository, so nothing has to be emulated.
+  build:
+    needs: [plan, gate]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.count != '0' && inputs.dry_run != true && (needs.gate.result == 'success' || needs.gate.result == 'skipped') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        unit: ${{ fromJson(needs.plan.outputs.matrix) }}
+        arch: [amd64, arm64]
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - id: build
+        uses: docker/build-push-action@v6
+        with:
+          # The whole workspace is the context: every app depends on the packages next to it.
+          context: .
+          file: ${{ matrix.unit.dockerfile }}
+          platforms: linux/${{ matrix.arch }}
+          outputs: type=image,name=docker.io/${{ matrix.unit.image }},push-by-digest=true,name-canonical=true,push=true
+          labels: |
+            org.opencontainers.image.title=${{ matrix.unit.image }}
+            org.opencontainers.image.version=${{ matrix.unit.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.licenses=FSL-1.1-ALv2
+      # The digest travels to the merge job in a file, because a matrix job cannot write an output
+      # the next job reads per unit.
+      - run: |
+          mkdir -p digests
+          echo "${{ steps.build.outputs.digest }}" > "digests/${{ matrix.arch }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: digest-${{ matrix.unit.name }}-${{ matrix.arch }}
+          path: digests/${{ matrix.arch }}
+          retention-days: 1
+
+  # The two platform images become one manifest list, and only here do the tags appear: a half
+  # finished release leaves no `latest` pointing at one architecture. It runs even when some unit
+  # failed to build, so the others still get their tags; the failed one stops here, because its
+  # digest is missing. Without `!cancelled()` a skipped gate or one failed unit would skip them all.
+  merge:
+    needs: [plan, build]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.count != '0' && inputs.dry_run != true && needs.build.result != 'skipped' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        unit: ${{ fromJson(needs.plan.outputs.matrix) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: digest-${{ matrix.unit.name }}-*
+          merge-multiple: true
+          path: digests
+      - name: Tag the manifest list
+        run: |
+          set -euo pipefail
+          image="${{ matrix.unit.image }}"
+          version="${{ matrix.unit.version }}"
+          amd="$(cat digests/amd64)"
+          arm="$(cat digests/arm64)"
+          # Quoted on purpose: in some shells "$image:latest" reads as a modifier and silently
+          # pushes "<image>atest" instead.
+          docker buildx imagetools create \
+            -t "${image}:${version}" \
+            -t "${image}:latest" \
+            "${image}@${amd}" "${image}@${arm}"
+      - name: Check that the version and latest carry the same digest
+        run: |
+          set -euo pipefail
+          image="${{ matrix.unit.image }}"
+          version="${{ matrix.unit.version }}"
+          one="$(docker buildx imagetools inspect --raw "${image}:${version}" | sha256sum | cut -d' ' -f1)"
+          two="$(docker buildx imagetools inspect --raw "${image}:latest" | sha256sum | cut -d' ' -f1)"
+          if [ "$one" != "$two" ]; then
+            echo "${image}: latest does not point at ${version}" >&2
+            exit 1
+          fi
+          echo "${image}:${version} and :latest agree" >> "$GITHUB_STEP_SUMMARY"

@@ -2,6 +2,11 @@
   "name": "herp-blocks",
   "version": "0.2.0",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/herp-app/herp-app.git",
+    "directory": "packages/herp-blocks"
+  },
   "description": "The shared block model of herp documents (PDF, e-mail, website): block types, bindings and value formats.",
   "type": "module",
   "types": "./lib/index.d.ts",

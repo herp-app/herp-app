@@ -2,6 +2,11 @@
   "name": "herp-times",
   "version": "0.1.0",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/herp-app/herp-app.git",
+    "directory": "packages/herp-times"
+  },
   "description": "The shared time core of herp: time zones, days, local time and instants, and date formatting in a zone. Used by api, web, herp-app and app widgets.",
   "type": "module",
   "types": "./lib/index.d.ts",

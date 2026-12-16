@@ -1,0 +1,54 @@
+# What this is: the vscode extension of the release — the schema dump it reads is generated from
+# the api, so the extension is only ever as current as the build that produced it.
+#
+# DRAFT, by hand only. It builds and uploads a .vsix, it does not publish to the marketplace yet:
+# that needs a publisher account and a `VSCE_PAT` secret, and the question whether the extension
+# goes to the marketplace at all is open until the repository is public.
+name: Release vscode extension
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Also publish to the marketplace (needs VSCE_PAT)"
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: release-vscode
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: "24"
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The dump runs against the api sources, so the extension knows every field, widget and
+      # config type of exactly this release. It imports the packages from their `lib`, so they are
+      # built first.
+      - run: pnpm --filter "api^..." run build
+      - run: pnpm --filter api run dump-schemas
+      - run: pnpm -C tools/vscode-herp run build
+      - run: pnpm -C tools/vscode-herp run package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vscode-herp
+          path: tools/vscode-herp/*.vsix
+      - name: Publish to the marketplace
+        if: inputs.publish == true
+        run: pnpm -C tools/vscode-herp dlx @vscode/vsce publish --no-dependencies
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}

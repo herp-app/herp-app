@@ -188,7 +188,8 @@ describe("rangeText", () => {
     });
 
     it("never moves the days of an all-day value", () => {
-        expect(rangeText(ALL_DAY, "Pacific/Auckland", "en-GB")).toBe("24–26 Nov 2026");
+        // The space around the dash depends on the ICU data of the Node version.
+        expect(rangeText(ALL_DAY, "Pacific/Auckland", "en-GB").replace(/\s*–\s*/, "–")).toBe("24–26 Nov 2026");
     });
 
     it("shows the local times as they are when the value is not valid", () => {

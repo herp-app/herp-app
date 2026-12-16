@@ -1,0 +1,82 @@
+# What this is: the npm half of a release — the packages an app developer needs
+# (herp-app and everything it pulls in). It plans the same way the images do: npm itself is asked
+# which versions are already there, and only the rest is published.
+#
+# DRAFT, by hand only, and publishing stays gated behind `dry_run`. Open before the first real run:
+# the `NPM_TOKEN` secret and a public repository, which npm needs for the provenance signature.
+#
+# `pnpm publish` rewrites the `workspace:*` ranges to real versions on the way out, which is what
+# makes the separate packages install cleanly for someone outside this repository.
+name: Release packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "Only these packages, comma separated (herp-app,herp-types). Empty means everything npm does not have."
+        required: false
+        type: string
+      dry_run:
+        description: "Only report what would be published"
+        required: false
+        default: true
+        type: boolean
+
+concurrency:
+  group: release-packages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: "24"
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      count: ${{ steps.plan.outputs.count }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - id: plan
+        run: node scripts/releaseMatrix.mjs packages --only "$ONLY" --github-output
+        env:
+          ONLY: ${{ inputs.only }}
+
+  publish:
+    needs: plan
+    if: needs.plan.outputs.count != '0' && inputs.dry_run != true
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # npm provenance signs the published tarball with this token. It only works on a public
+      # repository, which is the other reason this workflow waits.
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          registry-url: "https://registry.npmjs.org"
+      - run: pnpm install --frozen-lockfile
+      # The packages are consumed from `lib`, so they have to be compiled before they go out. The
+      # token design (`tokens.css`) is generated, so herp-ui gets its own step.
+      - run: pnpm --filter herp-ui tokens
+      - run: pnpm turbo run build --filter='./packages/**'
+      # Exactly the planned packages: `publish -r` on its own would ignore the `only` input.
+      - name: Publish what npm does not have
+        run: |
+          set -euo pipefail
+          mapfile -t filters < <(jq -r '.[] | "--filter=" + .name' <<< "$PLANNED")
+          pnpm "${filters[@]}" publish -r --access public --no-git-checks
+        env:
+          PLANNED: ${{ needs.plan.outputs.matrix }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_CONFIG_PROVENANCE: "true"

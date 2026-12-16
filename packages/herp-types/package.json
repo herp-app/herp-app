@@ -2,6 +2,12 @@
   "name": "herp-types",
   "version": "0.4.0",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/herp-app/herp-app.git",
+    "directory": "packages/herp-types"
+  },
+  "description": "The shared types and contracts of herp: fields, schemas, layouts, workflows, app manifests.",
   "type": "module",
   "files": [
     "lib"

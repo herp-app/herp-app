@@ -33,15 +33,15 @@ function slotOf(fieldHid: string): string | undefined {
 /** The ids of the elements on the way from the root region down to the slot, outermost first. */
 function pathToSlot(region: ILayoutRegion, slotId: string): string[] | undefined {
     for (const element of region.elements as ILayoutElement[]) {
-        if ("slot" in element && element.slot.id === slotId) return [region.id];
+        if ("slot" in element && element.slot.id === slotId) { return [region.id]; }
         const inner = "wrapper" in element ? element.wrapper.props.region
             : "fieldset" in element ? element.fieldset.props.region
                 : "region" in element ? element.region
                     : undefined;
-        if (!inner) continue;
+        if (!inner) { continue; }
         const path = pathToSlot(inner, slotId);
         const owner = "wrapper" in element ? element.wrapper.id : "fieldset" in element ? element.fieldset.id : undefined;
-        if (path) return [region.id, ...(owner ? [owner] : []), ...path];
+        if (path) { return [region.id, ...(owner ? [owner] : []), ...path]; }
     }
     return undefined;
 }

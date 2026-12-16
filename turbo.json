@@ -17,8 +17,16 @@
         "^build"
       ]
     },
-    "test": {},
-    "test:coverage": {},
+    "test": {
+      "dependsOn": [
+        "^build"
+      ]
+    },
+    "test:coverage": {
+      "dependsOn": [
+        "^build"
+      ]
+    },
     "type-check": {
       "dependsOn": [
         "^build"

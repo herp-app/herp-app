@@ -15,7 +15,7 @@ WORKDIR /repo
 # Manifests first, so the install layer survives every change that does not touch a dependency.
 COPY --parents pnpm-lock.yaml pnpm-workspace.yaml package.json packages/*/package.json apps/herp-apps/gateway/package.json ./
 
-RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm install --no-frozen-lockfile --filter herp-app-gateway...
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm install --frozen-lockfile --filter herp-app-gateway...
 
 COPY . .
 RUN pnpm --filter herp-app-gateway... build
@@ -25,7 +25,7 @@ RUN pnpm --filter herp-app-gateway... build
 # is removed first and relinked from the store.
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     find . -name node_modules -type d -prune -exec rm -rf {} + \
- && pnpm install --prod --no-frozen-lockfile --filter herp-app-gateway...
+ && pnpm install --prod --frozen-lockfile --filter herp-app-gateway...
 
 FROM node:24-alpine AS runtime
 
