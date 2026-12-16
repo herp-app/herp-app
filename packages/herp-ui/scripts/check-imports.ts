@@ -90,7 +90,7 @@ export interface Violation {
 /** Which rules apply to a file: herp-ui's own rule, or the consumer rules (plus `MUI_FREE_PATHS`). */
 export type FileRules = { kit: true } | { kit: false; muiFree: boolean };
 
-/** The consumer source roots: apps/web/src, apps/herp-apps/<app>/src, packages/<pkg>/src but herp-ui. */
+/** The consumer source roots: apps/web/src, apps/herp-apps/<app>/src, apps/herp-ee/<app>/src, packages/<pkg>/src but herp-ui. */
 function sourceRoots(): string[] {
     const subfolderSources = (parent: string, skip: ReadonlyArray<string>): string[] => {
         const absolute = Path.join(REPO_ROOT, parent);
@@ -101,7 +101,7 @@ function sourceRoots(): string[] {
             .filter((entry) => entry.isDirectory() && !skip.includes(entry.name))
             .map((entry) => `${parent}/${entry.name}/src`);
     };
-    return ["apps/web/src", ...subfolderSources("apps/herp-apps", []), ...subfolderSources("packages", ["herp-ui"])]
+    return ["apps/web/src", ...subfolderSources("apps/herp-apps", []), ...subfolderSources("apps/herp-ee", []), ...subfolderSources("packages", ["herp-ui"])]
         .filter((root) => existsSync(Path.join(REPO_ROOT, root)));
 }
 

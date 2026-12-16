@@ -1085,7 +1085,7 @@ importers:
         specifier: ^7.1.11
         version: 7.3.1(@types/node@24.10.9)(jiti@2.6.1)(terser@5.46.0)(tsx@4.21.0)(yaml@2.8.2)
 
-  apps/herp-apps/website:
+  apps/herp-ee/website:
     dependencies:
       herp-app:
         specifier: workspace:*

@@ -69,6 +69,6 @@ describe("the app list", () => {
 
     it("keeps the unfinished apps out of the marketplace", () => {
         const outside = APPS.filter((app) => !app.marketplace).map((app) => app.dir).sort();
-        assert.deepEqual(outside, ["shipping", "website"]);
+        assert.deepEqual(outside, ["shipping"]);
     });
 });
