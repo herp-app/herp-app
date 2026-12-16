@@ -6,12 +6,17 @@
     },
     "server": {
         "port": 5050,
+        "dev": true,
         "jwtSecret": "create-a-salt-token-here",
         "jwtAccessExpiration": 180,
         "jwtRefreshExpiration": 7776000,
         "routePrefix": "",
         "plugins": ["logger", "jwt-auth", "swagger"],
         "consoleLogging": true
+    },
+    "search": {
+        "host": "http://localhost:7700",
+        "apiKey": "your-meilisearch-master-key"
     },
     "configurationManagement": {
         "path": "configurations",

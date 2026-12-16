@@ -93,6 +93,11 @@ Back up the volumes `herp-data`, `mongo-data`, `meili-data` and the `configurati
 - [docs/DEPLOY.md](docs/DEPLOY.md): how to build and ship a release
 - [docs/RELEASING.md](docs/RELEASING.md): versioning, changesets and how a release is cut
 
+## Contributing
+
+Bug reports, ideas and pull requests are welcome, [CONTRIBUTING.md](CONTRIBUTING.md) explains how.
+Please report security problems privately, see [SECURITY.md](SECURITY.md).
+
 ## License
 
 herp is source available under the [Functional Source License](https://fsl.software) (FSL-1.1-ALv2).
