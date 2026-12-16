@@ -15,7 +15,7 @@
     "type-check": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.jest.json --noEmit && tsc -p tsconfig.widgets.json --noEmit"
   },
   "author": "Johannes Hoffmann",
-  "license": "",
+  "license": "FSL-1.1-ALv2",
   "devDependencies": {
     "@jest/globals": "^30.4.1",
     "@tanstack/react-query": "^4.41.0",

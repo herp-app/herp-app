@@ -6,7 +6,7 @@
   "files": [
     "build"
   ],
-  "license": "",
+  "license": "FSL-1.1-ALv2",
   "repository": {
     "url": "https://github.com/herp-app/herp-server/"
   },

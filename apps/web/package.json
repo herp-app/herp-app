@@ -2,6 +2,7 @@
   "name": "web",
   "description": "hERP",
   "version": "0.16.1",
+  "license": "FSL-1.1-ALv2",
   "type": "module",
   "private": true,
   "main": "index.js",

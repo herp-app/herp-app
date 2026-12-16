@@ -1,6 +1,7 @@
 {
   "name": "herp-mobile",
   "version": "0.0.1",
+  "license": "FSL-1.1-ALv2",
   "private": true,
   "main": "index.ts",
   "packageManager": "pnpm@10.14.0",

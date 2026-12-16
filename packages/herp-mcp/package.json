@@ -20,7 +20,7 @@
   },
   "keywords": [],
   "author": "Johannes Hoffmann",
-  "license": "",
+  "license": "FSL-1.1-ALv2",
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.30.0",
     "herp-connect": "workspace:*"

@@ -95,4 +95,20 @@ Back up the volumes `herp-data`, `mongo-data`, `meili-data` and the `configurati
 
 ## License
 
-See [LICENSE.md](LICENSE.md).
+herp is source available under the [Functional Source License](https://fsl.software) (FSL-1.1-ALv2).
+You may use, change and share it for any purpose except offering it to others as a competing
+commercial product or service, for example selling a renamed herp or running it as a paid SaaS.
+Running herp for your own company, and services like installing or adapting herp for a customer,
+are allowed. Two years after each release, that release also becomes available under the Apache
+License 2.0.
+
+- The core, the apps in [apps/herp-apps](apps/herp-apps), the CLI and the mobile app are under the FSL.
+- The packages in [packages](packages), the SDK for app developers among them, are under the
+  Apache License 2.0, so your own apps can use any license. Only herp-core, the code the core
+  shares with the phone app and herp Cloud, and herp-mcp, the shared code of herp's own MCP apps,
+  are under the FSL.
+- The apps in [apps/herp-ee](apps/herp-ee) are under the herp Enterprise License: free to read,
+  develop and test, production use needs a subscription.
+
+The exact terms are in [LICENSE.md](LICENSE.md). They give no right to use the names and logos
+"herp" and "hERP" for your own product or service.

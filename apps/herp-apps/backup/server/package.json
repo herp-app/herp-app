@@ -13,7 +13,7 @@
         "test": "NODE_OPTIONS='--experimental-vm-modules' jest"
     },
     "author": "Johannes Hoffmann",
-    "license": "",
+    "license": "FSL-1.1-ALv2",
     "devDependencies": {
         "@types/jest": "^29.5.12",
         "@types/node": "^24.10.9",

@@ -1,6 +1,7 @@
 {
   "name": "herp-widget",
   "version": "2.0.0",
+  "license": "Apache-2.0",
   "type": "module",
   "description": "SDK for field widgets an app ships as ESM bundles: the runtime contract the herp web app provides, the shared-module list, an app API client and a Vite build preset.",
   "files": [

@@ -11,7 +11,7 @@
         "start": "node build/index.js"
     },
     "author": "Johannes Hoffmann",
-    "license": "",
+    "license": "FSL-1.1-ALv2",
     "devDependencies": {
         "@types/nconf": "^0.10.7",
         "@types/node": "^24.10.9",

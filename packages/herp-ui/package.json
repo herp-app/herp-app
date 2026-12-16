@@ -1,6 +1,7 @@
 {
   "name": "herp-ui",
   "version": "0.2.0",
+  "license": "Apache-2.0",
   "type": "module",
   "description": "herp's own component kit: components on Base UI / React Aria, styled with CSS Modules and design tokens as CSS variables.",
   "files": [

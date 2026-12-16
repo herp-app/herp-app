@@ -1,6 +1,7 @@
 {
   "name": "herp-context",
   "version": "0.0.1",
+  "license": "Apache-2.0",
   "type": "module",
   "types": "./lib/index.d.ts",
   "main": "./lib/index.js",

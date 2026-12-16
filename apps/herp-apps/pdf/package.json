@@ -15,7 +15,7 @@
         "build:widgets": "vite build -c vite.widgets.config.ts"
     },
     "author": "Johannes Hoffmann",
-    "license": "",
+    "license": "FSL-1.1-ALv2",
     "devDependencies": {
         "@jest/globals": "^30.4.1",
         "@types/jest": "^30.0.0",
