@@ -12,7 +12,7 @@ purpose — don't force one scheme onto both.
 | --- | --- | --- | --- | --- |
 | **herp core** | `apps/api` + `apps/web`, bundled into **one** image | Changesets → `package.json` (api & web in lockstep) → build injects into `manifest.yml` | operators / users, in-product | Docker image |
 | **SDK packages** | `packages/herp-connect`, `packages/herp-app` | Changesets, independent semver | integrators | npm / registry |
-| **Apps** | every folder under `apps/` with a `manifest.yml` (backup, webdav, shipping, …) | Changesets → `package.json` → `syncAppManifests.mjs` writes it into `manifest.yml` | operators, in the install/update review | Docker image per app |
+| **Apps** | every folder under `apps/` with a `manifest.yml` (backup, webdav, invoice, …) | Changesets → `package.json` → `syncAppManifests.mjs` writes it into `manifest.yml` | operators, in the install/update review | Docker image per app |
 
 An app is its own release unit: it carries its own version, its own `releases/<version>.md` and its
 own image, and it is released whenever it changes — independently of the core. What makes a folder

@@ -31,7 +31,7 @@ You do not write code to change what herp does. The structure lives in configura
 | `webdav` | Serves herp content as a WebDAV file system |
 | `integrator` | Syncs herp with other databases |
 | `ordermanagement` | Prices from price tables, price rules and the tax matrix |
-| `shipping` | Manages parcels and calculates shipping costs |
+| `shipping` | Delivery notes for orders (in development) |
 | `backup` | Scheduled database and file backups of your machines to SMB or S3 storage |
 
 The apps in [apps/herp-ee](apps/herp-ee) will be part of a later enterprise edition:

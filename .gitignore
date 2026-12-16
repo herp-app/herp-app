@@ -85,3 +85,6 @@ apps/api/secrets/
 # The folder of an app feature is code, whatever the feature is called. Without this a feature named
 # reports, logs, coverage or pids is swallowed by the rules above (config/features/reports/).
 !**/features/*/
+
+# personal editor workspaces
+*.code-workspace
