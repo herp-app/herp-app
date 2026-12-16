@@ -11,7 +11,8 @@ import WorkflowResolver from "./WorkflowResolver.js";
 /**
  * @file Specs of the workflow resolver's configuration gate for an administrator acting through an
  * app (a delegated request): it reads the workflows, but neither writes their configuration (and
- * with it a runAs) nor administers jobs.
+ * with it a runAs) nor administers jobs. The run list: job summaries a page at a time with the
+ * number of all matching jobs, and the jobs counted per status.
  */
 
 const APP = "App.aa0000000000000000000001";
@@ -87,6 +88,38 @@ describe("WorkflowResolver", () => {
             const cancel = jest.spyOn(JobStore.getInstance(), "requestCancel").mockResolvedValue(false);
             await expect(resolver.cancelJob(admin, JOB_ID)).resolves.toEqual({cancelled: false});
             expect(cancel).toHaveBeenCalledWith(JOB_ID);
+        });
+    });
+
+    describe("the run list", () => {
+
+        const counts = { pending: 1, running: 2, suspended: 3, compensating: 0, done: 4, failed: 5, cancelled: 0, compensated: 0 };
+
+        it("lists the job summaries a page at a time and answers with the number of all matching jobs", async () => {
+            const admin = test.createUser(ContentGenerator.users.user());
+            const list = jest.spyOn(JobStore.getInstance(), "listSummaries").mockResolvedValue({ data: [], total: 7 });
+
+            await expect(WorkflowResolver.getInstance().getJobs(admin, { workflowHid: WORKFLOW_HID, status: "failed" }, { limit: 25, skip: 50 }))
+                .resolves.toEqual({ data: [], length: 7 });
+            expect(list).toHaveBeenCalledWith({ workflowHid: WORKFLOW_HID, status: "failed" }, { limit: 25, skip: 50 });
+        });
+
+        it("starts at the newest 50 jobs of all workflows without a filter or a page", async () => {
+            const admin = test.createUser(ContentGenerator.users.user());
+            const list = jest.spyOn(JobStore.getInstance(), "listSummaries").mockResolvedValue({ data: [], total: 0 });
+
+            await WorkflowResolver.getInstance().getJobs(admin);
+            expect(list).toHaveBeenCalledWith({}, { limit: 50, skip: 0 });
+        });
+
+        it("counts the jobs per status, of all workflows or of one", async () => {
+            const admin = test.createUser(ContentGenerator.users.user());
+            const count = jest.spyOn(JobStore.getInstance(), "countByStatus").mockResolvedValue(counts);
+
+            await expect(WorkflowResolver.getInstance().getJobCounts(admin)).resolves.toEqual(counts);
+            expect(count).toHaveBeenLastCalledWith({});
+            await WorkflowResolver.getInstance().getJobCounts(admin, { workflowHid: WORKFLOW_HID });
+            expect(count).toHaveBeenLastCalledWith({ workflowHid: WORKFLOW_HID });
         });
     });
 });

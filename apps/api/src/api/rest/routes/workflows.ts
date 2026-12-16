@@ -6,13 +6,14 @@ import type { ExternalTriggerSource } from "../../../system/workflows/engine/Wor
 import { EXTERNAL_TRIGGER_NODE_TYPES } from "../../../system/workflows/engine/WorkflowTriggerService.js";
 import WorkflowResolver from "../../../resolvers/WorkflowResolver.js";
 import WorkflowTaskResolver from "../../../resolvers/WorkflowTaskResolver.js";
-import { WORKFLOW_TASK_FILE_MAX_BYTES } from "herp-types";
+import { WORKFLOW_JOB_STATUSES, WORKFLOW_TASK_FILE_MAX_BYTES } from "herp-types";
 import { requireFile } from "../general/multipart.js";
 import { setFileSafetyHeaders } from "../general/fileHeaders.js";
 
 /**
  * @file REST routes of workflows: configuration CRUD, node types, the phone app's mobile trigger
- * cards, user tasks (inbox, task, submit, cancel, task files), jobs (list, trace, cancel, resolve, resume) and external starts
+ * cards, user tasks (inbox, task, submit, cancel, task files), jobs (the run list and its counts per
+ * status, trace, cancel, resolve, resume) and external starts
  * (`POST /api/workflows/:id/trigger` for manual, menu, mobile and scan sources). Routes only call
  * the workflow resolvers.
  */
@@ -294,11 +295,11 @@ export function routeWorkflows(fastify: FastifyInstance) {
 
     // ── Job administration (static routes before /:id) ─────────────────
 
-    fastify.route<{ Querystring: { workflowHid?: string; status?: string; limit?: number } }>({
+    fastify.route<{ Querystring: { workflowHid?: string; status?: string; limit?: number; skip?: number } }>({
         method: "GET",
         url: "/api/workflows/jobs",
         schema: {
-            description: "List workflow jobs (newest first)",
+            description: "List workflow jobs as summaries (newest first, without trace and context). `length` is the number of all matching jobs",
             tags: ["workflows"],
             response: 200,
             security: [{ "Authorization": [] }],
@@ -306,19 +307,40 @@ export function routeWorkflows(fastify: FastifyInstance) {
                 type: "object",
                 properties: {
                     workflowHid: { type: "string" },
-                    status: { type: "string", enum: ["pending", "running", "suspended", "compensating", "done", "failed", "cancelled", "compensated"] },
+                    status: { type: "string", enum: [...WORKFLOW_JOB_STATUSES] },
                     limit: { type: "integer", minimum: 1, maximum: 200 },
+                    skip: { type: "integer", minimum: 0 },
                 },
                 additionalProperties: false,
             },
         },
         handler: async function (request, reply) {
-            const { workflowHid, status, limit } = request.query;
+            const { workflowHid, status, limit, skip } = request.query;
             const data = await WorkflowResolver.getInstance().getJobs(
                 request.User,
                 { workflowHid, status: status as JobStatus | undefined },
-                limit,
+                { limit, skip },
             );
+            reply.status(200).send(data);
+        },
+    });
+
+    fastify.route<{ Querystring: { workflowHid?: string } }>({
+        method: "GET",
+        url: "/api/workflows/jobs/counts",
+        schema: {
+            description: "How many workflow jobs have each status, of all workflows or of one",
+            tags: ["workflows"],
+            response: 200,
+            security: [{ "Authorization": [] }],
+            querystring: {
+                type: "object",
+                properties: { workflowHid: { type: "string" } },
+                additionalProperties: false,
+            },
+        },
+        handler: async function (request, reply) {
+            const data = await WorkflowResolver.getInstance().getJobCounts(request.User, { workflowHid: request.query.workflowHid });
             reply.status(200).send(data);
         },
     });

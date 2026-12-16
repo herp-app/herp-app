@@ -14,7 +14,8 @@ import JobStore from "./JobStore.js";
  * once-guard query (including the unresolved leftovers of an incomplete compensation, and of a
  * job cancelled while waiting or crashed while running after taking effect), their admin
  * resolution and retention, and the priority of a job: normal jobs are claimed before background
- * jobs, a runner without a free background slot leaves them waiting.
+ * jobs, a runner without a free background slot leaves them waiting. The run list counts the jobs
+ * per status and lists them as summaries without trace and context.
  */
 
 const emptyContext = (): IJobContext => ({ trigger: {}, nodes: {}, vars: {}, workflow: {} });
@@ -518,6 +519,79 @@ node "order": ${ORDER}`),
             expect(await JobStore.getInstance().raisePriority(running._id)).toBe(false);
             expect((await JobStore.getInstance().getById(waiting._id))?.priority).toBe("normal");
             expect((await JobStore.getInstance().getById(running._id))?.priority).toBe("background");
+        });
+    });
+
+    describe("run list", () => {
+        it("counts the jobs per status, every status present, for all workflows or one", async () => {
+            const running = await createJob("wfa");
+            expect((await JobStore.getInstance().claimNext("runner-1"))?._id).toBe(running._id);
+            const pending = await createJob("wfa");
+            const done = await createJob("wfb");
+            expect((await JobStore.getInstance().claimNext("runner-1", [pending._id]))?._id).toBe(done._id);
+            await JobStore.getInstance().finish(done._id, "runner-1", "done", { context: emptyContext(), nodeRuns: [triggerRun()] });
+
+            expect(await JobStore.getInstance().countByStatus({})).toEqual({
+                pending: 1, running: 1, suspended: 0, compensating: 0,
+                done: 1, failed: 0, cancelled: 0, compensated: 0,
+            });
+            expect(await JobStore.getInstance().countByStatus({ workflowHid: String(running.workflowHid) })).toEqual({
+                pending: 1, running: 1, suspended: 0, compensating: 0,
+                done: 0, failed: 0, cancelled: 0, compensated: 0,
+            });
+        });
+
+        it("lists summaries newest first with the total, paged by skip and limit", async () => {
+            const first = await createJob("wfa");
+            const second = await createJob("wfb");
+            const third = await createJob("wfa");
+
+            const page = await JobStore.getInstance().listSummaries({}, { limit: 2, skip: 0 });
+            expect(page.total).toBe(3);
+            expect(page.data.map((job) => job._id)).toEqual([third._id, second._id]);
+            const next = await JobStore.getInstance().listSummaries({}, { limit: 2, skip: 2 });
+            expect(next.data.map((job) => job._id)).toEqual([first._id]);
+
+            const ofWfa = await JobStore.getInstance().listSummaries({ workflowHid: first.workflowHid, status: "pending" }, { limit: 10, skip: 0 });
+            expect(ofWfa.total).toBe(2);
+            expect(ofWfa.data.map((job) => job._id)).toEqual([third._id, first._id]);
+        });
+
+        it("leaves the trace, the context and the snapshot out and names the settings the run had", async () => {
+            const job = await JobStore.getInstance().create({
+                workflow: workflowSnapshot("wfa", { concurrency: { policy: "queue", key: "{{trigger.contentId}}" }, debug: true, timeout: 120 }),
+                context: { ...emptyContext(), trigger: { contentId: "Content__x__y.1" } },
+                triggerNodeRun: triggerRun(),
+                concurrencyKey: "Content__x__y.1",
+                triggeredByHid: "u1",
+                priority: "background",
+            });
+            await JobStore.getInstance().claimNext("runner-1");
+            await JobStore.getInstance().suspend(job._id, "runner-1", {
+                context: emptyContext(), nodeRuns: [triggerRun()],
+                waitState: { nodeId: "n1", reason: "callback", token: "secret-token", payload: { big: "data" } },
+            });
+
+            const [summary] = (await JobStore.getInstance().listSummaries({}, { limit: 1, skip: 0 })).data;
+            expect(summary).toMatchObject({
+                _id: job._id,
+                workflowHid: job.workflowHid,
+                workflowName: "wfa",
+                status: "suspended",
+                priority: "background",
+                concurrencyPolicy: "queue",
+                concurrencyKey: "Content__x__y.1",
+                debug: true,
+                timeoutSeconds: 120,
+                triggeredByHid: "u1",
+                waitState: { nodeId: "n1", reason: "callback" },
+            });
+            expect(summary).not.toHaveProperty("nodeRuns");
+            expect(summary).not.toHaveProperty("context");
+            expect(summary).not.toHaveProperty("workflowSnapshot");
+            expect(summary.waitState).not.toHaveProperty("token");
+            expect(summary.waitState).not.toHaveProperty("payload");
+            expect(summary.createdAt).toBeInstanceOf(Date);
         });
     });
 });

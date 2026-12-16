@@ -8,7 +8,8 @@ import type { IWorkflowTaskFileIntake } from "./utils/workflowTaskCapture.js";
  * ids (incl. the list nodes and the pair that lets a workflow start others: the node "start other
  * workflows" and the trigger "started by another workflow") and descriptors (incl. the palette
  * sub-group), the loop nesting limit
- * and iteration paths, job and user-task wire shapes (including a task's file intake and uploaded
+ * and iteration paths, job and user-task wire shapes (the whole job, the job summary of the run list
+ * with the status counts, a task's file intake and uploaded
  * files), and the small tolerant readers of node configs (switch cases, task buttons, acknowledge
  * buttons and their branches, dialog size).
  */
@@ -321,13 +322,22 @@ export interface INodeTypeDescriptor {
     outputSchemaFrom?: Record<string, string>;
 }
 
-// ── Job wire types (REST `/workflows/jobs` + live SharedDocument) ──────
+// ── Job wire types (REST `/workflows/jobs…` + live SharedDocument) ──────
 
 /** `compensating` = fenced transition while the engine undoes done nodes of
  *  a failed job; `compensated` = the failure sweep undid at least one effect. */
 export type WorkflowJobStatus =
     | 'pending' | 'running' | 'suspended' | 'compensating'
     | 'done' | 'failed' | 'cancelled' | 'compensated';
+
+/** Every job status, active ones first, in the order the run list shows them. */
+export const WORKFLOW_JOB_STATUSES: ReadonlyArray<WorkflowJobStatus> = [
+    'pending', 'running', 'suspended', 'compensating',
+    'done', 'failed', 'cancelled', 'compensated',
+];
+
+/** How many jobs have each status (REST `/workflows/jobs/counts`). Every status is present. */
+export type WorkflowJobStatusCounts = Record<WorkflowJobStatus, number>;
 
 /** `cancelled` marks a loop container aborted because the job's cancellation
  *  was requested mid-loop (not a node failure). */
@@ -387,7 +397,7 @@ export interface IWorkflowJobLeftovers {
     omitted?: number;
 }
 
-/** A workflow job as it arrives over the wire — REST (`/workflows/jobs`) or
+/** A workflow job as it arrives over the wire — REST (`/workflows/jobs/:id`) or
  *  the live SharedDocument projection (`/workflowJob/<jobId>`). */
 export interface IWorkflowJobWire {
     _id: string;
@@ -420,6 +430,37 @@ export interface IWorkflowJobWire {
     leftovers?: IWorkflowJobLeftovers;
     compensationResolvedAt?: string;
     compensationResolvedByHid?: string;
+    createdAt: string;
+    updatedAt: string;
+    startedAt?: string;
+    endedAt?: string;
+}
+
+/** A workflow job as the run list shows it (REST `/workflows/jobs`): without its trace, context and
+ *  workflow snapshot, with the settings the run had. The whole job comes from `/workflows/jobs/:id`. */
+export interface IWorkflowJobSummaryWire {
+    _id: string;
+    workflowHid: string;
+    workflowName: string;
+    bundle: string;
+    status: WorkflowJobStatus;
+    /** Absent on jobs stored before priorities existed = normal. */
+    priority?: WorkflowPriority;
+    /** The concurrency policy of the workflow when the job was made; absent = parallel. */
+    concurrencyPolicy?: WorkflowConcurrencyPolicy;
+    /** The concurrency key the job resolved; absent = the policy applies workflow-wide. */
+    concurrencyKey?: string;
+    debug: boolean;
+    timeoutSeconds?: number;
+    triggeredByHid?: string;
+    runAsHid?: string;
+    error?: string;
+    /** What a suspended job waits for. */
+    waitState?: { nodeId: string; reason: string; wakeAt?: string };
+    cancellationRequested?: boolean;
+    compensationIncomplete?: boolean;
+    leftovers?: IWorkflowJobLeftovers;
+    compensationResolvedAt?: string;
     createdAt: string;
     updatedAt: string;
     startedAt?: string;
