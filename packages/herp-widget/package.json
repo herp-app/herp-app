@@ -1,6 +1,12 @@
 {
   "name": "herp-widget",
   "version": "2.0.0",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/herp-app/herp-app.git",
+    "directory": "packages/herp-widget"
+  },
   "type": "module",
   "description": "SDK for field widgets an app ships as ESM bundles: the runtime contract the herp web app provides, the shared-module list, an app API client and a Vite build preset.",
   "files": [
@@ -73,7 +79,7 @@
     "@emotion/styled": "^11.10.0",
     "@mui/material": "^5.18.0",
     "@tanstack/react-query": "^4.41.0",
-    "@types/node": "^24.3.0",
+    "@types/node": "^24.10.9",
     "@types/react": "^18.3.15",
     "@vitejs/plugin-react": "^5.0.4",
     "herp-times": "workspace:*",

@@ -364,11 +364,36 @@ export function validateSyncTable(input: unknown, filename?: string): ISyncTable
                         path: "sync.toHerp.sources.main.byKey",
                         message: "must be string when set",
                     });
+                // present lists the rows deleteMissing keeps beyond the window of `all`.
+                if (main.present !== undefined && !isString(main.present))
+                    issues.push({ path: "sync.toHerp.sources.main.present", message: "must be string when set" });
+                else if (main.present !== undefined && th.deleteMissing !== true)
+                    issues.push({ path: "sync.toHerp.sources.main.present", message: "needs deleteMissing: true (it only serves it)" });
             }
             if (th.createOnly !== undefined && typeof th.createOnly !== "boolean")
                 issues.push({ path: "sync.toHerp.createOnly", message: "must be boolean when set" });
             if (th.keepAuditFields !== undefined && typeof th.keepAuditFields !== "boolean")
                 issues.push({ path: "sync.toHerp.keepAuditFields", message: "must be boolean when set" });
+
+            // updateOnly writes onto records another table creates: it needs the key to find them,
+            // and must neither aggregate into them nor delete them.
+            if (th.updateOnly !== undefined && typeof th.updateOnly !== "boolean") {
+                issues.push({ path: "sync.toHerp.updateOnly", message: "must be boolean when set" });
+            } else if (th.updateOnly === true) {
+                if (th.createOnly === true)
+                    issues.push({ path: "sync.toHerp.updateOnly", message: "incompatible with createOnly (no herp-side key to find records by)" });
+                if (th.deleteMissing === true)
+                    issues.push({ path: "sync.toHerp.updateOnly", message: "incompatible with deleteMissing (the records belong to another table)" });
+                if (th.aggregate !== undefined)
+                    issues.push({ path: "sync.toHerp.updateOnly", message: "incompatible with aggregate (it only updates its parents anyway)" });
+            }
+
+            // retryLive: the delays in seconds of the further tries of a live change.
+            if (
+                th.retryLive !== undefined &&
+                !(Array.isArray(th.retryLive) && th.retryLive.every((delay: unknown) => typeof delay === "number" && Number.isFinite(delay) && delay > 0))
+            )
+                issues.push({ path: "sync.toHerp.retryLive", message: "must be a list of delays in seconds, each above 0" });
             // keys.column is always required (row id for the hash table);
             // keys.herp only when documents are looked up by it — createOnly
             // targets (append-only, no herp-side key field) may omit it.

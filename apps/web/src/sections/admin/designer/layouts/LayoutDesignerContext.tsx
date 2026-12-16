@@ -1,5 +1,5 @@
 import type { ILayoutRegion, ILayoutElement, ILayoutPageAreaData, ILayoutSidebarRail, ISchema, LayoutGridSpan, PageAreaKind } from 'herp-types';
-import { canPlacePageArea } from 'herp-types/utils';
+import { canPlacePageArea } from 'herp-core';
 import React, { useContext, useEffect, useMemo } from 'react';
 import { produce } from 'immer';
 import _ from 'lodash';

@@ -15,7 +15,7 @@ import type { IWorkflow } from '../../src/system/workflows/Workflow.js';
  * (`defaultFieldDesign`, gone with the herp-ui merge). These are legacyTimelineParams,
  * legacyMenuParams, legacyDashboardParams, legacyPersonaParams, legacyFieldWidgetParams,
  * legacyDisplayParams, legacyFormParams, legacyLayoutParams and legacyWorkflowParams. A few types
- * send more today. A workflow also sends `cancellable`, which came after the builder. A timeline also
+ * send more today. A workflow also sends `cancellable` and `priority`, which came after the builder. A timeline also
  * sends its four counts (timelineParamsWithCounts). On an update, a
  * count or a description that was cleared travels as null. A menu also sends its prefill
  * (menuParamsWithPrefill), and a persona its description (personaParamsWithDescription). Display
@@ -101,6 +101,7 @@ export function legacyWorkflowParams(values: IWorkflow, bundleName: string) {
         disabled: values.disabled,
         cancellable: values.cancellable,
         concurrency: values.concurrency,
+        priority: values.priority,
         timeout: values.timeout,
         runAs: values.runAs?.toString(),
         nodes: values.nodes,

@@ -1,5 +1,5 @@
 import type { IPermission } from "herp-types";
-import type { OwnAction } from "herp-types/utils";
+import type { OwnAction } from "herp-core";
 import {
     IDENTITY_PERMISSION_SCHEMA,
     OWN_ACTIONS,
@@ -10,7 +10,7 @@ import {
     isOwnAction,
     ownActionOf,
     specialFlagSchema,
-} from "herp-types/utils";
+} from "herp-core";
 
 /**
  * @file Pure model of the role editor's permission matrix: rows from the registered permission

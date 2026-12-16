@@ -1,5 +1,5 @@
-import type { ColorAccentName } from 'herp-types/utils';
-import { isColorValue, toColorValue } from 'herp-types/utils';
+import type { ColorAccentName } from 'herp-core';
+import { isColorValue, toColorValue } from 'herp-core';
 
 /**
  * @file Turns a stored colour (a herp-ui colour, a semantic name, an older MUI name or `#rrggbb`) into

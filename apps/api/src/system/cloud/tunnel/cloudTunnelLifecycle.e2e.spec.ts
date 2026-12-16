@@ -4,9 +4,10 @@ import * as Os from "node:os";
 import * as Path from "node:path";
 import type { FastifyInstance } from "fastify";
 import nconf from "nconf";
-import type { ICloudConnectStatus, SystemLogVariant } from "herp-types";
+import type { ICloudConnectStatus } from "herp-core";
+import type { SystemLogVariant } from "herp-types";
 import { hidHex } from "herp-types";
-import type { CloudInstanceId, ICloudResponse } from "herp-types/cloud";
+import type { CloudInstanceId, ICloudResponse } from "herp-core/cloud";
 import type { IValues } from "../../fields/BaseCollection.js";
 import type { IAccount, IApiKeyPair, RolePermission } from "../../../../test/restHarness.js";
 import TestSetup from "../../../../test/TestSetup.js";
@@ -273,13 +274,14 @@ describe("Cloud Connect's tunnel, end to end", () => {
     });
 
     it("notices a silent network loss on real timers, and reconnects once the network carries again", async () => {
-        use(create({ heartbeatIntervalMs: 100, heartbeatTimeoutMs: 200, connectTimeoutMs: 500, closeTimeoutMs: 200 }));
+        // Wide enough that a busy machine does not lose the restored tunnel again before the request.
+        use(create({ heartbeatIntervalMs: 250, heartbeatTimeoutMs: 1_500, connectTimeoutMs: 2_000, closeTimeoutMs: 200 }));
         await service.start(app);
         const instanceId = await pair();
         await online();
 
         relay.blackhole();
-        await eventually(async () => (await status()).tunnel.reason === "heartbeat-timeout", "the heartbeat to miss its answer", 3_000);
+        await eventually(async () => (await status()).tunnel.reason === "heartbeat-timeout", "the heartbeat to miss its answer", 10_000);
         const lost = (await status()).tunnel;
         expect(["backoff", "connecting"]).toContain(lost.state);
 

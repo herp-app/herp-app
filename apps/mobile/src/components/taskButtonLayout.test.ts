@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { MobileTaskButton } from "herp-types/mobile";
-import { MOBILE_TASK_BUTTON_COLORS } from "herp-types/mobile";
+import type { MobileTaskButton } from "herp-core/mobile";
+import { MOBILE_TASK_BUTTON_COLORS } from "herp-core/mobile";
 import { TEXT_ON_LIGHT } from "../theme/colors";
 import {
     TASK_BUTTON_PALETTE,

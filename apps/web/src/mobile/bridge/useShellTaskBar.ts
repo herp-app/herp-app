@@ -1,4 +1,5 @@
-import type { IWorkflowTaskButton, MobileTaskButton } from "herp-types";
+import type { IWorkflowTaskButton } from "herp-types";
+import type { MobileTaskButton } from "herp-core";
 import type { PageBridge } from "./pageBridge";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "../../components/translation/Translation";

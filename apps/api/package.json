@@ -6,7 +6,7 @@
   "files": [
     "build"
   ],
-  "license": "",
+  "license": "FSL-1.1-ALv2",
   "repository": {
     "url": "https://github.com/herp-app/herp-server/"
   },
@@ -84,6 +84,7 @@
     "generate-password": "^1.7.1",
     "herp-blocks": "workspace:*",
     "herp-context": "workspace:*",
+    "herp-core": "workspace:*",
     "herp-expressions": "workspace:*",
     "herp-times": "workspace:*",
     "herp-types": "workspace:*",
@@ -127,7 +128,7 @@
     "@types/mocha": "^10.0.10",
     "@types/mock-fs": "^4.13.4",
     "@types/nconf": "0.10.7",
-    "@types/node": "^24.9.1",
+    "@types/node": "^24.10.9",
     "@types/semver": "^7.8.0",
     "@types/tar-stream": "^3.1.4",
     "@types/ws": "^8.18.1",

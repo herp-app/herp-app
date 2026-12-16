@@ -1,5 +1,10 @@
-import { CLOUD_MAX_CLOCK_OFFSET_MS } from 'herp-types/cloud';
+import { CLOUD_MAX_CLOCK_OFFSET_MS } from 'herp-core/cloud';
 import { CloudClock } from './cloudClock.js';
+
+/**
+ * @file Spec of the corrected clock: taking over a peer's time, and ignoring one beyond the
+ * protocol limit.
+ */
 
 const LOCAL_NOW = Date.parse('2026-10-15T12:00:00.000Z');
 const MINUTE = 60_000;

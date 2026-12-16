@@ -216,6 +216,9 @@ sync:
 | `mapping[].mandatory` | no | row is skipped if this field ends up missing |
 | `mapping[].transform` | no | array of transformers, see below |
 | `deleteMissing` | no | `true`: after a complete run, delete the herp records whose source row is gone (see below) |
+| `sources.main.present` | no | with `deleteMissing`: every row still in the source, so a window in `all` deletes nothing outside it (see below) |
+| `updateOnly` | no | `true`: only update records another table creates, skip a row without one (see below) |
+| `retryLive` | no | delays in seconds: a live change that missed a mandatory field is tried again (see below) |
 
 #### Removing records whose row is gone (`deleteMissing`)
 
@@ -261,6 +264,56 @@ Rules for the configuration:
 - The source should hold still during the run, like the AvERP copy of the night sync. The run
   reads it page by page, and on a source that changes meanwhile a row can slip between two
   pages. Its record would then be deleted.
+
+A table whose `all` reads a window (orders saved since a date) names every row the source still
+has in `sources.main.present`. The engine reads it in one go after the run (no paging, no
+`%limit%`), and the rows it lists keep their records too. So only a record whose row is really
+gone is deleted, not every record outside the window:
+
+```yaml
+sync:
+  toHerp:
+    deleteMissing: true
+    sources:
+      main:
+        all: SELECT FIRST %limit% SKIP %skip% ... WHERE AUFTRAG = 'J' AND GESPEICHERT > '2025-01-01'
+        present: SELECT ID FROM BAUF WHERE AUFTRAG = 'J'
+```
+
+- It needs the columns the `keys.herp` mapping entries read.
+- A row the hooks dropped in the run (`skip: true` without `keep`) stays missing, even when the
+  present query lists it.
+- A present query that lists no row, or a row without a readable key, deletes nothing and says
+  why in the run report (kind `deleteMissingSkipped`).
+
+#### Side data on records another table creates (`updateOnly`)
+
+```yaml
+sync:
+  toHerp:
+    updateOnly: true
+```
+
+The table only updates records. A row whose record does not exist yet (the status of an order
+the orders table has not brought in yet) is skipped: no create, no row error and no hash
+baseline, so it syncs with its next change or the next run once the record is there. A bulk run
+counts it as `missingSkips` and writes a run-report row (kind `recordMissing`). `defaultData`
+has no use here, as it applies on create only. `validateSyncTable` refuses it together with
+`createOnly`, `deleteMissing` and `aggregate`.
+
+#### Trying a live change again (`retryLive`)
+
+```yaml
+sync:
+  toHerp:
+    retryLive: [30, 120]
+```
+
+A change event whose row missed a mandatory field is synced again after 30 s, and if it misses
+again after another 120 s. After the last try the error stays in the log as before. This is for a
+row that links a record another table brings in live at the same moment: an order position
+arrives in the same poll as its new order and can run first, so its order resolve finds
+nothing. Other errors (herp rejects the write) are not tried again, and bulk runs never are.
 
 #### Children that follow their parent (`aggregate.followParent`)
 

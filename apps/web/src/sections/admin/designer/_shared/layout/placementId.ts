@@ -1,4 +1,5 @@
-import { newItemHid, randomUuid } from "herp-types/utils";
+import { newItemHid } from "herp-core";
+import { randomUuid } from "herp-types/utils";
 
 /**
  * @file Creates the ids of placed layout elements: the designer-local placement id, and the stable

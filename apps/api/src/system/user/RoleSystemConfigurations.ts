@@ -1,9 +1,11 @@
+import type { ILayout } from "../layout/Layout.js";
+import { defaultSidebarRail } from "herp-types";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import PermissionSchemaDefinition from "../permissions/PermissionSchemaDefinition.js";
 
 /**
- * @file The system configurations of roles: the entity, its fields, the form and the views. Each
- * placement of the form carries its stable id.
+ * @file The system configurations of roles: the entity, its fields, the form with its own layout
+ * and the views. Each placement of the form carries its stable id.
  */
 
 
@@ -167,6 +169,62 @@ export default function roleSystemConfiguration() {
 
 
 
+    // Role Layout: title and type in the key-facts strip, the permission matrix as a full width card.
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "Layout.6b2247648ff8d6356320922e",
+            type: "layout",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            name: "role_form",
+            label: "Role",
+            description: "Title and type as key facts, the permissions over the full width",
+            template: false,
+            root: {
+                id: "root",
+                layout: "stack",
+                gap: "md",
+                elements: [
+                    {
+                        wrapper: {
+                            id: "key-facts",
+                            props: {
+                                variant: "strip",
+                                region: {
+                                    id: "region-facts",
+                                    layout: "stack",
+                                    elements: [
+                                        { slot: { id: "facts", layout: "grid", gap: "none", minColumnWidth: 220 } },
+                                    ],
+                                },
+                            },
+                        },
+                    },
+                    {
+                        fieldset: {
+                            id: "fieldset-permissions",
+                            props: {
+                                label: "Permissions",
+                                icon: "lock",
+                                variant: "card",
+                                collapsible: false,
+                                defaultOpen: true,
+                                region: {
+                                    id: "region-permissions",
+                                    layout: "stack",
+                                    elements: [
+                                        { slot: { id: "permissions" } },
+                                    ],
+                                },
+                            },
+                        },
+                    },
+                ],
+            },
+            sidebarRail: defaultSidebarRail(),
+        } as ILayout,
+        protectedFields: ["root", "sidebarRail"],
+    });
+
     // Role Form
     sysConf.setConfiguration({
         configuration: {
@@ -178,22 +236,22 @@ export default function roleSystemConfiguration() {
             entity: "Entity.60225c9b8f3aa8490fd94884",
             layouts: [
                 {
-                    layout: "Layout.70866b7a6a08f4edbfecbd62", // three column layout
+                    layout: "Layout.6b2247648ff8d6356320922e", // role layout
                     slots: [
                         {
                             element: { field: { fieldReference: sysConf.getHid("field", "system", "roleTitle") } },
                             _hid: "Item.6aff149853382778ba4fbbb4",
-                            slotId: "middle"
+                            slotId: "facts"
                         },
                         {
                             element: { field: { fieldReference: sysConf.getHid("field", "system", "roleType") } },
                             _hid: "Item.6aff1498340b3dbf964dfb4a",
-                            slotId: "middle"
+                            slotId: "facts"
                         },
                         {
                             element: { field: { fieldReference: sysConf.getHid("field", "system", "rolePermissions") } },
                             _hid: "Item.6aff1498799165548b6f9815",
-                            slotId: "middle"
+                            slotId: "permissions"
                         },
                     ]
                 }

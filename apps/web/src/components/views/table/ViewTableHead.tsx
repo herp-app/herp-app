@@ -1,5 +1,5 @@
 import type { IEntity, IViewProps, IViewTable } from "herp-types";
-import { sortPathForField } from "herp-types";
+import { sortPathForField } from "herp-core";
 import type { ViewColumnComponent } from "./viewColumnComponents";
 import { TableCell, TableHead, TableRow, TableSortLabel } from "herp-ui";
 import T from "../../translation/Translation";

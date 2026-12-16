@@ -6,7 +6,8 @@ import { Box, Stack } from '@mui/material';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import DownloadIcon from '@mui/icons-material/Download';
 import { QRCodeCanvas, QRCodeSVG } from 'qrcode.react';
-import { SCAN_CODE_MAX_BYTES, parseWorkflowUserForm, workflowUserFormSchema } from 'herp-types';
+import { SCAN_CODE_MAX_BYTES } from 'herp-core';
+import { parseWorkflowUserForm, workflowUserFormSchema } from 'herp-types';
 import Form from '../../../../../components/forms/Form';
 import T, { useT } from '../../../../../components/translation/Translation';
 import Modal from '../../../../../app/modal/Modal';
@@ -23,7 +24,7 @@ import u from "../../../../../ui/layout/utils.module.css";
  * (plain values, no pills; a reference field picks a record), the live QR code (error correction
  * Q, quiet zone, black on white), the encoded text with copy and byte count, and PNG (1024 px)
  * and SVG downloads that are enabled only for a saved workflow, valid values and a code of at most
- * SCAN_CODE_MAX_BYTES. The code text is herp-types `buildScanTriggerCode` (see scanCodeBuilder).
+ * SCAN_CODE_MAX_BYTES. The code text is herp-core `buildScanTriggerCode` (see scanCodeBuilder).
  */
 
 const PREVIEW_SIZE = 240;

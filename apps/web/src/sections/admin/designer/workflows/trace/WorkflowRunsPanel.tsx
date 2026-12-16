@@ -1,55 +1,25 @@
-import type { IListResponse } from 'herp-types';
-import { IconButton, Text } from "herp-ui";
-import type { IWorkflowJobRecord, WorkflowJobStatus } from '../workflowTypes';
+import type { IListResponse, IWorkflowJobSummaryWire } from 'herp-types';
+import type { MouseEvent } from 'react';
+import { Icon, IconButton, List, ListItem, ListItemButton, ListItemText, Stack, StatusChip, Text, Tooltip } from "herp-ui";
 import { useCallback, useMemo, useState } from 'react';
-import {
-    Box,
-    Chip,
-    List,
-    ListItemButton,
-    ListItemText,
-    Tooltip,
-} from '@mui/material';
-import CancelIcon from '@mui/icons-material/Cancel';
-import ErrorIcon from '@mui/icons-material/Error';
-import RefreshIcon from '@mui/icons-material/Refresh';
-import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import Axios from 'axios';
-import { useSetAtom } from 'jotai';
 import Config from '../../../../../Config';
-import T from '../../../../../components/translation/Translation';
-import { addNotificationAtom } from '../../../../../components/notifications/NotificationContext';
+import T, { useT } from '../../../../../components/translation/Translation';
+import { useSystemLogMessage } from '../../../../../components/systemLogMessages/SystemLogMessagesContext';
+import { clientMessage } from '../../../../../components/systemLogMessages/utils';
 import useConfiguration from '../../../../../utils/useConfiguration';
 import { useWorkflowDesignerActions, useWorkflowMeta } from '../WorkflowDesignerContext';
 import { isActiveJobStatus } from '../workflowTypes';
-import { formatDurationMs, hasUnresolvedLeftovers } from './workflowTrace';
+import { JOB_STATUS_COLOR, formatDurationMs, hasUnresolvedLeftovers, jobDurationMs } from './workflowTrace';
 import ResolveJobButton from './ResolveJobButton';
 import u from "../../../../../ui/layout/utils.module.css";
+import styles from "./WorkflowRunsPanel.module.css";
 
 /**
  * @file The workflow designer's "Runs" tab: the jobs of the loaded workflow with status, cancel
  * for active jobs and the resolve action for runs that left records behind (a failed undo, or
  * cancelled or crashed after creating them).
  */
-
-const STATUS_CHIP_COLOR: Record<WorkflowJobStatus, 'default' | 'info' | 'warning' | 'success' | 'error'> = {
-    pending: 'default',
-    running: 'info',
-    suspended: 'warning',
-    compensating: 'warning',
-    done: 'success',
-    failed: 'error',
-    cancelled: 'default',
-    compensated: 'error',
-};
-
-function jobDurationMs(job: IWorkflowJobRecord): number | undefined {
-    const start = job.startedAt ?? job.createdAt;
-    const end = job.endedAt;
-    if (!start || !end) return undefined;
-    const ms = Date.parse(end) - Date.parse(start);
-    return Number.isNaN(ms) ? undefined : Math.max(0, ms);
-}
 
 /**
  * The "Runs" sidebar tab: jobs of the loaded workflow, newest first.
@@ -61,37 +31,35 @@ function jobDurationMs(job: IWorkflowJobRecord): number | undefined {
  * SharedDocument join in WorkflowTraceProvider.
  */
 export default function WorkflowRunsPanel() {
+    const t = useT();
     const meta = useWorkflowMeta();
     const { setTraceJob } = useWorkflowDesignerActions();
-    const notify = useSetAtom(addNotificationAtom);
+    const { addMessage } = useSystemLogMessage();
     const [cancelling, setCancelling] = useState<string | undefined>(undefined);
 
     const workflowHid = typeof meta._hid === 'string' && meta._hid ? meta._hid : undefined;
     const path = useMemo(() => (workflowHid
         ? `/workflows/jobs?workflowHid=${encodeURIComponent(workflowHid)}&limit=50`
         : undefined), [workflowHid]);
-    const { data, refetch, isFetching } = useConfiguration<IListResponse<IWorkflowJobRecord>>(path, {
+    const { data, refetch, isFetching } = useConfiguration<IListResponse<IWorkflowJobSummaryWire>>(path, {
         // Runtime state, not configuration: show the current jobs on every visit.
         staleTime: 0,
         cacheTime: 0,
     });
 
-    const handleCancel = useCallback(async (jobId: string) => {
+    const handleCancel = useCallback(async (event: MouseEvent, jobId: string) => {
+        event.stopPropagation();
         setCancelling(jobId);
         try {
             await Axios.post<{ cancelled: boolean }>(`${Config.backend_uri}/workflows/jobs/${jobId}/cancel`);
-            notify({ title: 'Workflow', message: 'Cancelled the job', severity: 'success' });
-        } catch (error) {
-            notify({
-                title: 'Workflow',
-                message: error instanceof Error ? error.message : 'Cancelling the job failed',
-                severity: 'error',
-            });
+            addMessage(clientMessage({ title: t('Workflow'), message: t('Cancelled the job'), variant: 'success' }));
+        } catch {
+            // The interceptor already reported the server's answer.
         } finally {
             setCancelling(undefined);
             void refetch();
         }
-    }, [notify, refetch]);
+    }, [addMessage, refetch, t]);
 
     if (!workflowHid) {
         return <Text className={u.p2} variant="body2" color="muted">
@@ -101,42 +69,44 @@ export default function WorkflowRunsPanel() {
 
     const jobs = data?.data ?? [];
 
-    return <Box>
-        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: 1 }}>
+    return <div>
+        <Stack direction="row" alignItems="center" justifyContent="space-between" className={styles.header}>
             <Text variant="caption" color="muted">
                 {jobs.length} <T>runs</T>
             </Text>
-            <IconButton size="small" onClick={() => { void refetch(); }} disabled={isFetching}>
-                <RefreshIcon fontSize="small" />
-            </IconButton>
-        </Box>
+            <Tooltip title={t('Refresh')}>
+                <IconButton size="small" aria-label={t('Refresh')} onClick={() => { void refetch(); }} disabled={isFetching}>
+                    <Icon name="refresh" size="md" />
+                </IconButton>
+            </Tooltip>
+        </Stack>
         {jobs.length === 0 && (
             <Text className={u.p2} variant="body2" color="muted">
                 <T>No runs yet.</T>
             </Text>
         )}
-        <List dense sx={{ maxHeight: '60vh', overflow: 'auto', padding: 0 }}>
+        <List dense disablePadding className={styles.list}>
             {jobs.map((job) => {
                 const duration = jobDurationMs(job);
                 const active = isActiveJobStatus(job.status);
                 const leftovers = hasUnresolvedLeftovers(job);
-                return (
-                    <ListItemButton key={job._id} onClick={() => setTraceJob(job._id)}>
+                return <ListItem key={job._id}>
+                    <ListItemButton element="div" onClick={() => setTraceJob(job._id)}>
                         <ListItemText
                             primary={
-                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                                    <Chip size="small" color={STATUS_CHIP_COLOR[job.status]} label={job.status} />
+                                <Stack direction="row" alignItems="center" spacing={0.5} component="span">
+                                    <StatusChip color={JOB_STATUS_COLOR[job.status]} label={t(job.status)} />
                                     {job.error && (
                                         <Tooltip title={job.error}>
-                                            <ErrorIcon color="error" fontSize="small" />
+                                            <Icon name="error" size="md" className={styles.error} label={t('Error')} />
                                         </Tooltip>
                                     )}
                                     {leftovers && (
-                                        <Tooltip title={<T>Records of this run were not undone and may still exist</T>}>
-                                            <WarningAmberIcon color="warning" fontSize="small" />
+                                        <Tooltip title={t('Records of this run were not undone and may still exist')}>
+                                            <Icon name="warning_amber" size="md" className={styles.warning} label={t('Leftovers')} />
                                         </Tooltip>
                                     )}
-                                </Box>
+                                </Stack>
                             }
                             secondary={
                                 <>
@@ -146,25 +116,21 @@ export default function WorkflowRunsPanel() {
                             }
                         />
                         {active && (
-                            <Tooltip title={<T>Cancel this run</T>}>
-                                <span>
-                                    <IconButton
-                                        size="small"
-                                        disabled={cancelling === job._id}
-                                        onClick={(event) => {
-                                            event.stopPropagation();
-                                            void handleCancel(job._id);
-                                        }}
-                                    >
-                                        <CancelIcon fontSize="small" />
-                                    </IconButton>
-                                </span>
+                            <Tooltip title={t('Cancel this run')}>
+                                <IconButton
+                                    size="small"
+                                    aria-label={t('Cancel this run')}
+                                    disabled={cancelling === job._id}
+                                    onClick={(event) => { void handleCancel(event, job._id); }}
+                                >
+                                    <Icon name="cancel" size="md" />
+                                </IconButton>
                             </Tooltip>
                         )}
                         {leftovers && <ResolveJobButton compact jobId={job._id} onResolved={() => { void refetch(); }} />}
                     </ListItemButton>
-                );
+                </ListItem>;
             })}
         </List>
-    </Box>;
+    </div>;
 }

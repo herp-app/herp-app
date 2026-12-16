@@ -1,11 +1,12 @@
-import type { IWorkflowIterationStep, IWorkflowJobLeftovers, WorkflowJobLogLevel, WorkflowJobStatus, WorkflowNodeRunStatus } from "herp-types";
+import type { IWorkflowIterationStep, IWorkflowJobLeftovers, IWorkflowJobSummaryWire, WorkflowJobLogLevel, WorkflowJobStatus, WorkflowNodeRunStatus, WorkflowPriority } from "herp-types";
 import type { IWorkflow } from "../Workflow.js";
 
 /**
- * @file Engine-internal job model: the persisted `workflow__jobs` record, its node runs (the
- * trace, incl. the loop iteration path of child runs), the layered job context, the wait state
- * of a suspended job and the leftovers of an incomplete compensation (or of a job cancelled or
- * crashed after taking effect). Size limits of what a job stores: jobStateSize.ts.
+ * @file Engine-internal job model: the persisted `workflow__jobs` record (incl. its priority), its
+ * node runs (the trace, incl. the loop iteration path of child runs), the layered job context, the
+ * wait state of a suspended job and the leftovers of an incomplete compensation (or of a job cancelled or
+ * crashed after taking effect), and the job summary of the run list. Size limits of what a job stores:
+ * jobStateSize.ts.
  */
 
 /** Single source of truth is herp-types (shared with the REST enum and the
@@ -91,6 +92,17 @@ export interface IWaitState {
     payload?: Record<string, unknown>;
 }
 
+/** A job as the run list shows it (JobStore.listSummaries): the wire summary with the dates the
+ *  store reads, before JSON turns them into strings. */
+export type IWorkflowJobSummary = Omit<IWorkflowJobSummaryWire, "waitState" | "compensationResolvedAt" | "createdAt" | "updatedAt" | "startedAt" | "endedAt"> & {
+    waitState?: { nodeId: string; reason: string; wakeAt?: Date };
+    compensationResolvedAt?: Date;
+    createdAt: Date;
+    updatedAt: Date;
+    startedAt?: Date;
+    endedAt?: Date;
+};
+
 export interface IWorkflowJobRecord {
     _id: string;
     /** Full copy of the workflow definition at job creation — the yml may
@@ -102,6 +114,10 @@ export interface IWorkflowJobRecord {
     status: JobStatus;
     /** Resolved concurrency key (policy applies per key), if configured. */
     concurrencyKey?: string;
+    /** When the runner claims the job: background jobs only while no normal job waits, and never
+     *  in the last runner slot. Its workflow's priority, else background when a background job
+     *  caused it. Absent on jobs stored before priorities existed = normal. */
+    priority?: WorkflowPriority;
     context: IJobContext;
     nodeRuns: INodeRun[];
     waitState?: IWaitState;

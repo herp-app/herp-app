@@ -5,7 +5,7 @@ never extends the herp API — it talks to the core through generic endpoints wi
 is handed at install, and everything it *ships* (configuration, migrations, release notes) is
 declared by files, not by code.
 
-The best reference is a real one: [apps/apps/shipping](../../apps/apps/shipping) is a
+The best reference is a real one: [apps/herp-apps/invoice](../../apps/herp-apps/invoice) is a
 complete app whose manifest and Dockerfile document the contract inline. A minimal runnable
 example lives in [examples/simple_app](./examples/simple_app).
 
@@ -740,7 +740,7 @@ document types you know from your code, so most apps do not need it.
 `WORKDIR` is where the core looks: it reads `manifest.yml` and the shipped folders out of the
 image — without running it — from the image's working directory, and it bind-mounts the app's
 persistent `configuration/` folder there. Copy the manifest and the shipped folders into the
-`WORKDIR`, and read [apps/apps/shipping/Dockerfile](../../apps/apps/shipping/Dockerfile)
+`WORKDIR`, and read [apps/herp-apps/invoice/Dockerfile](../../apps/herp-apps/invoice/Dockerfile)
 for the layering that makes rebuilds fast.
 
 ## The loop

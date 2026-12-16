@@ -146,7 +146,8 @@ describe("FieldDateRangeDefault", () => {
 
     it("shows an all-day value on its days in every display zone", () => {
         renderWidget({ startLocal: "2026-11-24", endLocal: "2026-11-26", allDay: true }, { zone: "Pacific/Auckland" });
-        expect(rangeInput().value).toBe("24–25 Nov 2026");
+        // The space around the dash depends on the ICU data of the Node version.
+        expect(rangeInput().value.replace(/\s*–\s*/, "–")).toBe("24–25 Nov 2026");
     });
 
     it("opens a popover with start, end, all day and each its own id and label", async () => {

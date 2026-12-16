@@ -7,7 +7,7 @@ import type User from "../../../user/User.js";
 import type { IFieldKeyValue } from "../../../fields/fields/FieldKeyValue.js";
 import type { IFieldSerial } from "../../../fields/fields/FieldSerial.js";
 import type { IValues } from "../../../fields/BaseCollection.js";
-import { newItemHid } from "herp-types/utils";
+import { newItemHid } from "herp-core";
 import ConfigurationGenerator from "../../../../../test/ConfigurationGenerator.js";
 import ContentGenerator from "../../../../../test/ContentGenerator.js";
 import TestSetup from "../../../../../test/TestSetup.js";

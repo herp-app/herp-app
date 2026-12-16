@@ -1,13 +1,13 @@
 import { createPublicKey } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import type { JwtPayload } from 'jsonwebtoken';
-import { CLOUD_CLOCK_TOLERANCE_SECONDS, CLOUD_JWT_ALGORITHM, CLOUD_TOKEN_TYPES, isCloudSlug } from 'herp-types/cloud';
-import type { CloudAppFeature, CloudInstanceId, ICloudFeatures } from 'herp-types/cloud';
+import { CLOUD_CLOCK_TOLERANCE_SECONDS, CLOUD_JWT_ALGORITHM, CLOUD_TOKEN_TYPES, isCloudSlug } from 'herp-core/cloud';
+import type { CloudAppFeature, CloudInstanceId, ICloudFeatures } from 'herp-core/cloud';
 import type { ICloudAnchor } from './cloudAnchor.js';
 
 /**
  * @file The offline check of an entitlement: what herp Cloud grants this instance, signed by
- * cloud-api with a key of the core's anchor (`ICloudEntitlementClaims` in `herp-types/cloud`).
+ * cloud-api with a key of the core's anchor (`ICloudEntitlementClaims` in `herp-core/cloud`).
  * Only what passes here is ever read: features, slug and account come from the verified payload,
  * never from anything beside the token.
  */

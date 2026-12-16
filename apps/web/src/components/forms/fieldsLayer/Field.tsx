@@ -1,6 +1,6 @@
 import type { FieldPath, IField, IFieldBlock, IFieldMultiple, IFieldWidget, IFormFieldState, IFormState, ISchema, WidgetLabelPlacement } from "herp-types";
 import { FormValidationModes } from "herp-types";
-import { resolveLabelPlacement } from "herp-types/utils";
+import { resolveLabelPlacement } from "herp-core";
 import type { IFormOverrides } from "../FormInterfaces";
 import React, { useCallback, useContext, useMemo } from "react";
 import { useFormActions, useFormField, useFormConfiguration, useFormDebug, useFormSchema } from "../formContext/FormContext";

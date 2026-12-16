@@ -92,7 +92,7 @@ describe("matchMarketplaceApps by name", () => {
         ];
         const apps = [
             { _hid: "App.1", name: "email.herp.app", installed: true },
-            { _hid: "App.2", name: "pdf.herp.app", image: "registry.his/herp-apps/pdf:dev", installed: false },
+            { _hid: "App.2", name: "pdf.herp.app", image: "registry.example.com/herp-apps/pdf:dev", installed: false },
         ];
         const entries = matchMarketplaceApps(catalog, apps);
         expect(entries.map(({ id, appId, installed }) => ({ id, appId, installed }))).toEqual([

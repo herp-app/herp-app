@@ -16,7 +16,7 @@
 # runtime app data — keep them versioned. Credentials (config.json), the hash DB and run
 # reports in the same folder stay ignored.
 
-# Standalone repo, checked out here but versioned separately (formerly the services-internal submodule).
+# Standalone repo, checked out here but versioned separately: an island with its own lockfile.
 /apps/his-apps/
 # Same for the DAV apps: an island with its own lockfile, versioned separately.
 /apps/dav-apps/
@@ -78,9 +78,6 @@ apps/api/keys/
 # The secret keyring of a dev core (secrets.keyPath): never in git.
 apps/api/secrets/
 
-# Private, separate repo mounted locally — not part of this project.
-apps/services-internal/
-
 # Internal planning notes — scratch, never committed. Only the folder at the root: an app may have a
 # feature named notes (config/features/notes/), and that folder is code.
 /notes/
@@ -88,3 +85,6 @@ apps/services-internal/
 # The folder of an app feature is code, whatever the feature is called. Without this a feature named
 # reports, logs, coverage or pids is swallowed by the rules above (config/features/reports/).
 !**/features/*/
+
+# personal editor workspaces
+*.code-workspace

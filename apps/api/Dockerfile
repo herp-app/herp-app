@@ -1,7 +1,7 @@
 # herp core image — API + bundled web SPA in one container.
 #
 # Build from the REPO ROOT (the whole pnpm workspace is needed):
-#   docker build -f apps/api/Dockerfile -t registry.his/herp-app:<version> .
+#   docker build -f apps/api/Dockerfile -t herpapp/herp-app:<version> .
 #
 # Two stages: the builder installs the workspace, compiles the api, builds the web SPA and prunes
 # to a self-contained production deployment; the runtime carries only node + that deployment.
@@ -24,7 +24,7 @@ RUN pnpm install --frozen-lockfile
 
 # Build shared packages → web SPA → api (compile, copy configs, write manifest, bundle the UI).
 # build:lint (eslint) is intentionally skipped — linting is a CI gate, not an image concern.
-RUN pnpm --filter herp-expressions --filter herp-blocks --filter herp-context --filter herp-types --filter herp-times --filter herp-widget run build \
+RUN pnpm --filter herp-expressions --filter herp-blocks --filter herp-context --filter herp-types --filter herp-core --filter herp-times --filter herp-widget run build \
  && pnpm --filter web run build \
  && pnpm --filter api run build:compile \
  && pnpm --filter api run build:configs \
@@ -38,7 +38,7 @@ RUN pnpm --filter api --legacy deploy --prod /app
 
 # ---- Runtime ---------------------------------------------------------------
 FROM node:24-alpine AS runtime
-LABEL maintainer="HIS Print & Service"
+LABEL maintainer="Johannes Hoffmann"
 
 # musl runtime shim some prebuilt native addons expect.
 RUN apk add --no-cache libc6-compat

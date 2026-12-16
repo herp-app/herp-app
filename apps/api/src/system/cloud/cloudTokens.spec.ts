@@ -5,12 +5,16 @@ import {
     CLOUD_JWK_THUMBPRINT_VECTOR,
     CLOUD_TOKEN_TYPES,
     isCloudPublicJwk,
-} from 'herp-types/cloud';
-import type { CloudInstanceId, ICloudFingerprint, ICloudInstanceTokenClaims } from 'herp-types/cloud';
+} from 'herp-core/cloud';
+import type { CloudInstanceId, ICloudFingerprint, ICloudInstanceTokenClaims } from 'herp-core/cloud';
 import { instanceTokenProblems } from '../../../test/cloudContract.js';
 import { cloudJwkThumbprint, cloudPublicJwkOf } from './cloudKeys.js';
 import { HANDSHAKE_IAT_LEEWAY_SECONDS, cloudCodeHash, mintInstanceToken, nextHandshakeIat } from './cloudTokens.js';
 import type { ICloudInstanceSigner } from './cloudTokens.js';
+
+/**
+ * @file Spec of the key thumbprint, the code hash and the instance tokens the core signs.
+ */
 
 const INSTANCE_ID: CloudInstanceId = 'Instance.6acdbad5d35ae2c62c534ca9';
 const FINGERPRINT: ICloudFingerprint = {

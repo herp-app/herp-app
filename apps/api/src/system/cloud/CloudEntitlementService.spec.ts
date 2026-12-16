@@ -1,13 +1,18 @@
 import Mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
-import { CLOUD_JWK_THUMBPRINT_VECTOR } from 'herp-types/cloud';
-import type { CloudInstanceId, ICloudEntitlementClaims, ICloudEntitlementGrant } from 'herp-types/cloud';
+import { CLOUD_JWK_THUMBPRINT_VECTOR } from 'herp-core/cloud';
+import type { CloudInstanceId, ICloudEntitlementClaims, ICloudEntitlementGrant } from 'herp-core/cloud';
 import { TestEntitlementSigner } from '../../../test/stubCloudApi.js';
 import { ManualScheduler } from '../../../test/manualScheduler.js';
 import { CloudApiError } from './CloudApiClient.js';
 import { CloudClock } from './cloudClock.js';
 import CloudEntitlementService, { CLOUD_ENTITLEMENT_TIMING } from './CloudEntitlementService.js';
 import CloudStateStore from './CloudStateStore.js';
+
+/**
+ * @file Spec of the entitlement the core holds: its states from the first refresh over grace to
+ * expiry, and when a grant is kept or dropped.
+ */
 
 const INSTANCE: CloudInstanceId = 'Instance.6acdbad5d35ae2c62c534ca9';
 const MINUTE = 60 * 1000;

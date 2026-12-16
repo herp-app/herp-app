@@ -1,6 +1,7 @@
 import type { QueryFunctionContext } from "@tanstack/react-query";
 import type { AxiosResponse } from "axios";
-import type { IValues, IWorkflowTaskWire, MobileTaskButton } from "herp-types";
+import type { IValues, IWorkflowTaskWire } from "herp-types";
+import type { MobileTaskButton } from "herp-core";
 import type { FormActionRef, FormActionSubmit } from "../../components/forms/FormAction";
 import type { MobileShellEvent, PageBridge, PageMessageBody } from "../bridge/pageBridge";
 import { describe, it, expect, vi } from "vitest";

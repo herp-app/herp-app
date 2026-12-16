@@ -1,7 +1,7 @@
 import * as Application from "expo-application";
 import * as Device from "expo-device";
 import * as Haptics from "expo-haptics";
-import { parseMobileConnection, type IMobileConnectionTarget } from "herp-types/mobile";
+import { parseMobileConnection, type IMobileConnectionTarget } from "herp-core/mobile";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { ALLOW_HTTP, IS_DEV_VARIANT } from "../app/appVariant";

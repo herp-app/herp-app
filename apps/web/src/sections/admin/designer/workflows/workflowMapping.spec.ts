@@ -261,7 +261,8 @@ describe("fromReactFlow", () => {
             icon: "account_tree",
             debug: true,
             cancellable: true,
-            concurrency: { policy: "queue", key: "{{context(trigger:/contentId)}}" },
+            concurrency: { policy: "coalesce", key: "{{context(trigger:/contentId)}}" },
+            priority: "background",
             timeout: 60,
             runAs: "Content__system__users.1",
             nodes: [

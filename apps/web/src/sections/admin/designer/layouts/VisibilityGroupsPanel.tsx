@@ -1,6 +1,6 @@
 import type { IEntity, ILayoutRegion, IVisibilityGroup } from 'herp-types';
 import { Checkbox, Collapse, Icon, IconButton, Text, TextField, Tooltip } from "herp-ui";
-import { layoutChildRegions } from 'herp-types/utils';
+import { layoutChildRegions } from 'herp-core';
 import { useMemo, useState } from 'react';
 import T from '../../../../components/translation/Translation';
 import useConfiguration from '../../../../utils/useConfiguration';

@@ -1,6 +1,6 @@
 import type { ILayoutSidebarRail, ILayoutSidebarRailSection, ISchema, IValues } from 'herp-types';
 import { defaultSidebarRail } from 'herp-types';
-import { freeSidebarRailSectionId } from 'herp-types/utils';
+import { freeSidebarRailSectionId } from 'herp-core';
 import type { ReactElement } from 'react';
 import { useMemo, useRef } from 'react';
 import _ from 'lodash';

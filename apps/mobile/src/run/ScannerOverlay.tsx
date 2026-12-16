@@ -1,6 +1,6 @@
 import * as Haptics from "expo-haptics";
-import type { IWorkflowTaskScannerPresentation } from "herp-types";
-import type { MobileTaskButton } from "herp-types/mobile";
+import type { IWorkflowTaskScannerPresentation } from "herp-core";
+import type { MobileTaskButton } from "herp-core/mobile";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { useLatest } from "../app/useLatest";

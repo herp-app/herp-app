@@ -2,11 +2,16 @@ import { generateKeyPairSync } from 'node:crypto';
 import * as Fs from 'node:fs';
 import * as Os from 'node:os';
 import * as Path from 'node:path';
-import { CLOUD_JWK_THUMBPRINT_VECTOR, isCloudPublicJwk } from 'herp-types/cloud';
-import type { CloudPublicJwk } from 'herp-types/cloud';
+import { CLOUD_JWK_THUMBPRINT_VECTOR, isCloudPublicJwk } from 'herp-core/cloud';
+import type { CloudPublicJwk } from 'herp-core/cloud';
 import { DEV_ANCHOR_FILE, PRODUCTION_CLOUD_ANCHOR, RUNNING_FROM_SOURCES, parseDevAnchor, resolveCloudAnchor } from './cloudAnchor.js';
 import type { ICloudAnchor } from './cloudAnchor.js';
 import { cloudJwkThumbprint, cloudPublicJwkOf } from './cloudKeys.js';
+
+/**
+ * @file Spec of the trust anchor: the compiled-in keys and addresses of herp Cloud and which anchor
+ * a core uses.
+ */
 
 function newKey(): { kid: string; jwk: CloudPublicJwk } {
     const jwk = cloudPublicJwkOf(generateKeyPairSync('ec', { namedCurve: 'prime256v1' }).privateKey);

@@ -20,7 +20,7 @@
   },
   "keywords": [],
   "author": "Johannes Hoffmann",
-  "license": "",
+  "license": "FSL-1.1-ALv2",
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.30.0",
     "herp-connect": "workspace:*"
@@ -32,7 +32,7 @@
   "devDependencies": {
     "@jest/globals": "^30.4.1",
     "@types/jest": "^30.0.0",
-    "@types/node": "^24.1.0",
+    "@types/node": "^24.10.9",
     "fastify": "^5.5.0",
     "jest": "^30.2.0",
     "ts-jest": "^29.4.0",

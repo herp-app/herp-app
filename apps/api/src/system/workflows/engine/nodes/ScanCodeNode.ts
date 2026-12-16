@@ -1,16 +1,19 @@
 import type { INodeExecuteArgs, INodeOutcome, INodeTypeMeta } from "../NodeType.js";
-import type { IWorkflowNode, IWorkflowTaskButton, IWorkflowTaskScannerOptions, IWorkflowTaskScannerPresentation, WorkflowCodeFormat } from "herp-types";
+import type { IWorkflowNode, IWorkflowTaskButton } from "herp-types";
+import type { IWorkflowTaskScannerOptions, IWorkflowTaskScannerPresentation, WorkflowCodeFormat } from "herp-core";
 import type { ISchema } from "../../../schemas/ISchema.js";
 import type Workflow from "../../Workflow.js";
 import {
     WORKFLOW_CODE_FORMATS,
-    WORKFLOW_NODE_TYPES,
     WORKFLOW_SCAN_PATTERN_MAX_CODE_LENGTH,
     WORKFLOW_SCAN_PATTERN_MAX_LENGTH,
     WORKFLOW_TASK_SCANNER_RENDERER,
-    WORKFLOW_TASK_SUBMIT_KEY,
     isWorkflowCodeFormat,
     workflowScanPatternProblem,
+} from "herp-core";
+import {
+    WORKFLOW_NODE_TYPES,
+    WORKFLOW_TASK_SUBMIT_KEY,
     workflowTaskButtons,
 } from "herp-types";
 import { WorkflowNodeType } from "../NodeType.js";

@@ -5,7 +5,7 @@ import "@fontsource/roboto/400.css";
 import "@fontsource/roboto/500.css";
 import "@fontsource/roboto/700.css";
 import { createRoot } from "react-dom/client";
-import { MOBILE_SCREEN_KINDS } from "herp-types/utils";
+import { MOBILE_SCREEN_KINDS } from "herp-core";
 import { createPageBridge } from "./bridge/pageBridge";
 import { installLinkGuard } from "./bridge/useLinkGuard";
 

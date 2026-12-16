@@ -39,7 +39,7 @@ export const workflowConfigType = defineConfigType({
     persistence: {
         kind: "migration", identity: ["name"], writeIdentifiers: ["name", "type"],
         keys: [
-            setting("description"), setting("icon"), setting("debug"), setting("disabled"), setting("cancellable"), setting("concurrency"), setting("timeout"),
+            setting("description"), setting("icon"), setting("debug"), setting("disabled"), setting("cancellable"), setting("concurrency"), setting("priority"), setting("timeout"),
             { ...setting("runAs"), reference: true },
             setting("nodes"), setting("edges"),
             // An update writes it when a migration sends it; a create never does, a designer save never sends it.

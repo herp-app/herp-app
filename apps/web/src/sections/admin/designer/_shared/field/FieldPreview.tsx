@@ -8,7 +8,7 @@ import { getAppDisplayWidget } from '../../../../../components/fields/appWidgets
 import { TranslationProvider } from '../../../../../components/translation/Translation';
 import Form from '../../../../../components/forms/Form';
 import type { FormActionRef } from '../../../../../components/forms/FormAction';
-import { resolveLabelPlacement } from 'herp-types/utils';
+import { resolveLabelPlacement } from 'herp-core';
 import { FieldPresentationScope, toLabelPlacement, useFieldPresentation } from '../../../../../components/fields/fieldPresentation';
 import styles from './FieldPreview.module.css';
 

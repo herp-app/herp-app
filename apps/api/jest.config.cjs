@@ -132,6 +132,10 @@ module.exports = {
   testEnvironment: "node",
   testTimeout: 70000,
 
+  // A worker keeps the modules of every suite it ran. Above this size it is replaced before the
+  // next suite, otherwise a full run fills the memory of a CI runner.
+  workerIdleMemoryLimit: "1GB",
+
   // Options that will be passed to the testEnvironment
   // testEnvironmentOptions: {},
 

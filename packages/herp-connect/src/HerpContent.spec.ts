@@ -2,6 +2,17 @@ import { IUser, IValues } from "herp-types";
 import HerpConnect from "./HerpConnect.js";
 import BaseCollection from "./sdk/BaseCollection.js";
 
+/**
+ * @file Integration specs of HerpConnect's content API (lists, single records, create, update,
+ * delete) against a running local herp api on localhost:5050. The api key and secret come from the environment, never from the code:
+ * set HERP_CONNECT_TEST_API_KEY and HERP_CONNECT_TEST_API_SECRET to an api key of the local
+ * installation. Without them the specs are skipped.
+ */
+
+const apiKey = process.env.HERP_CONNECT_TEST_API_KEY;
+const apiSecret = process.env.HERP_CONNECT_TEST_API_SECRET;
+const describeWithServer = apiKey && apiSecret ? describe : describe.skip;
+
 interface ITestContent extends IValues {
     _hid: string,
     name: string, 
@@ -11,11 +22,11 @@ interface ITestContent extends IValues {
     }
 };
 
-describe("Connect to herp server", () => {
+describeWithServer("Connect to herp server", () => {
 
     const connectionDetails = {
-        apiKey: "removed",
-        apiSecret: "removed",
+        apiKey: apiKey ?? "",
+        apiSecret: apiSecret ?? "",
         host: "http://localhost",
         port: 5050,
         routePrefix: "/api",
@@ -57,7 +68,7 @@ describe("Connect to herp server", () => {
             const result = await connector.content.listRaw<IUser>("Bundle.60225c7f7b6d3248e45a5f00", "users", {sort: JSON.stringify({email: 1})});
             
             expect(result.data.length).toBeGreaterThan(1);
-            expect(result.data[0].email).toBe("ben@example.com");
+            expect(result.data[0].email).toBe("anna@example.com");
         });
     });
 

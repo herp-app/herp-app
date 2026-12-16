@@ -4,7 +4,7 @@ import * as Os from "node:os";
 import * as Path from "node:path";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import nconf from "nconf";
-import type { ICloudConnectEntitlement, ICloudConnectErrorBody, ICloudConnectStatus } from "herp-types";
+import type { ICloudConnectEntitlement, ICloudConnectErrorBody, ICloudConnectStatus } from "herp-core";
 import type { IAccount, IApiKeyPair, Method, RolePermission } from "../../../test/restHarness.js";
 import TestSetup from "../../../test/TestSetup.js";
 import { claimRequestProblems } from "../../../test/cloudContract.js";

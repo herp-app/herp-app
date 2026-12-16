@@ -341,7 +341,7 @@ describe("AppInstanceSchema", () => {
         version: "1.0",
         managed: true,
         alias: "managed-herp-app",
-        image: "registry.his/managed:1.0",
+        image: "registry.example.com/managed:1.0",
         containerId: "c1",
         containerStatus: "running",
         publishedPorts: [{ container: 8080, host: 18080 }],

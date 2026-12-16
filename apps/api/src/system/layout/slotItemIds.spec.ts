@@ -1,6 +1,6 @@
 import { jest } from '@jest/globals';
 import { hidPattern } from 'herp-types';
-import { ITEM_HID_TYPE } from 'herp-types/utils';
+import { ITEM_HID_TYPE } from 'herp-core';
 import TestSetup from '../../../test/TestSetup.js';
 import ConfigurationGenerator from '../../../test/ConfigurationGenerator.js';
 import layoutSystemConfiguration from './LayoutSystemConfigurations.js';

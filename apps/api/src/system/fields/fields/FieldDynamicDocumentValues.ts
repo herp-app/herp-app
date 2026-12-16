@@ -1,7 +1,8 @@
 import type { IValues } from "../BaseCollection.js";
 import type { IFieldPreparation, IFieldWithPreparation, IPrepareOptions, ISchema as ISchemaInternal, IValidationOptions, PreparedFieldValues } from "../../schemas/ISchema.js";
 import type { IDynamicSchemaSource, IFieldDynamicDocumentValues as IFieldDynamicDocumentValuesBase, ISchema as ISchemaBase } from "herp-types";
-import { composeEffectiveSchema, fieldTypeOf } from "herp-types";
+import { composeEffectiveSchema } from "herp-core";
+import { fieldTypeOf } from "herp-types";
 import type { OverrideKeys } from "../../utils/TypescriptHelpers.js";
 import type { Hid } from "herp-types";
 import Joi from "joi";

@@ -1,7 +1,7 @@
 import type { AddressInfo } from 'node:net';
 import WebSocket, { WebSocketServer } from 'ws';
-import { CLOUD_TRANSFER_CHUNK_BYTES, cloudTransferPath, parseCloudTransferControl } from 'herp-types/cloud';
-import type { CloudTransferControl } from 'herp-types/cloud';
+import { CLOUD_TRANSFER_CHUNK_BYTES, cloudTransferPath, parseCloudTransferControl } from 'herp-core/cloud';
+import type { CloudTransferControl } from 'herp-core/cloud';
 
 /**
  * @file A stand-in for the relay's end of transfer sockets, for the core's transfer specs: a plain

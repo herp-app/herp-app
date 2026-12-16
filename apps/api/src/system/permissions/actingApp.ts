@@ -1,5 +1,5 @@
 import type { IRole } from "../user/Role.js";
-import { ACTING_APP_ACTIONS, OWN_ACTIONS, grantSchemaCovers, isActingAppCheck, isActingAppEntry, isAdministratorGrant, isOwnAction } from "herp-types/utils";
+import { ACTING_APP_ACTIONS, OWN_ACTIONS, grantSchemaCovers, isActingAppCheck, isActingAppEntry, isAdministratorGrant, isOwnAction } from "herp-core";
 import Role from "../user/Role.js";
 
 /**

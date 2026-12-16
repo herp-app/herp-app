@@ -1,5 +1,9 @@
-import { CLOUD_TUNNEL_LIMITS } from 'herp-types/cloud';
+import { CLOUD_TUNNEL_LIMITS } from 'herp-core/cloud';
 import { CLOUD_TUNNEL_REQUEST_RATE, CloudRequestRate } from './requestRate.js';
+
+/**
+ * @file Spec of the sliding window that limits the requests taken from the tunnel.
+ */
 
 /** Notes `count` events and answers how many were within the limit. */
 function noteMany(rate: CloudRequestRate, count: number): number {

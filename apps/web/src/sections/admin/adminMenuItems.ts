@@ -729,6 +729,24 @@ const adminMenuItems: Array<IMenu> = [
         }
     },
     {
+        _hid: "Menu.6b22476505edf360fb4c4aa0",
+        type: "menu",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        label: "Runs",
+        name: "workflowRuns",
+        icon: "history",
+        parent: "Menu.61361db26c193604aec008c6",
+        action: {
+            _hid: "Field__block__fields.6b22476586ad3c09c44730e7",
+            link: {
+                _hid: "",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                type: "admin",
+                name: "workflowRuns",
+            },
+        }
+    },
+    {
         _hid: "Menu.651d5500bca75722a2ac07ed",
         type: "menu",
         bundle: "Bundle.60225c7f7b6d3248e45a5f00",

@@ -1,5 +1,5 @@
 import type { DisplayLabelMode, IFieldsDisplayWidgetProps, IValues } from "herp-types";
-import { resolveLabelPlacement } from "herp-types/utils";
+import { resolveLabelPlacement } from "herp-core";
 import React, { Suspense, useMemo, useState } from "react";
 import { Skeleton } from "@mui/material";
 import { refineListDisplayWidget, resolveDefaultDisplayWidget, type DisplayWidgetComponent } from "../displayWidgets/resolveDefaultDisplayWidget";

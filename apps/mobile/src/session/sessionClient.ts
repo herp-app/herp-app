@@ -1,5 +1,5 @@
-import type { IMobileConnectionTarget, IPairResponse } from "herp-types/mobile";
-import { MOBILE_API_PATH, TENANT_HEADER, parseMobileConnection } from "herp-types/mobile";
+import type { IMobileConnectionTarget, IPairResponse } from "herp-core/mobile";
+import { MOBILE_API_PATH, TENANT_HEADER, parseMobileConnection } from "herp-core/mobile";
 import { assetHidOf } from "../media/assetImage";
 import { endpointsFromApiBase, isFromOtherInstallation, type IServerEndpoints, type ISessionStore, type IStoredSession } from "./sessionStore";
 

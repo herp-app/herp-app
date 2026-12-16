@@ -46,7 +46,7 @@ interface Fact {
 
 const FACTS: ReadonlyArray<Fact> = [
     { label: "SKU", value: "1000000001", locked: true },
-    { label: "AvERP SKU", value: "700-00001", locked: true },
+    { label: "Legacy SKU", value: "700-00001", locked: true },
     { label: "Customer SKU", value: "CS-100200" },
     { label: "Min. order qty", value: "1 piece" },
     { label: "Tax class", value: "Regelsatz" },
@@ -187,7 +187,7 @@ function RailSample() {
                 <Tooltip title="Newest first"><IconButton size="small" className={styles.sortButton}><Icon name="swap_vert" size="sm" /></IconButton></Tooltip>
             </Stack>
             <ActivityGroup label="October 2026">
-                <ActivityItem icon="sync" meta="19.10.2026, 12:54 · integrator.herp.app">Updated by the AvERP sync</ActivityItem>
+                <ActivityItem icon="sync" meta="19.10.2026, 12:54 · integrator.herp.app">Updated by the ERP sync</ActivityItem>
             </ActivityGroup>
             <ActivityGroup label="September 2026">
                 <ActivityItem icon="shopping_cart" meta="21.09.2026, 10:35">Order position: 6 pieces <Link href="#detail" underline="hover">Order 263943364</Link></ActivityItem>
@@ -314,7 +314,7 @@ const CUSTOMER_COLUMNS: ReadonlyArray<ReadonlyArray<Section>> = [
 
 const CUSTOMER_FACTS: ReadonlyArray<Fact> = [
     { label: "Customer number", value: "00042" },
-    { label: "AvERP number", value: "100042" },
+    { label: "Legacy number", value: "100042" },
     { label: "Tax scheme", value: "EU business (reverse charge)" },
     { label: "VAT id", value: "ATU12345678" },
 ];

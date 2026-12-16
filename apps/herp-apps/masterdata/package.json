@@ -12,9 +12,9 @@
         "type-check": "tsc -p tsconfig.json --noEmit"
     },
     "author": "Johannes Hoffmann",
-    "license": "",
+    "license": "FSL-1.1-ALv2",
     "devDependencies": {
-        "@types/node": "^24.1.0",
+        "@types/node": "^24.10.9",
         "tsx": "^4.21.0",
         "typescript": "~5.9.2"
     },

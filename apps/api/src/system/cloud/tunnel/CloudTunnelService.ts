@@ -2,7 +2,8 @@ import type * as Https from 'node:https';
 import { io } from 'socket.io-client';
 import WebSocket from 'ws';
 import type { ManagerOptions, Socket, SocketOptions } from 'socket.io-client';
-import type { CloudConnectTunnelReason, CloudConnectTunnelState, ICloudConnectTunnel, SystemLogVariant } from 'herp-types';
+import type { CloudConnectTunnelReason, CloudConnectTunnelState, ICloudConnectTunnel } from 'herp-core';
+import type { SystemLogVariant } from 'herp-types';
 import {
     CLOUD_PROTOCOL_VERSION,
     CLOUD_RELAY_ROUTES,
@@ -12,7 +13,7 @@ import {
     CLOUD_TUNNEL_TIMING,
     cloudTransferPath,
     isCloudTransferId,
-} from 'herp-types/cloud';
+} from 'herp-core/cloud';
 import type {
     CloudSocketNoticeCode,
     CloudTransferOpenAnswer,
@@ -23,7 +24,7 @@ import type {
     ICloudResponse,
     ICloudSocketAuth,
     ICloudSocketNotice,
-} from 'herp-types/cloud';
+} from 'herp-core/cloud';
 import type { ICloudAnchor } from '../cloudAnchor.js';
 import type { ICloudApiIdentity } from '../CloudApiClient.js';
 import type { CloudClock } from '../cloudClock.js';
@@ -211,7 +212,7 @@ function closableWebSocketOf(socket: RelaySocket): IClosableWebSocket | undefine
 /**
  * A relay notice as far as the core understands it. A code it does not know is no notice: the
  * socket's close that follows is then an ordinary loss, which keeps a newer relay's additions
- * harmless. A `reconnect` it does not know means `backoff` (herp-types socket.ts).
+ * harmless. A `reconnect` it does not know means `backoff` (herp-core socket.ts).
  */
 function readNotice(raw: unknown): ICloudSocketNotice | undefined {
     if (!isRecord(raw)) {

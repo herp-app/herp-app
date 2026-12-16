@@ -1,6 +1,6 @@
 import type { IField, IFilter, ISchema } from "herp-types";
 import { useMemo } from "react";
-import { FILTER_STARTS_WITH_OPERATOR, offersStartsWithOperator } from "herp-types";
+import { FILTER_STARTS_WITH_OPERATOR, offersStartsWithOperator } from "herp-core";
 import { t } from "../../translation/Translation";
 
 /**

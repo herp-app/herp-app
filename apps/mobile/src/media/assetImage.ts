@@ -1,4 +1,4 @@
-import { isHid } from "herp-types/mobile";
+import { isHid } from "herp-core/mobile";
 
 /**
  * @file Asset images (tenant logo, user avatar) loaded from `<apiBase>/assets/<hid>/preview` with a

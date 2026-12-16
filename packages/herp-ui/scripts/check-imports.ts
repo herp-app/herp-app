@@ -36,6 +36,10 @@ export const MUI_FREE_PATHS: ReadonlyArray<string> = [
     "apps/web/src/components/views/planner",
     "apps/web/src/components/views/time",
     "apps/web/src/components/views/calendar",
+    "apps/web/src/components/views/cardList/ViewCardList.tsx",
+    "apps/web/src/components/views/cardList/ViewCardListGrid.tsx",
+    "apps/web/src/components/views/kanban/ViewKanban.tsx",
+    "apps/web/src/components/views/kanban/ViewKanbanBoard.tsx",
     "apps/web/src/components/views/recordRail",
     "apps/web/src/components/views/table",
     "apps/web/src/components/views/viewFilter",
@@ -52,6 +56,9 @@ export const MUI_FREE_PATHS: ReadonlyArray<string> = [
     "apps/web/src/sections/admin/apps/wizards/AppInstallReview.tsx",
     "apps/web/src/sections/admin/apps/wizards/AppInstallWizard.tsx",
     "apps/web/src/sections/admin/apps/wizards/AppUpdateWizard.tsx",
+    "apps/web/src/sections/admin/dashboard/AdminWorkflowJobsCard.tsx",
+    "apps/web/src/sections/admin/designer/workflows/trace/WorkflowRunsPanel.tsx",
+    "apps/web/src/sections/admin/workflowRuns",
     "apps/web/src/sections/admin/apps/wizards/FeatureActivationWizard.tsx",
     "apps/web/src/sections/admin/apps/wizards/UpdateReviewStep.tsx",
     "apps/web/src/sections/admin/apps/wizards/WizardRunFailed.tsx",
@@ -106,7 +113,7 @@ export interface Violation {
 /** Which rules apply to a file: herp-ui's own rule, or the consumer rules (plus `MUI_FREE_PATHS`). */
 export type FileRules = { kit: true } | { kit: false; muiFree: boolean };
 
-/** The consumer source roots: apps/web/src, apps/herp-apps/<app>/src, packages/<pkg>/src but herp-ui. */
+/** The consumer source roots: apps/web/src, apps/herp-apps/<app>/src, apps/herp-ee/<app>/src, packages/<pkg>/src but herp-ui. */
 function sourceRoots(): string[] {
     const subfolderSources = (parent: string, skip: ReadonlyArray<string>): string[] => {
         const absolute = Path.join(REPO_ROOT, parent);
@@ -117,7 +124,7 @@ function sourceRoots(): string[] {
             .filter((entry) => entry.isDirectory() && !skip.includes(entry.name))
             .map((entry) => `${parent}/${entry.name}/src`);
     };
-    return ["apps/web/src", ...subfolderSources("apps/herp-apps", []), ...subfolderSources("packages", ["herp-ui"])]
+    return ["apps/web/src", ...subfolderSources("apps/herp-apps", []), ...subfolderSources("apps/herp-ee", []), ...subfolderSources("packages", ["herp-ui"])]
         .filter((root) => existsSync(Path.join(REPO_ROOT, root)));
 }
 

@@ -13,7 +13,7 @@ ADD ./ /usr/src/app
 
 WORKDIR /usr/src/app
 
-RUN npm install && npm run build
+RUN npm ci && npm run build
 
 # Bundle app source
 CMD [ "forever", "./build/index.js" ]

@@ -8,7 +8,8 @@ import type { IWorkflowTaskFileIntake } from "./utils/workflowTaskCapture.js";
  * ids (incl. the list nodes and the pair that lets a workflow start others: the node "start other
  * workflows" and the trigger "started by another workflow") and descriptors (incl. the palette
  * sub-group), the loop nesting limit
- * and iteration paths, job and user-task wire shapes (including a task's file intake and uploaded
+ * and iteration paths, job and user-task wire shapes (the whole job, the job summary of the run list
+ * with the status counts, a task's file intake and uploaded
  * files), and the small tolerant readers of node configs (switch cases, task buttons, acknowledge
  * buttons and their branches, dialog size).
  */
@@ -18,10 +19,26 @@ import type { IWorkflowTaskFileIntake } from "./utils/workflowTaskCapture.js";
  * concurrency key when one is configured, else workflow-wide):
  *   - parallel:      unlimited concurrent jobs (default)
  *   - queue:         new jobs wait until the running one finishes (chained)
+ *   - coalesce:      like queue, but a start joins a job of its key that the
+ *                    same trigger started and that has not begun yet; that job
+ *                    keeps the trigger data of the first start, so it suits
+ *                    workflows that load what they work on (e.g. recalculating
+ *                    the record the key names)
  *   - cancelRunning: a new job cancels the currently running one
  *   - drop:          new triggers are discarded while a job runs or waits
  */
-export type WorkflowConcurrencyPolicy = 'parallel' | 'queue' | 'cancelRunning' | 'drop';
+export type WorkflowConcurrencyPolicy = 'parallel' | 'queue' | 'coalesce' | 'cancelRunning' | 'drop';
+
+/**
+ * When the jobs of a workflow run:
+ *   - normal:     as soon as a runner slot is free (default)
+ *   - background: only while no normal job waits, and never in the last
+ *                 runner slot. The runs a background job starts and the
+ *                 workflows its writes trigger run in the background too, so
+ *                 mass work (recalculating many records after a change)
+ *                 never holds up what people do.
+ */
+export type WorkflowPriority = 'normal' | 'background';
 
 export interface IWorkflowConcurrency {
     policy: WorkflowConcurrencyPolicy;
@@ -122,6 +139,8 @@ export interface IWorkflow extends IValues {
      *  run. Read when a task is created, so a change applies to new tasks only. */
     cancellable?: boolean;
     concurrency?: IWorkflowConcurrency;
+    /** When the jobs run; absent = normal (see WorkflowPriority). */
+    priority?: WorkflowPriority;
     /** Job timeout in seconds of active execution time (suspended/waiting time
      *  is excluded). */
     timeout?: number;
@@ -303,13 +322,22 @@ export interface INodeTypeDescriptor {
     outputSchemaFrom?: Record<string, string>;
 }
 
-// ── Job wire types (REST `/workflows/jobs` + live SharedDocument) ──────
+// ── Job wire types (REST `/workflows/jobs…` + live SharedDocument) ──────
 
 /** `compensating` = fenced transition while the engine undoes done nodes of
  *  a failed job; `compensated` = the failure sweep undid at least one effect. */
 export type WorkflowJobStatus =
     | 'pending' | 'running' | 'suspended' | 'compensating'
     | 'done' | 'failed' | 'cancelled' | 'compensated';
+
+/** Every job status, active ones first, in the order the run list shows them. */
+export const WORKFLOW_JOB_STATUSES: ReadonlyArray<WorkflowJobStatus> = [
+    'pending', 'running', 'suspended', 'compensating',
+    'done', 'failed', 'cancelled', 'compensated',
+];
+
+/** How many jobs have each status (REST `/workflows/jobs/counts`). Every status is present. */
+export type WorkflowJobStatusCounts = Record<WorkflowJobStatus, number>;
 
 /** `cancelled` marks a loop container aborted because the job's cancellation
  *  was requested mid-loop (not a node failure). */
@@ -369,7 +397,7 @@ export interface IWorkflowJobLeftovers {
     omitted?: number;
 }
 
-/** A workflow job as it arrives over the wire — REST (`/workflows/jobs`) or
+/** A workflow job as it arrives over the wire — REST (`/workflows/jobs/:id`) or
  *  the live SharedDocument projection (`/workflowJob/<jobId>`). */
 export interface IWorkflowJobWire {
     _id: string;
@@ -379,6 +407,8 @@ export interface IWorkflowJobWire {
     workflowName: string;
     bundle: string;
     status: WorkflowJobStatus;
+    /** When the runner claims the job; absent on jobs stored before priorities existed = normal. */
+    priority?: WorkflowPriority;
     nodeRuns: IWorkflowNodeRunWire[];
     debug: boolean;
     error?: string;
@@ -400,6 +430,37 @@ export interface IWorkflowJobWire {
     leftovers?: IWorkflowJobLeftovers;
     compensationResolvedAt?: string;
     compensationResolvedByHid?: string;
+    createdAt: string;
+    updatedAt: string;
+    startedAt?: string;
+    endedAt?: string;
+}
+
+/** A workflow job as the run list shows it (REST `/workflows/jobs`): without its trace, context and
+ *  workflow snapshot, with the settings the run had. The whole job comes from `/workflows/jobs/:id`. */
+export interface IWorkflowJobSummaryWire {
+    _id: string;
+    workflowHid: string;
+    workflowName: string;
+    bundle: string;
+    status: WorkflowJobStatus;
+    /** Absent on jobs stored before priorities existed = normal. */
+    priority?: WorkflowPriority;
+    /** The concurrency policy of the workflow when the job was made; absent = parallel. */
+    concurrencyPolicy?: WorkflowConcurrencyPolicy;
+    /** The concurrency key the job resolved; absent = the policy applies workflow-wide. */
+    concurrencyKey?: string;
+    debug: boolean;
+    timeoutSeconds?: number;
+    triggeredByHid?: string;
+    runAsHid?: string;
+    error?: string;
+    /** What a suspended job waits for. */
+    waitState?: { nodeId: string; reason: string; wakeAt?: string };
+    cancellationRequested?: boolean;
+    compensationIncomplete?: boolean;
+    leftovers?: IWorkflowJobLeftovers;
+    compensationResolvedAt?: string;
     createdAt: string;
     updatedAt: string;
     startedAt?: string;

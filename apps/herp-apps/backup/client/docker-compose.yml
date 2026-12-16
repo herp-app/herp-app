@@ -1,12 +1,12 @@
 # The backup client on one machine. Copy this file (and .env.example → .env) to the host, e.g.
-# /home/his/docker-composes/herp-backup/, then: docker compose up -d
+# /opt/herp-backup/, then: docker compose up -d
 #
 # The client backs up the machine it runs on, which is why it runs with the host's namespaces and
 # privileged: it drives the host's docker to spin up dump/rclone containers. It serves nothing and
 # opens no port — every connection is outbound, to the backup app.
 services:
   backup:
-    image: registry.his/backup-client:latest
+    image: herpapp/backup-client:latest
     container_name: backup
     restart: always
 

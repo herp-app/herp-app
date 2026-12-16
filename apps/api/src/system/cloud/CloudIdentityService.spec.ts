@@ -4,10 +4,15 @@ import * as Os from 'node:os';
 import * as Path from 'node:path';
 import Mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
-import { CLOUD_INSTANCE_ID_PATTERN, isCloudPublicJwk } from 'herp-types/cloud';
+import { CLOUD_INSTANCE_ID_PATTERN, isCloudPublicJwk } from 'herp-core/cloud';
 import CloudIdentityService, { CloudIdentityError, HOST_MARKER_FILE } from './CloudIdentityService.js';
 import CloudStateStore from './CloudStateStore.js';
 import { cloudJwkThumbprint, cloudPublicJwkOf } from './cloudKeys.js';
+
+/**
+ * @file Spec of the instance identity: making, keeping and checking the instance id and its private
+ * key file.
+ */
 
 /** The permission bits of a file's mode (its low nine), without the bitwise operators the linter forbids. */
 const modeOf = (path: string): number => Fs.statSync(path).mode % 0o1000;

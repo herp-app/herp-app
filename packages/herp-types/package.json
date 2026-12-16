@@ -1,6 +1,13 @@
 {
   "name": "herp-types",
   "version": "0.4.0",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/herp-app/herp-app.git",
+    "directory": "packages/herp-types"
+  },
+  "description": "The shared types and contracts of herp: fields, schemas, layouts, workflows, app manifests.",
   "type": "module",
   "files": [
     "lib"
@@ -38,10 +45,10 @@
       "import": "./lib/cloud/index.js",
       "require": "./lib/cloud/index.js"
     },
-    "./mobile": {
-      "types": "./lib/mobile.d.ts",
-      "import": "./lib/mobile.js",
-      "require": "./lib/mobile.js"
+    "./slim": {
+      "types": "./lib/slim.d.ts",
+      "import": "./lib/slim.js",
+      "require": "./lib/slim.js"
     }
   },
   "devDependencies": {

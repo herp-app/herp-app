@@ -1,7 +1,7 @@
 import type { ILayoutRegion, ILayoutSlotData, ILayoutSlotElement, IVisibilityGroup } from 'herp-types';
 import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { produce } from 'immer';
-import { containerSlotKey, containerSlotsOf, isContainerElement, isContainerKind, layoutSlotRegion, parseContainerSlotKey } from 'herp-types/utils';
+import { containerSlotKey, containerSlotsOf, isContainerElement, isContainerKind, layoutSlotRegion, parseContainerSlotKey } from 'herp-core';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { Box } from '@mui/material';
 import { Text } from 'herp-ui';

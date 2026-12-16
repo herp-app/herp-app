@@ -153,7 +153,7 @@ export function sanitizeFilename(name: string): string {
  * fetched and parks the pdf for the core's Add-asset node.
  *
  * SYNCHRONOUS, with a two-minute endpoint budget rather than the engine's
- * 30 s default (the same choice his-general's asset preview made). The async
+ * 30 s default. The async
  * protocol would park the job, but its only channel back is the resume
  * payload — there is no way to report a FAILED async execution, so a
  * Gotenberg that is down or a template that is broken would wake the job with

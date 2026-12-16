@@ -1,5 +1,5 @@
 import type { ILayoutRegion } from 'herp-types';
-import { parseContainerSlotKey } from 'herp-types/utils';
+import { parseContainerSlotKey } from 'herp-core';
 
 /**
  * @file Slot walkers of the element placer: the slot ids of a layout tree, slot renames between two

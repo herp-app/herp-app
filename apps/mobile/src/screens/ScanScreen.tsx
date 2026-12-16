@@ -1,5 +1,5 @@
 import * as Haptics from "expo-haptics";
-import type { IMobileConnectionTarget } from "herp-types/mobile";
+import type { IMobileConnectionTarget } from "herp-core/mobile";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
     ActivityIndicator,

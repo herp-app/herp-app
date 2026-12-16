@@ -1,38 +1,127 @@
-# hERP License
+# License of this repository
 
-Depending on the type of your legal entity, you are granted permission to use hERP for your project. Individuals are allowed to use hERP for their purpose , while a company license is required for for-profit organizations. This two-tier system was designed to ensure funding for this project while still allowing the source code to be available and the program to be free for most. Read below for the exact terms of use.
+Copyright 2024-2026 Johannes Hoffmann
 
-- [Free license](#free-license)
-- [Company license](#company-license)
+Portions of this repository are licensed as follows:
 
-## Free license
+- Everything under `packages/` is licensed under the Apache License, Version 2.0, except
+  `packages/herp-core/` and `packages/herp-mcp/`. Each Apache package carries its own `LICENSE`
+  file.
+- Everything under `apps/herp-ee/` is licensed under the herp Enterprise License in
+  [apps/herp-ee/LICENSE.md](apps/herp-ee/LICENSE.md).
+- Everything else is licensed under the Functional Source License, Version 1.1, ALv2 Future
+  License (FSL-1.1-ALv2), printed below.
 
-Copyright © 2024 [Johannes Hoffmann](https://herp.app)
+The list above describes the repository from the commit that introduced it. All earlier commits are
+licensed as a whole under the Functional Source License printed below, including everything under
+`packages/`. The only exception is the Website Builder app, now `apps/herp-ee/website`, which is
+under the herp Enterprise License in every commit. These terms replace the "hERP License" that
+earlier commits contained.
 
-### Eligibility
+---
 
-You are eligible to use hERP for free if you are:
+# Functional Source License, Version 1.1, ALv2 Future License
 
-- an individual
-- a non-profit or not-for-profit organisation
-- evaluating whether hERP is a good fit, and are not yet using it in a commercial way
+## Abbreviation
 
-### Allowed use cases
+FSL-1.1-ALv2
 
-Permission is hereby granted, free of charge, to any person eligible for the "Free license", to use the software non-commercially for the purpose as a smart van system and to modify the software to their own liking, for the purpose of fulfilling their custom use case or to contribute bug fixes or improvements back to hERP.
+## Notice
 
-### Disallowed use cases
+Copyright 2024-2026 Johannes Hoffmann
 
-It is not allowed to copy or modify hERP code for the purpose of selling, renting, licensing, relicensing, sublicensing your own derivate of hERP.
+## Terms and Conditions
 
-### Warranty notice
+### Licensor ("We")
 
-The software is provided "as is", without warranty of any kind, express or implied, including but not limited to the warranties of merchantability, fitness for a particular purpose and noninfringement. In no event shall the author or copyright holders be liable for any claim, damages or other liability, whether in an action of contract, tort or otherwise, arising from, out of or in connection with the software or the use or other dealings in the software.
+The party offering the Software under these Terms and Conditions.
 
-### Support
+### The Software
 
-Support is provided on a best-we-can-do basis via Github Issues.
+The "Software" is each version of the software that we make available under
+these Terms and Conditions, as indicated by our inclusion of these Terms and
+Conditions with the Software.
 
-## Company license
+### License Grant
 
-You are required to obtain a company license to use hERP if you are not within the group of entities eligible for a free license. This license will enable you to use hERP for the allowed use cases specified in the free license, and give you access to prioritized support. Contact me for pricing and to buy a license.
+Subject to your compliance with this License Grant and the Patents,
+Redistribution and Trademark clauses below, we hereby grant you the right to
+use, copy, modify, create derivative works, publicly perform, publicly display
+and redistribute the Software for any Permitted Purpose identified below.
+
+### Permitted Purpose
+
+A Permitted Purpose is any purpose other than a Competing Use. A Competing Use
+means making the Software available to others in a commercial product or
+service that:
+
+1. substitutes for the Software;
+
+2. substitutes for any other product or service we offer using the Software
+   that exists as of the date we make the Software available; or
+
+3. offers the same or substantially similar functionality as the Software.
+
+Permitted Purposes specifically include using the Software:
+
+1. for your internal use and access;
+
+2. for non-commercial education;
+
+3. for non-commercial research; and
+
+4. in connection with professional services that you provide to a licensee
+   using the Software in accordance with these Terms and Conditions.
+
+### Patents
+
+To the extent your use for a Permitted Purpose would necessarily infringe our
+patents, the license grant above includes a license under our patents. If you
+make a claim against any party that the Software infringes or contributes to
+the infringement of any patent, then your patent license to the Software ends
+immediately.
+
+### Redistribution
+
+The Terms and Conditions apply to all copies, modifications and derivatives of
+the Software.
+
+If you redistribute any copies, modifications or derivatives of the Software,
+you must include a copy of or a link to these Terms and Conditions and not
+remove any copyright notices provided in or with the Software.
+
+### Disclaimer
+
+THE SOFTWARE IS PROVIDED "AS IS" AND WITHOUT WARRANTIES OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING WITHOUT LIMITATION WARRANTIES OF FITNESS FOR A PARTICULAR
+PURPOSE, MERCHANTABILITY, TITLE OR NON-INFRINGEMENT.
+
+IN NO EVENT WILL WE HAVE ANY LIABILITY TO YOU ARISING OUT OF OR RELATED TO THE
+SOFTWARE, INCLUDING INDIRECT, SPECIAL, INCIDENTAL OR CONSEQUENTIAL DAMAGES,
+EVEN IF WE HAVE BEEN INFORMED OF THEIR POSSIBILITY IN ADVANCE.
+
+### Trademarks
+
+Except for displaying the License Details and identifying us as the origin of
+the Software, you have no right under these Terms and Conditions to use our
+trademarks, trade names, service marks or product names.
+
+## Grant of Future License
+
+We hereby irrevocably grant you an additional license to use the Software under
+the Apache License, Version 2.0 that is effective on the second anniversary of
+the date we make the Software available. On or after that date, you may use the
+Software under the Apache License, Version 2.0, in which case the following
+will apply:
+
+Licensed under the Apache License, Version 2.0 (the "License"); you may not use
+this file except in compliance with the License.
+
+You may obtain a copy of the License at
+
+http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software distributed
+under the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR
+CONDITIONS OF ANY KIND, either express or implied. See the License for the
+specific language governing permissions and limitations under the License.

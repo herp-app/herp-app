@@ -13,7 +13,6 @@
 .claude
 out
 notes
-apps/services-internal
 # Expo app island — never part of the server image.
 apps/mobile
 apps/api/data

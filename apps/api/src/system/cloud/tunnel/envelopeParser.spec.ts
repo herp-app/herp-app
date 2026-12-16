@@ -1,7 +1,11 @@
-import { CLOUD_METHODS, CLOUD_TUNNEL_LIMITS } from 'herp-types/cloud';
-import type { CloudErrorCode, ICloudRequest } from 'herp-types/cloud';
+import { CLOUD_METHODS, CLOUD_TUNNEL_LIMITS } from 'herp-core/cloud';
+import type { CloudErrorCode, ICloudRequest } from 'herp-core/cloud';
 import { cloudEnvelopeIdOf, isWhatwgTarget, parseCloudRequest, utf8ByteLength } from './envelopeParser.js';
 import { CloudTunnelError } from './tunnelErrors.js';
+
+/**
+ * @file Spec of the parser for request envelopes that arrive through the tunnel.
+ */
 
 const ID = '5f0c6a5e-6a39-4d43-8d4a-2a8e7d3b9a10';
 const AUTH = 'Bearer 0123456789abcdef01234567.secret';

@@ -4,9 +4,8 @@ bundle: Bundle.6179165c20b32aa362bfba11
 feature: Feature.6b12a077a7a6cc90c1e87e74
 name: customerArticleInfoCardLayout
 label: Customer Article Info Card Layout
-# A customer article info as a card on the variant, the product and the customer page, like the
-# contract price cards of his-general: who or what it is for and the end text on top, the minimum
-# order quantity in one line, then the tiers.
+# A customer article info as a card on the variant, the product and the customer page: who or what
+# it is for and the end text on top, the minimum order quantity in one line, then the tiers.
 root:
   id: root
   layout: stack

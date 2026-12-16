@@ -1,9 +1,13 @@
 import Mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
-import { CLOUD_JWK_THUMBPRINT_VECTOR } from 'herp-types/cloud';
-import type { ICloudConnectPairing } from 'herp-types';
+import { CLOUD_JWK_THUMBPRINT_VECTOR } from 'herp-core/cloud';
+import type { ICloudConnectPairing } from 'herp-core';
 import CloudStateStore from './CloudStateStore.js';
 import type { CloudStateChanges, ICloudIdentityRecord } from './CloudStateStore.js';
+
+/**
+ * @file Spec of the store that keeps Cloud Connect's state in one singleton document.
+ */
 
 const IDENTITY: ICloudIdentityRecord = {
     instanceId: 'Instance.6acdbad5d35ae2c62c534ca9',

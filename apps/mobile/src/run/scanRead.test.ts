@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { buildScanTriggerCode } from "herp-types/mobile";
+import { buildScanTriggerCode } from "herp-core/mobile";
 import {
     CONNECT_HINT_FOREIGN,
     CONNECT_HINT_SCAN_CODE,

@@ -1,7 +1,7 @@
 import type User from "../system/user/User.js";
 import type { IListResponse, IVocabularyTerm } from "herp-types";
 import { contentTypeOf } from "herp-types";
-import { isColorValue, toColorValue } from "herp-types/utils";
+import { isColorValue, toColorValue } from "herp-core";
 import PermissionService from "../system/permissions/PermissionService.js";
 import { subjectOf } from "../system/permissions/PermissionChecker.js";
 import ContentService from "../system/content/ContentService.js";

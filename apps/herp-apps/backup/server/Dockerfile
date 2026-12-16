@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 #
 # Build from the repository root, not from this directory:
-#   docker build -f apps/herp-apps/backup/server/Dockerfile -t registry.his/herp/backup:dev .
+#   docker build -f apps/herp-apps/backup/server/Dockerfile -t herpapp/backup:dev .
 #
 # The app depends on the herp-app / herp-connect / herp-types workspace packages,
 # so the whole workspace has to be part of the build context.
@@ -21,10 +21,7 @@ COPY --parents pnpm-lock.yaml pnpm-workspace.yaml package.json packages/*/packag
 
 # The store rides in a build-cache mount: packages download once and every later build
 # reuses them, instead of leaving another copy behind as a dead build-cache layer.
-#
-# TODO: back to --frozen-lockfile once pnpm-lock.yaml carries the dockerode
-# entries from apps/api; it currently predates them and CI would fail too.
-RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm install --no-frozen-lockfile --filter herp-app-backup...
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm install --frozen-lockfile --filter herp-app-backup...
 
 COPY . .
 RUN pnpm --filter herp-app-backup... build
@@ -34,7 +31,7 @@ RUN pnpm --filter herp-app-backup... build
 # is removed first and relinked from the store.
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     find . -name node_modules -type d -prune -exec rm -rf {} + \
- && pnpm install --prod --no-frozen-lockfile --filter herp-app-backup...
+ && pnpm install --prod --frozen-lockfile --filter herp-app-backup...
 
 FROM node:24-alpine AS runtime
 

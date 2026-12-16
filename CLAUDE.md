@@ -3,7 +3,7 @@
 
 - _hid is the main identifier of a content beginning with its Type / Schema name and a Object.ID based hash number
 - always use english even when the user suggests text in other languages.
-- types are shared in ./packages/herp-types
+- types are shared in ./packages/herp-types (Apache 2.0, what apps need). Code that only the core (api, web, mobile) and herp Cloud share belongs in ./packages/herp-core (FSL, private). herp-types never imports herp-core.
 - herp features are structure-independent: platform code (API core, field types, engines) never contains domain structure or domain logic. Domain structure and logic are implemented with herp features in the configuration — workflows are the designated tool for domain logic and automation. New backend code is only justified for generic platform capabilities.
 - write tests before writing code. run test to check it fails, then write code and check if the tests are green.
 
@@ -58,7 +58,7 @@ paths:
 
 # herp-ui Development Rules
 
-- herp-ui is herp's own component kit, replacing MUI. packages/herp-ui/README.md has the conventions, component checklist and status table; packages/herp-ui/HANDOVER.md has the scope, the sweep and the open issues. Read them before larger changes.
+- herp-ui is herp's own component kit, replacing MUI. packages/herp-ui/README.md has the conventions, component checklist and status table. Read it before larger changes.
 - Behaviour (focus, keyboard, ARIA, popups, positioning) comes only from Base UI (`@base-ui/react`) or, for date/time and tree, React Aria Components. Never hand-build interactive behaviour, and never re-export Base UI / React Aria components, parts or types: consumers only see herp-ui's own props. Base UI docs: node_modules/@base-ui/react/docs/react/.
 - herp-ui never imports MUI (`@mui/*`) or Emotion (`@emotion/*`): no `sx`, no `InputProps`, no ThemeProvider or theme context.
 - A component is `src/components/<Name>/<Name>.tsx` + `<Name>.module.css`, written with `React.forwardRef` + `displayName` (React 18). It has its own small typed `<Name>Props`: native attributes via `Omit<…>`, string-union variants, boolean states, `className` on the root for layout only, and no outer margin on the root. Keep the names yml uses (typography variants, wrapper variants, badge colour keys).

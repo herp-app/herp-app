@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 #
 # Build from the repository root, not from this directory:
-#   docker build -f apps/herp-apps/mcp/Dockerfile -t registry.his/herp/mcp:dev .
+#   docker build -f apps/herp-apps/mcp/Dockerfile -t herpapp/mcp:dev .
 #
 # The app depends on the herp-app / herp-connect / herp-mcp / herp-types workspace
 # packages, so the whole workspace has to be part of the build context.
@@ -15,7 +15,7 @@ WORKDIR /repo
 # Manifests first, so the install layer survives every change that does not touch a dependency.
 COPY --parents pnpm-lock.yaml pnpm-workspace.yaml package.json packages/*/package.json apps/herp-apps/mcp/package.json ./
 
-RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm install --no-frozen-lockfile --filter herp-app-mcp...
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm install --frozen-lockfile --filter herp-app-mcp...
 
 COPY . .
 RUN pnpm --filter herp-app-mcp... build
@@ -25,7 +25,7 @@ RUN pnpm --filter herp-app-mcp... build
 # is removed first and relinked from the store.
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     find . -name node_modules -type d -prune -exec rm -rf {} + \
- && pnpm install --prod --no-frozen-lockfile --filter herp-app-mcp...
+ && pnpm install --prod --frozen-lockfile --filter herp-app-mcp...
 
 FROM node:24-alpine AS runtime
 

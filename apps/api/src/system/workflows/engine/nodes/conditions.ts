@@ -1,7 +1,12 @@
 import _ from "lodash";
 import { Query } from "mingo";
-import { isOperatorObject, parseWorkflowConditions } from "herp-types";
+import { isOperatorObject } from "herp-core";
+import { parseWorkflowConditions } from "herp-types";
 import type { JobContext } from "../JobContext.js";
+
+/**
+ * @file Reads and evaluates the `conditions` config of workflow nodes.
+ */
 
 /**
  * Strict reading of a `conditions` config value (If/Switch cases, While,

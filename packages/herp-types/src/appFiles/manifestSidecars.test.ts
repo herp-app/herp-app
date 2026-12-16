@@ -113,7 +113,7 @@ describe('sidecars', () => {
         assert.throws(() => parse({ sidecars: [{ ...GOTENBERG, image: 'gotenberg/gotenberg:latest' }] }), /pinned/);
         assert.throws(() => parse({ sidecars: [{ ...GOTENBERG, image: 'gotenberg/gotenberg:8 --privileged' }] }), /pinned/);
         assert.doesNotThrow(() => parse({ sidecars: [{ ...GOTENBERG, image: `gotenberg/gotenberg@sha256:${'a'.repeat(64)}` }] }));
-        assert.doesNotThrow(() => parse({ sidecars: [{ ...GOTENBERG, image: 'registry.his:5000/tools/gotenberg:8.12.0' }] }));
+        assert.doesNotThrow(() => parse({ sidecars: [{ ...GOTENBERG, image: 'registry.example.com:5000/tools/gotenberg:8.12.0' }] }));
     });
 
     it('refuses privileges, capabilities, devices, the host network and host folders', () => {

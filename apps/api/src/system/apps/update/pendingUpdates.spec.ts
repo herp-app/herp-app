@@ -150,7 +150,7 @@ describe('pending updates', () => {
     describe('the discovery sweep asks the registry before it pulls', () => {
         const DIGEST_A = `sha256:${'a'.repeat(64)}`;
         const DIGEST_B = `sha256:${'b'.repeat(64)}`;
-        const BILLING_IMAGE = 'registry.his/acme/billing:latest';
+        const BILLING_IMAGE = 'registry.example.com/acme/billing:latest';
         const BILLING_HID = 'App.6accccb33d7ac8fb45eb0a91';
         const UNREACHABLE: RemoteDigest = { kind: 'unknown', reason: 'getaddrinfo ENOTFOUND ghcr.io' };
 

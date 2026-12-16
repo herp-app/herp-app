@@ -1,6 +1,6 @@
 {
     "name": "herp-app-invoice",
-    "version": "0.1.1",
+    "version": "0.2.0",
     "description": "Invoices and credit notes with their positions, the e-invoice (ZUGFeRD / XRechnung), the invoice PDF and its delivery.",
     "main": "build/index.js",
     "type": "module",
@@ -13,11 +13,11 @@
         "type-check": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.jest.json --noEmit"
     },
     "author": "Johannes Hoffmann",
-    "license": "",
+    "license": "FSL-1.1-ALv2",
     "devDependencies": {
         "@jest/globals": "^30.4.1",
         "@types/jest": "^30.0.0",
-        "@types/node": "^24.1.0",
+        "@types/node": "^24.10.9",
         "herp-blocks": "workspace:*",
         "jest": "^30.2.0",
         "ts-jest": "^29.4.0",

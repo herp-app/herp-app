@@ -197,7 +197,7 @@ export type PageAreaKind = (typeof PAGE_AREAS)[number];
  * (header media, header meta line) when the host provides one, and inline
  * in place otherwise (phone, record modal, embedded display, kanban card). At
  * most one per `area`, and only directly in the layout root (see
- * `pageAreaViolations` in `herp-types/utils`). Its region holds any elements.
+ * `pageAreaViolations` in `herp-core`). Its region holds any elements.
  */
 export interface ILayoutPageAreaData {
     id: string;
@@ -230,7 +230,7 @@ export type ILayoutElement =
  * One section of a layout's sidebar rail: an accordion entry with a label and an icon. The section
  * is a slot: its `id` is the slot id the place that uses the layout maps placements to (a timeline,
  * an embedded app widget, fields, any other slot element), stacked. Its id is unique among the
- * sections and the slots of the layout tree (see `sidebarRailViolations` in `herp-types/utils`).
+ * sections and the slots of the layout tree (see `sidebarRailViolations` in `herp-core`).
  */
 export interface ILayoutSidebarRailSection {
     /** Stable id of the section and id of its slot. */

@@ -1,5 +1,5 @@
 import { getRandomBytes } from "expo-crypto";
-import type { MobileScreen, MobileTaskButton } from "herp-types/mobile";
+import type { MobileScreen, MobileTaskButton } from "herp-core/mobile";
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
 import { ActivityIndicator, Linking, Platform, StyleSheet, Text, View } from "react-native";
 import WebView from "react-native-webview";

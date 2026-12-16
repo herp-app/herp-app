@@ -1,5 +1,5 @@
 import type { ILayoutFieldsetData } from 'herp-types';
-import { layoutTreeSlotIds } from 'herp-types/utils';
+import { layoutTreeSlotIds } from 'herp-core';
 import { LayoutFieldsetRaw } from '../layout/components/LayoutFieldset';
 import { useAtomValue } from 'jotai';
 import { FormLayoutFormInfoProvider, layoutElementMetaAtom, useForwardToParent } from './LayoutFormInfoContext';

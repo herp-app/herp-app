@@ -1,13 +1,18 @@
 import * as Http from 'node:http';
 import * as Https from 'node:https';
-import { CLOUD_API_ROUTES, CLOUD_PROTOCOL_VERSION, isCloudErrorCode, isCloudSlug } from 'herp-types/cloud';
-import type { CloudErrorCode, ICloudClaimRequest, ICloudClaimResponse, ICloudEntitlementGrant, ICloudFingerprint } from 'herp-types/cloud';
+import { CLOUD_API_ROUTES, CLOUD_PROTOCOL_VERSION, isCloudErrorCode, isCloudSlug } from 'herp-core/cloud';
+import type { CloudErrorCode, ICloudClaimRequest, ICloudClaimResponse, ICloudEntitlementGrant, ICloudFingerprint } from 'herp-core/cloud';
 import type { ICloudAnchor } from './cloudAnchor.js';
 import type { CloudClock } from './cloudClock.js';
 import { cloudPublicJwkOf } from './cloudKeys.js';
 import { cloudCodeHash, mintInstanceToken } from './cloudTokens.js';
 import type { ICloudInstanceSigner } from './cloudTokens.js';
 import { createCloudHttpsAgent } from './cloudTls.js';
+
+/**
+ * @file The core's HTTP client for cloud-api: claims, disconnects and entitlement fetches, with
+ * every failure as a `CloudApiError`.
+ */
 
 /**
  * Why a call to cloud-api failed: its refusal (`status` and, when it named one this core knows, its
@@ -109,7 +114,7 @@ function refusalOf(answer: IAnswer): CloudApiError {
 }
 
 /**
- * The three calls a core makes to cloud-api (`CLOUD_API_ROUTES` in `herp-types/cloud`): the claim,
+ * The three calls a core makes to cloud-api (`CLOUD_API_ROUTES` in `herp-core/cloud`): the claim,
  * the entitlement refresh and the disconnect. Each carries a fresh instance token (`aud: api`),
  * minted on cloud-api's clock as far as the core knows it.
  *

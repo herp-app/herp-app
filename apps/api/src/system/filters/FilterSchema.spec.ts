@@ -1,6 +1,6 @@
 import { jest } from "@jest/globals";
 import { Query } from "mingo";
-import { buildStartsWithRegex } from "herp-types";
+import { buildStartsWithRegex } from "herp-core";
 import _ from "lodash";
 import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
 import Schema from "../schemas/Schema.js";

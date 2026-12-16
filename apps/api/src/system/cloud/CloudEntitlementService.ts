@@ -1,5 +1,5 @@
-import type { ICloudConnectEntitlement } from 'herp-types';
-import type { ICloudEntitlementGrant } from 'herp-types/cloud';
+import type { ICloudConnectEntitlement } from 'herp-core';
+import type { ICloudEntitlementGrant } from 'herp-core/cloud';
 import SystemLogMessageService from '../systemLogMessages/SystemLogMessageService.js';
 import { countActiveUsers } from './activeUsers.js';
 import type { ICloudAnchor } from './cloudAnchor.js';

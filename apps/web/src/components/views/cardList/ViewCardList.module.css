@@ -1,0 +1,55 @@
+/** @file Layout of the card-list view. As a tab's page it fills the page and its cards scroll inside it. Embedded, the cards stay in the flow and the list grows with them. */
+
+.root {
+    display: flex;
+    flex-direction: column;
+}
+
+.root[data-layout="fill"] {
+    height: 100%;
+}
+
+.body {
+    position: relative;
+}
+
+.root[data-layout="fill"] .body {
+    flex: 1;
+}
+
+.spacer {
+    flex: 1;
+}
+
+.scroll {
+    padding: var(--herp-space-2);
+}
+
+.scroll[data-layout="fill"] {
+    position: absolute;
+    inset: 0;
+    overflow: auto;
+}
+
+.grid {
+    display: grid;
+    gap: var(--herp-space-2);
+    align-items: start;
+}
+
+.hint {
+    padding: var(--herp-space-4);
+    text-align: center;
+}
+
+.empty {
+    grid-column: 1 / -1;
+    padding: var(--herp-space-4);
+    text-align: center;
+}
+
+.itemActions {
+    position: absolute;
+    top: var(--herp-space-1);
+    right: var(--herp-space-1);
+}

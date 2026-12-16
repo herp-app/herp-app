@@ -1,5 +1,5 @@
 import type { IFieldsDisplayWidgetProps, IFieldWidget } from "herp-types";
-import { resolveLabelPlacement } from "herp-types/utils";
+import { resolveLabelPlacement } from "herp-core";
 import { displayWidgetFor } from "./displayWidgets/displayWidgetFor";
 import { getHid } from "../../utils/helper";
 import useConfiguration from "../../utils/useConfiguration";

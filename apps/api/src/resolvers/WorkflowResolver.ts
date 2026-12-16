@@ -1,7 +1,7 @@
 import type Workflow from "../system/workflows/Workflow.js";
 import type { IWorkflow } from "../system/workflows/Workflow.js";
 import type { ExternalTriggerSource } from "../system/workflows/engine/WorkflowTriggerService.js";
-import type { IMobileTrigger, IWorkflowMenuTrigger } from "herp-types";
+import type { IMobileTrigger, IWorkflowMenuTrigger, WorkflowJobStatusCounts } from "herp-types";
 import type Role from "../system/user/Role.js";
 import type Permission from "../system/permissions/Permission.js";
 import type { ISchema } from "../system/schemas/ISchema.js";
@@ -23,7 +23,7 @@ import { cancelJobRun } from "../system/workflows/engine/cancelJobRun.js";
 import WorkflowTaskService from "../system/workflows/tasks/WorkflowTaskService.js";
 import NodeTypeService from "../system/workflows/engine/NodeTypeService.js";
 import type { INodeTypeDescriptor } from "../system/workflows/engine/NodeType.js";
-import type { IWorkflowJobRecord, JobStatus } from "../system/workflows/engine/types.js";
+import type { IWorkflowJobRecord, IWorkflowJobSummary, JobStatus } from "../system/workflows/engine/types.js";
 import BundleService from "../system/bundles/BundleService.js";
 import NotFoundError from "../system/systemLogMessages/NotFoundError.js";
 import SystemLogMessageService from "../system/systemLogMessages/SystemLogMessageService.js";
@@ -39,7 +39,8 @@ import _ from "lodash";
  * permission chain — starting a workflow (manual, menu, mobile and scan triggers; an unknown
  * workflow is a NotFoundError), joining a job's live document and listing the mobile trigger
  * cards of the phone app. The only place that registers execute permissions. Job administration
- * (list, trace, cancel, resolving the leftovers of a failed undo) shares the Workflow
+ * (the run list with its counts per status, trace, cancel, resolving the leftovers of a failed undo)
+ * shares the Workflow
  * permissions. An update hands a description the designer cleared on to WorkflowConfigService as
  * null, so the yml loses it.
  */
@@ -347,14 +348,25 @@ class WorkflowResolver {
         return sanitizeJobRecord(job);
     }
 
-    public async getJobs(user: User, filter?: { workflowHid?: string; status?: JobStatus }, limit?: number): Promise<IListResponse<IWorkflowJobRecord>> {
+    /** The run list: job summaries, newest first, a page at a time. `length` is the number of all
+     *  matching jobs, not of the page. */
+    public async getJobs(
+        user: User,
+        filter?: { workflowHid?: string; status?: JobStatus },
+        page?: { limit?: number; skip?: number },
+    ): Promise<IListResponse<IWorkflowJobSummary>> {
         await this._checkConfig(user, "read");
-        const jobs = await JobStore.getInstance().list({
+        const { data, total } = await JobStore.getInstance().listSummaries({
             ...(filter?.workflowHid ? { workflowHid: filter.workflowHid } : {}),
             ...(filter?.status ? { status: filter.status } : {}),
-        }, limit);
-        const data = jobs.map(job => this._sanitizeJob(job));
-        return { data, length: data.length };
+        }, { limit: page?.limit ?? 50, skip: page?.skip ?? 0 });
+        return { data, length: total };
+    }
+
+    /** How many jobs have each status, of all workflows or of one. */
+    public async getJobCounts(user: User, filter?: { workflowHid?: string }): Promise<WorkflowJobStatusCounts> {
+        await this._checkConfig(user, "read");
+        return JobStore.getInstance().countByStatus(filter?.workflowHid ? { workflowHid: filter.workflowHid } : {});
     }
 
     public async getJobById(user: User, id: string): Promise<IWorkflowJobRecord | undefined> {

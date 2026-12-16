@@ -1,0 +1,57 @@
+# What this is: the vscode extension of the release — the schema dump it reads is generated from
+# the api, so the extension is only ever as current as the build that produced it.
+#
+# Started by hand. It always builds the .vsix and keeps it as an artifact; it goes to the marketplace
+# only when `publish` is ticked. There is no stored token: the publisher `herp` trusts this workflow
+# file of this repository (trusted publishing), docs/RELEASING.md has the steps.
+name: Release vscode extension
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Also publish to the marketplace"
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: release-vscode
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: "24"
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # The proof of identity the marketplace accepts instead of a token.
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The dump runs against the api sources, so the extension knows every field, widget and
+      # config type of exactly this release. It imports the packages from their `lib`, so they are
+      # built first.
+      - run: pnpm --filter "api^..." run build
+      - run: pnpm --filter api run dump-schemas
+      - run: pnpm -C tools/vscode-herp run build
+      - run: pnpm -C tools/vscode-herp run package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vscode-herp
+          path: tools/vscode-herp/*.vsix
+      # The very file that was kept above, not a second build.
+      - name: Publish to the marketplace
+        if: inputs.publish == true
+        run: pnpm dlx @vscode/vsce@4 publish --oidc --packagePath tools/vscode-herp/*.vsix

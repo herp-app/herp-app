@@ -6,11 +6,6 @@ lacks: date/time fields and trees. They are styled with CSS Modules, and every v
 design tokens exposed as CSS variables. herp-ui replaces MUI in `apps/web`, one area at a time.
 During the transition both live side by side.
 
-> **Designer or new to the kit?** Start with [HANDOVER.md](./HANDOVER.md): the goal, your scope, the
-> sweep and the open decisions. This README is the reference: commands, consumption, conventions
-> and the component checklist. [PROTOCOL.md](./PROTOCOL.md) lists where a component departs from
-> MUI's structure and why, for the merge review.
-
 ---
 
 ## What herp-ui is, and what it is not
@@ -36,10 +31,8 @@ During the transition both live side by side.
 
 ## Commands
 
-You need Node 22 or newer (the Docker images pin Node 24) and pnpm 10.14 (`corepack enable`).
-Run `pnpm install --frozen-lockfile` once at the repo root. Always install with `--frozen-lockfile`:
-the lockfile also lists in-house apps (`apps/his-apps`) that not every checkout has, and a plain
-`pnpm install` without them drops their entries.
+You need Node 24 (the version in `.nvmrc`) and pnpm 10.14 (`corepack enable`). Run
+`pnpm install --frozen-lockfile` once at the repo root.
 
 | Command | What it does |
 |---|---|
@@ -109,13 +102,17 @@ App widgets render with the host's instance of herp-ui, just as they do with Rea
   unstyled copy of the kit.
 - In dev, herp-ui is not pre-bundled by esbuild (`prebundle: false`). Vite serves it as source, just
   like the host's own code.
-- Known gap: see "CSS of facade-only components" in [HANDOVER.md](./HANDOVER.md#9-known-open-issues).
+- Known gap: in the production build Vite links CSS only for the page entries and loads it for
+  dynamic imports. The `/herp-shared/*` entries (the widget import map) are neither. Today every kit
+  component is also imported by the host, so its CSS loads. A kit component that only an app widget
+  uses would be unstyled in production. The fix is to link the CSS of the herp-shared entries from
+  the build's HTML transform.
 
 ## File layout
 
 ```
 packages/herp-ui/
-├── README.md, HANDOVER.md, PROTOCOL.md (departures from MUI, for the review), PAGES.md (sweep page by page)
+├── README.md
 ├── package.json           exports (herp-source condition), scripts, Base UI / React Aria deps
 ├── vite.config.ts         dev = gallery on 127.0.0.1:3110; build = library into lib/
 ├── vitest.config.ts       specs under src/, CSS Modules with plain class names
@@ -324,8 +321,8 @@ Use `TextField` as the pattern (`src/components/TextField/`).
     `pnpm --filter herp-ui check:imports` (and `tokens` first if you touched tokens).
 12. **Update the status table** below.
 13. **Departs from MUI?** Components follow MUI's structure (component split, prop names,
-    composition) unless there is a reason not to. Every departure gets an entry in
-    [PROTOCOL.md](./PROTOCOL.md); a big structural one is agreed with the maintainer first.
+    composition) unless there is a reason not to. The reason of a departure goes into the
+    component's `@file` comment; a big structural one is agreed with the maintainer first.
 
 Further rules: TypeScript `any` is forbidden (specs included); code, comments and gallery texts are in
 English; 4-space indentation and double quotes. New dependencies only after agreeing with the maintainer,

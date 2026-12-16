@@ -1,5 +1,5 @@
 import type { FieldPath, IFilter, IFilterFields, IValues } from 'herp-types';
-import { escapeRegexLiteral } from 'herp-types';
+import { escapeRegexLiteral } from 'herp-core';
 import { get, isPlainObject } from 'lodash';
 import { Query } from 'mingo';
 import { getHid, getLabelKey } from '../../../../utils/helper';
@@ -39,7 +39,7 @@ export function referenceOptionValue(item: IValues, valueKey?: string): string {
 }
 
 /** Escape regex metacharacters so the raw input matches literally —
- *  delegates to the SHARED herp-types helper the filter builders use too. */
+ *  delegates to the SHARED herp-core helper the filter builders use too. */
 export function escapeRegexTerm(term: string): string {
     return escapeRegexLiteral(term);
 }

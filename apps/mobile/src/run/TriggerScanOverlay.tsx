@@ -1,4 +1,4 @@
-import type { IScanTriggerCode } from "herp-types";
+import type { IScanTriggerCode } from "herp-core";
 import { useCallback } from "react";
 import { ALLOW_HTTP } from "../app/appVariant";
 import { useLatest } from "../app/useLatest";

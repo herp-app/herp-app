@@ -1,6 +1,6 @@
 import type { LightMyRequestResponse } from 'fastify';
-import { CLOUD_RESPONSE_HEADERS, CLOUD_TRANSFER_RESPONSE_HEADERS, CLOUD_TUNNEL_LIMITS } from 'herp-types/cloud';
-import type { CloudResponseHeader, CloudTransferResponseHeader, ICloudResponse } from 'herp-types/cloud';
+import { CLOUD_RESPONSE_HEADERS, CLOUD_TRANSFER_RESPONSE_HEADERS, CLOUD_TUNNEL_LIMITS } from 'herp-core/cloud';
+import type { CloudResponseHeader, CloudTransferResponseHeader, ICloudResponse } from 'herp-core/cloud';
 import { CLOUD_HEADER_VALUE, utf8ByteLength } from './envelopeParser.js';
 import { CloudTunnelError } from './tunnelErrors.js';
 

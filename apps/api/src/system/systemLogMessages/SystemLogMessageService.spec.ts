@@ -5,6 +5,11 @@ import * as os from "os";
 import SystemLogMessageService from "./SystemLogMessageService.js";
 import SystemLogMessageError from "./SystemLogMessageError.js";
 
+/**
+ * @file SystemLogMessageService: writes log messages and errors into the log folder it is given and
+ * reads them back. Every test works in a temp folder of its own.
+ */
+
 describe("SystemLogMessageService", () => {
 
     let app: SystemLogMessageService;
@@ -19,8 +24,8 @@ describe("SystemLogMessageService", () => {
     });
 
     afterEach(() => {
-        // Clean up temp directory
-        fs.rmSync(tmpDir, { recursive: true, force: true });
+        // A log write may still be on its way and put a file back, so a full directory is retried.
+        fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
     });
 
     describe("getInstance", () => {

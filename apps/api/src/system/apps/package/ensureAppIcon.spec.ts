@@ -213,7 +213,7 @@ describe('ensuring the icon of an app', () => {
 
 
     it('does not read the image of a managed app while there is no container runtime', async () => {
-        const { service, writes } = serviceWith([appWith({ managed: true, image: 'registry.his/shipping:latest' })]);
+        const { service, writes } = serviceWith([appWith({ managed: true, image: 'registry.example.com/shipping:latest' })]);
         const workingDirectory = jest.fn(async () => '/');
         (service as unknown as { containerRuntime: Record<string, unknown> }).containerRuntime = { available: false, workingDirectory };
         assetsHere({});

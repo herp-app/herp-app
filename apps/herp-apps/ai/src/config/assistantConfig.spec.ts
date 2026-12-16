@@ -189,7 +189,10 @@ describe("the migration of 0.3.0", () => {
     // the new one, so an installation of 0.2.x still runs it on its way to any 0.3.x.
     it("stays at the version whose change it carries, at or below the one the manifest raises to", () => {
         expect(migrations().map((migration) => [migration.bundle, migration.version])).toEqual([["ai", "0.3.0"]]);
-        expect(manifest.version).toBe("0.3.1");
+        // Not the number itself: the manifest moves on with every release, the migration does not.
+        const order = (version: string): number => version.split(".")
+            .reduce((sum, part) => sum * 1000 + Number(part), 0);
+        expect(order(manifest.version)).toBeGreaterThanOrEqual(order("0.3.0"));
     });
 
     it("renames the plain text key out of the way before it removes it, so the secret field can take its name", () => {

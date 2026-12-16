@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
-import type { CloudConnectIdentityState, CloudConnectTunnelReason, ICloudConnectEntitlement, ICloudConnectStatus, ICloudConnectTunnel, SystemLogVariant } from 'herp-types';
-import type { ICloudClaimResponse } from 'herp-types/cloud';
+import type { CloudConnectIdentityState, CloudConnectTunnelReason, ICloudConnectEntitlement, ICloudConnectStatus, ICloudConnectTunnel } from 'herp-core';
+import type { SystemLogVariant } from 'herp-types';
+import type { ICloudClaimResponse } from 'herp-core/cloud';
 import { getCloudConfig } from '../../serverconfig/index.js';
 import { isUpdateCandidateBoot } from '../coreUpdate/coreBoot.js';
 import CoreIdentityService from '../coreUpdate/CoreIdentityService.js';

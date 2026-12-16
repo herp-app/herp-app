@@ -1,6 +1,13 @@
 {
   "name": "herp-expressions",
   "version": "0.2.0",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/herp-app/herp-app.git",
+    "directory": "packages/herp-expressions"
+  },
+  "description": "The expression language of herp, used in pills, conditions and workflows.",
   "type": "module",
   "types": "./lib/index.d.ts",
   "main": "./lib/index.js",

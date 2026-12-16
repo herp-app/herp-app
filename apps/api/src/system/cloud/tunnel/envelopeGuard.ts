@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
-import type { CloudErrorCode } from 'herp-types/cloud';
+import type { CloudErrorCode } from 'herp-core/cloud';
 
 /**
  * @file The envelope guard: tells the requests the tunnel injected from every other request, so the

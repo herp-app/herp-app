@@ -4,7 +4,7 @@ import type { IGuardViewer } from "./guardedEntities.js";
 import type { IPermission } from "./Permission.js";
 import type Role from "../user/Role.js";
 import type User from "../user/User.js";
-import { ACTING_APP_ACTIONS } from "herp-types/utils";
+import { ACTING_APP_ACTIONS } from "herp-core";
 import TestSetup from "../../../test/TestSetup.js";
 import SchemaService from "../schemas/SchemaService.js";
 import userDevicesLoggedInSystemConfiguration from "../user/UserDevicesLoggedInSystemConfigurations.js";

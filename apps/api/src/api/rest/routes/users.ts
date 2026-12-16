@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
-import type { IPairingTokenRequest, IPairRequest, IRefreshTokenBody } from "herp-types";
+import type { IPairingTokenRequest, IPairRequest, IRefreshTokenBody } from "herp-core";
 import UserService from "../../../system/user/UserService.js";
 import DeviceSessionResolver from "../../../resolvers/DeviceSessionResolver.js";
 import ApiKeyResolver from "../../../resolvers/ApiKeyResolver.js";

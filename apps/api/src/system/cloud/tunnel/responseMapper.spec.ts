@@ -1,9 +1,13 @@
 import { Readable } from 'node:stream';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import Fastify from 'fastify';
-import { CLOUD_TUNNEL_LIMITS } from 'herp-types/cloud';
-import type { ICloudErrorBody } from 'herp-types/cloud';
+import { CLOUD_TUNNEL_LIMITS } from 'herp-core/cloud';
+import type { ICloudErrorBody } from 'herp-core/cloud';
 import { cloudResponseHeaders, readCloudResponse } from './responseMapper.js';
+
+/**
+ * @file Spec of the mapping from a route's response to the answer sent through the tunnel.
+ */
 
 const ID = '5f0c6a5e-6a39-4d43-8d4a-2a8e7d3b9a10';
 const LIMIT = 1024;

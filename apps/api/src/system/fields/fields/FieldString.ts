@@ -9,7 +9,7 @@ import { ValidationMode } from "../../schemas/ISchema.js";
 import SchemaStarter from "../../schemas/SchemaStarter.js";
 import ValidationError from "../../schemas/ValidationError.js";
 import HerpId from "../../utils/idProvider/IdProvider.js";
-import { isColorValue, toColorValue } from "herp-types/utils";
+import { isColorValue, toColorValue } from "herp-core";
 
 /**
  * @file The string field type. Its value is text, also with line breaks. An option can check it as

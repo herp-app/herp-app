@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import vm from "node:vm";
-import type { MobileShellMessage } from "herp-types/mobile";
+import type { MobileShellMessage } from "herp-core/mobile";
 import {
     LOADED_TIMEOUT_MS,
     PRESS_ANSWER_TIMEOUT_MS,

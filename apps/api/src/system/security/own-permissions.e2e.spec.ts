@@ -5,7 +5,7 @@ import type { IListResponse } from "../utils/query/IQuery.js";
 import type { SearchResult } from "../search/SearchEngine.js";
 import type { IAccount, IApiKeyPair, Method, RolePermission } from "../../../test/restHarness.js";
 import { jest } from "@jest/globals";
-import { OWN_ACTIONS } from "herp-types/utils";
+import { OWN_ACTIONS } from "herp-core";
 import TestSetup from "../../../test/TestSetup.js";
 import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
 import {
@@ -29,6 +29,10 @@ import { setSearchEngine } from "../search/SearchEngineFactory.js";
 import { indexNameFor } from "../search/searchDocument.js";
 import UserService from "../user/UserService.js";
 import { getHid } from "../utils/helper.js";
+
+/**
+ * @file End-to-end spec of the own permissions (readOwn, updateOwn) on the content API.
+ */
 
 const USERS = "/api/content/system/users";
 const NOTES = "/api/content/crm/notes";

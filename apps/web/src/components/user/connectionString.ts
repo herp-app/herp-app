@@ -1,5 +1,5 @@
-import type { IMobileConnection, IMobileConnectionSettings } from "herp-types";
-import { MOBILE_API_PATH, MOBILE_CONNECTION_MAX_NAME_LENGTH, MOBILE_CONNECTION_MAX_SSID_BYTES, parseMobileConnection } from "herp-types/mobile";
+import type { IMobileConnection, IMobileConnectionSettings } from "herp-core";
+import { MOBILE_API_PATH, MOBILE_CONNECTION_MAX_NAME_LENGTH, MOBILE_CONNECTION_MAX_SSID_BYTES, parseMobileConnection } from "herp-core/mobile";
 
 /**
  * @file Builds the QR payload (`IMobileConnection`) from `app.mobile` with fallbacks to the

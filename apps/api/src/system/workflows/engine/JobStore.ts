@@ -1,6 +1,7 @@
-import type { IWorkflowJobLeftovers } from "herp-types";
+import type { IWorkflowJobLeftovers, WorkflowJobStatusCounts, WorkflowPriority } from "herp-types";
+import { WORKFLOW_JOB_STATUSES } from "herp-types";
 import type { IWorkflow } from "../Workflow.js";
-import type { IJobContext, INodeRun, IWaitState, IWorkflowJobRecord, JobStatus } from "./types.js";
+import type { IJobContext, INodeRun, IWaitState, IWorkflowJobRecord, IWorkflowJobSummary, JobStatus } from "./types.js";
 import MongoAdapter from "../../../adapters/MongoAdapter.js";
 import { generateNewId } from "../../utils/idProvider/IdProvider.js";
 import { jobLeftovers, logLeftovers } from "./jobLeftovers.js";
@@ -9,9 +10,11 @@ import { jobLeftovers, logLeftovers } from "./jobLeftovers.js";
 import RunnerHost from "./RunnerHost.js";
 
 /**
- * @file The `workflow__jobs` store: job creation, atomic multi-runner claiming, fenced progress
+ * @file The `workflow__jobs` store: job creation, atomic multi-runner claiming (normal jobs before
+ * background jobs, background ones only for a runner with a free background slot), fenced progress
  * and terminal writes, suspend/resume delivery, cancellation, retention, the once-guard query and
- * the admin resolution of an incomplete compensation. A job that ends without an undo after
+ * the admin resolution of an incomplete compensation, and the run list (counts per status, job
+ * summaries without trace and context). A job that ends without an undo after
  * taking effect (cancelled while pending/suspended, crashed while running) keeps its leftovers
  * flagged like a failed undo (jobLeftovers.ts).
  */
@@ -36,6 +39,25 @@ const UNRESOLVED_LEFTOVERS = { compensationIncomplete: true, compensationResolve
 export interface ITriggerBlock {
     jobId: string;
     reason: "ran" | "leftovers";
+}
+
+/** The fields of a job the run list reads (JobStore.listSummaries). */
+const SUMMARY_PROJECTION = {
+    workflowHid: 1, workflowName: 1, bundle: 1, status: 1, priority: 1, concurrencyKey: 1,
+    "workflowSnapshot.concurrency.policy": 1, debug: 1, timeoutSeconds: 1, triggeredByHid: 1,
+    runAsHid: 1, error: 1, "waitState.nodeId": 1, "waitState.reason": 1, "waitState.wakeAt": 1,
+    cancellationRequested: 1, compensationIncomplete: 1, leftovers: 1, compensationResolvedAt: 1,
+    createdAt: 1, updatedAt: 1, startedAt: 1, endedAt: 1,
+} as const;
+
+/** A job read with SUMMARY_PROJECTION as the run list shows it. */
+function toJobSummary(record: Partial<IWorkflowJobRecord>): IWorkflowJobSummary {
+    const { workflowSnapshot, ...rest } = record;
+    const policy = workflowSnapshot?.concurrency?.policy;
+    return {
+        ...rest,
+        ...(policy ? { concurrencyPolicy: policy } : {}),
+    } as IWorkflowJobSummary;
 }
 
 /**
@@ -68,6 +90,7 @@ class JobStore {
     public async init(): Promise<void> {
         const collection = this._collection();
         await collection.createIndex({ status: 1, createdAt: 1 });
+        await collection.createIndex({ status: 1, priority: 1, createdAt: 1 });
         await collection.createIndex({ workflowHid: 1, concurrencyKey: 1, status: 1 });
         await collection.createIndex({ status: 1, claimHeartbeat: 1 });
     }
@@ -79,6 +102,8 @@ class JobStore {
         concurrencyKey?: string;
         runAsHid?: string;
         triggeredByHid?: string;
+        /** Absent = normal. */
+        priority?: WorkflowPriority;
     }): Promise<IWorkflowJobRecord> {
         const now = new Date();
         const record: IWorkflowJobRecord = {
@@ -89,6 +114,7 @@ class JobStore {
             bundle: String(args.workflow.bundle),
             status: "pending",
             concurrencyKey: args.concurrencyKey,
+            priority: args.priority ?? "normal",
             context: args.context,
             nodeRuns: [args.triggerNodeRun],
             runAsHid: args.runAsHid,
@@ -105,12 +131,23 @@ class JobStore {
     /** Atomically claim the next claimable job: pending, not waiting for a
      *  wake-up in the future, and — for queue policy — without an older
      *  active sibling on the same concurrency key (checked by the caller
-     *  before execution; the claim itself stays a single atomic op). */
-    public async claimNext(instanceId: string, excludeIds?: string[]): Promise<IWorkflowJobRecord | undefined> {
+     *  before execution; the claim itself stays a single atomic op). The
+     *  oldest normal job comes first; the oldest background job only when no
+     *  normal job is claimable and the runner has a background slot free
+     *  (`background: false` leaves them waiting). */
+    public async claimNext(instanceId: string, excludeIds?: string[], options?: { background?: boolean }): Promise<IWorkflowJobRecord | undefined> {
+        // Jobs stored before priorities existed carry none and are normal.
+        const normal = await this._claimNext(instanceId, excludeIds, { $in: [null, "normal"] });
+        if (normal || options?.background === false) { return normal; }
+        return this._claimNext(instanceId, excludeIds, "background");
+    }
+
+    private async _claimNext(instanceId: string, excludeIds: string[] | undefined, priority: WorkflowPriority | { $in: Array<WorkflowPriority | null> }): Promise<IWorkflowJobRecord | undefined> {
         const now = new Date();
         const result = await this._collection().findOneAndUpdate(
             {
                 status: "pending",
+                priority,
                 ...(excludeIds && excludeIds.length > 0 ? { _id: { $nin: excludeIds } } : {}),
                 $or: [
                     { "waitState.wakeAt": { $exists: false } },
@@ -131,6 +168,17 @@ class JobStore {
             { sort: { createdAt: 1 }, returnDocument: "after" },
         );
         return result ?? undefined;
+    }
+
+    /** Raise a waiting background job to normal: a normal start joined it or
+     *  waits for it (coalesce, queue). A job that already runs keeps its
+     *  priority. Returns whether the job was raised. */
+    public async raisePriority(id: string): Promise<boolean> {
+        const result = await this._collection().updateOne(
+            { _id: id, status: "pending", priority: "background" },
+            { $set: { priority: "normal", updatedAt: new Date() } },
+        );
+        return result.modifiedCount === 1;
     }
 
     /** Release a claimed job back to pending (e.g. queue policy: an older
@@ -499,6 +547,45 @@ class JobStore {
             { $set: { compensationResolvedAt: now, compensationResolvedByHid: userHid, updatedAt: now } },
         );
         return result.matchedCount === 1;
+    }
+
+    /** How many jobs have each status, of all workflows or of one. Every status is present. */
+    public async countByStatus(filter: { workflowHid?: string }): Promise<WorkflowJobStatusCounts> {
+        const groups = await this._collection().aggregate<{ _id: JobStatus; count: number }>([
+            { $match: filter.workflowHid ? { workflowHid: filter.workflowHid } : {} },
+            { $group: { _id: "$status", count: { $sum: 1 } } },
+        ]).toArray();
+        const counts = Object.fromEntries(WORKFLOW_JOB_STATUSES.map(status => [status, 0])) as WorkflowJobStatusCounts;
+        for (const group of groups) {
+            if (group._id in counts) { counts[group._id] = group.count; }
+        }
+        return counts;
+    }
+
+    /**
+     * The run list: jobs newest first as summaries, paged, with the number of all matching jobs.
+     * The trace, the context and the workflow snapshot stay in the database (only the snapshot's
+     * concurrency policy is read), and of the wait state only what the job waits for, never its
+     * correlation token or payload.
+     */
+    public async listSummaries(
+        filter: Partial<Pick<IWorkflowJobRecord, "workflowHid" | "status">>,
+        page: { limit: number; skip: number },
+    ): Promise<{ data: IWorkflowJobSummary[]; total: number }> {
+        const query = {
+            ...(filter.workflowHid ? { workflowHid: filter.workflowHid } : {}),
+            ...(filter.status ? { status: filter.status } : {}),
+        };
+        const [records, total] = await Promise.all([
+            this._collection()
+                .find(query, { projection: SUMMARY_PROJECTION })
+                .sort({ createdAt: -1, _id: -1 })
+                .skip(page.skip)
+                .limit(page.limit)
+                .toArray(),
+            this._collection().countDocuments(query),
+        ]);
+        return { data: records.map(toJobSummary), total };
     }
 
     public async list(filter: Partial<Pick<IWorkflowJobRecord, "workflowHid" | "status">>, limit = 50): Promise<IWorkflowJobRecord[]> {

@@ -1,6 +1,7 @@
-import type { IWorkflowTaskButton, MobileTaskButton } from "herp-types";
+import type { IWorkflowTaskButton } from "herp-types";
+import type { MobileTaskButton } from "herp-core";
 import { WORKFLOW_TASK_SUBMIT_KEY } from "herp-types";
-import { MOBILE_TASK_BUTTONS_MAX, toMobileTaskButton } from "herp-types/utils";
+import { MOBILE_TASK_BUTTONS_MAX, toMobileTaskButton } from "herp-core";
 
 /**
  * @file Pure mapping of a workflow task's effective buttons to the entries of the bridge's

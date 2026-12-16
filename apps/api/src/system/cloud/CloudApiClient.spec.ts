@@ -2,8 +2,8 @@ import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import * as Net from 'node:net';
 import type { AddressInfo } from 'node:net';
 import * as Tls from 'node:tls';
-import { CLOUD_PROTOCOL_VERSION } from 'herp-types/cloud';
-import type { CloudInstanceId, ICloudFingerprint } from 'herp-types/cloud';
+import { CLOUD_PROTOCOL_VERSION } from 'herp-core/cloud';
+import type { CloudInstanceId, ICloudFingerprint } from 'herp-core/cloud';
 import { claimRequestProblems, instanceTokenProblems } from '../../../test/cloudContract.js';
 import { StubCloudApi } from '../../../test/stubCloudApi.js';
 import CloudApiClient, { CloudApiError } from './CloudApiClient.js';
@@ -12,6 +12,11 @@ import { CloudClock } from './cloudClock.js';
 import { cloudJwkThumbprint, cloudPublicJwkOf } from './cloudKeys.js';
 import { cloudCodeHash } from './cloudTokens.js';
 import type { ICloudInstanceSigner } from './cloudTokens.js';
+
+/**
+ * @file Spec of the core's calls to cloud-api (claim, disconnect, entitlement): what is sent, how
+ * refusals and broken answers are read.
+ */
 
 const CODE = '7K3M-Q9WX-T2VR';
 

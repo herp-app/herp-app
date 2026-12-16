@@ -1,7 +1,8 @@
 import { ValidationError, validateSyncTable } from "./validateSyncTable.js";
 
 /**
- * @file Unit tests of the sync table validation, including the aggregate options (join, itemField, parentValues, followParent).
+ * @file Unit tests of the sync table validation, including the aggregate options (join, itemField, parentValues, followParent),
+ * deleteMissing with its present query, updateOnly and retryLive.
  */
 
 const validToHerpOnly = {
@@ -544,5 +545,54 @@ describe("validateSyncTable deleteMissing", () => {
         expect(() => validateSyncTable(fromHerpOnly({ deleteMissing: true }))).toThrow(/sync\.fromHerp\.deleteMissing.*sync\.toHerp/);
         expect(() => validateSyncTable({ ...fromHerpOnly(), deleteMissing: true })).toThrow(/:?deleteMissing.*sync\.toHerp/);
         expect(() => validateSyncTable({ ...validToHerpOnly, deleteMissing: true })).toThrow(/deleteMissing.*belongs under sync\.toHerp/);
+    });
+});
+
+describe("validateSyncTable present, updateOnly and retryLive", () => {
+    type Config = typeof validToHerpOnly & { sync: { toHerp: Record<string, unknown> } } & Record<string, unknown>;
+    const withToHerp = (patch: Record<string, unknown>): Config => {
+        const cfg = JSON.parse(JSON.stringify(validToHerpOnly)) as Config;
+        Object.assign(cfg.sync.toHerp, patch);
+        return cfg;
+    };
+    const withPresent = (present: unknown, patch: Record<string, unknown> = { deleteMissing: true }): Config =>
+        withToHerp({ ...patch, sources: { main: { ...validToHerpOnly.sync.toHerp.sources.main, present } } });
+
+    it("accepts a present query next to deleteMissing", () => {
+        expect(validateSyncTable(withPresent("SELECT MASKENKEY FROM BSA")).sync.toHerp?.sources.main.present).toBe("SELECT MASKENKEY FROM BSA");
+    });
+
+    it("rejects a present query that is no string or has no deleteMissing to serve", () => {
+        expect(() => validateSyncTable(withPresent(42))).toThrow(/sources\.main\.present.*string/);
+        expect(() => validateSyncTable(withPresent("SELECT MASKENKEY FROM BSA", {}))).toThrow(/sources\.main\.present.*deleteMissing/);
+    });
+
+    it("accepts updateOnly and rejects a non-boolean one", () => {
+        expect(validateSyncTable(withToHerp({ updateOnly: true })).sync.toHerp?.updateOnly).toBe(true);
+        expect(() => validateSyncTable(withToHerp({ updateOnly: "yes" }))).toThrow(/sync\.toHerp\.updateOnly.*boolean/);
+    });
+
+    it("rejects updateOnly with createOnly, deleteMissing or an aggregate", () => {
+        expect(() => validateSyncTable(withToHerp({ updateOnly: true, createOnly: true, keys: { column: "MASKENKEY" } }))).toThrow(
+            /updateOnly.*incompatible with createOnly/,
+        );
+        expect(() => validateSyncTable(withToHerp({ updateOnly: true, deleteMissing: true }))).toThrow(/updateOnly.*incompatible with deleteMissing/);
+        const aggregate = withToHerp({
+            updateOnly: true,
+            sources: {
+                main: { ...validToHerpOnly.sync.toHerp.sources.main, byGroup: "SELECT * FROM V_BSA WHERE MASKENKEY = %value%" },
+            },
+            keys: { herp: "sku", column: "MASKENKEY", herpField: "tiers" },
+            aggregate: { groupBy: "MASKENKEY", item: [{ herp: "qty", column: "QTY" }] },
+        });
+        delete aggregate.sync.toHerp.mapping;
+        expect(() => validateSyncTable(aggregate)).toThrow(/updateOnly.*incompatible with aggregate/);
+    });
+
+    it("accepts retryLive as a list of delays in seconds and rejects anything else", () => {
+        expect(validateSyncTable(withToHerp({ retryLive: [30, 120] })).sync.toHerp?.retryLive).toEqual([30, 120]);
+        expect(() => validateSyncTable(withToHerp({ retryLive: 30 }))).toThrow(/sync\.toHerp\.retryLive/);
+        expect(() => validateSyncTable(withToHerp({ retryLive: [30, 0] }))).toThrow(/sync\.toHerp\.retryLive/);
+        expect(() => validateSyncTable(withToHerp({ retryLive: ["30"] }))).toThrow(/sync\.toHerp\.retryLive/);
     });
 });

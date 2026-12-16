@@ -2,7 +2,7 @@ import type { FieldPath, FormFieldStates, IFieldMultiple, IFormFieldState, IForm
 import { atom } from 'jotai';
 import { produce } from 'immer';
 import * as _ from 'lodash';
-import { newItemHid } from 'herp-types/utils';
+import { newItemHid } from 'herp-core';
 import { generateFieldState } from './generateFieldState';
 import { getFieldSettingsBySchemaPath } from './getFieldSettings';
 import { validateField, regExpEscape } from './validation';

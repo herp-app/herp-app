@@ -1,0 +1,18 @@
+/** @file Layout of the designer's runs tab: the header row, the scrolling list and the colours of the error and leftover marks. */
+
+.header {
+    padding-inline: var(--herp-space-1);
+}
+
+.list {
+    max-height: 60vh;
+    overflow: auto;
+}
+
+.error {
+    color: var(--herp-color-error);
+}
+
+.warning {
+    color: var(--herp-color-warning);
+}

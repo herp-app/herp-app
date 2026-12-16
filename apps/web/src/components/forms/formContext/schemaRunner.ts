@@ -1,5 +1,10 @@
 import type { FieldPath, FormFieldStates, IFormState, ISchema, IValues } from "herp-types";
-import { schemaRunner as sharedSchemaRunner } from "herp-types/utils";
+import { schemaRunner as sharedSchemaRunner } from "herp-core";
+
+/**
+ * @file Web side of `schemaRunner` of herp-core: creates the form state of every field of a schema
+ * with the form's configuration.
+ */
 
 /**
  * Runs through every field of an ISchema to create the formState for each field.

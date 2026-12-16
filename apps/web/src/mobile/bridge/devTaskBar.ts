@@ -1,5 +1,5 @@
-import type { MobileTaskButton, MobileTaskButtonColor } from "herp-types";
-import { MOBILE_VIEWPORT_MAX_BOTTOM_INSET } from "herp-types/utils";
+import type { MobileTaskButton, MobileTaskButtonColor } from "herp-core";
+import { MOBILE_VIEWPORT_MAX_BOTTOM_INSET } from "herp-core";
 
 /**
  * @file DEV ONLY — a plain-DOM stand-in for the phone shell's native task bar, used by the dev

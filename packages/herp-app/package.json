@@ -2,7 +2,7 @@
   "name": "herp-app",
   "version": "1.4.1",
   "type": "module",
-  "description": "",
+  "description": "SDK for herp apps: registers the app, reads its manifest and shipped configuration, and serves its endpoints and pages.",
   "main": "./lib/index.js",
   "types": "./lib/index.d.ts",
   "exports": {
@@ -21,7 +21,7 @@
     "@types/jest": "^30.0.0",
     "@types/js-yaml": "^4.0.9",
     "@types/nconf": "0.10.7",
-    "@types/node": "^24.3.0",
+    "@types/node": "^24.10.9",
     "@types/react": "^18.3.15",
     "jest": "^30.0.5",
     "typescript": "~5.9.3"
@@ -35,7 +35,15 @@
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/herp-app/herp-app.git",
+    "directory": "packages/herp-app"
+  },
+  "files": [
+    "lib"
+  ],
   "peerDependencies": {
     "@emotion/react": "^11",
     "@emotion/styled": "^11",

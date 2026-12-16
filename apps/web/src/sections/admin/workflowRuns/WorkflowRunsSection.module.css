@@ -1,0 +1,42 @@
+/** @file Layout of the workflow run list: the status chips above the table, the marks and actions in a row, and the colours of the error and leftover marks. */
+
+.page {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-2);
+    padding: var(--herp-space-2);
+}
+
+.chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--herp-space-1);
+}
+
+.row {
+    cursor: pointer;
+}
+
+.marks {
+    display: flex;
+    align-items: center;
+    gap: var(--herp-space-0-5);
+}
+
+.actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--herp-space-0-5);
+}
+
+.nowrap {
+    white-space: nowrap;
+}
+
+.error {
+    color: var(--herp-color-error);
+}
+
+.warning {
+    color: var(--herp-color-warning);
+}

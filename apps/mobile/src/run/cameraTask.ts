@@ -1,5 +1,5 @@
 import type { IWorkflowTaskFileWire } from "herp-types";
-import type { IWorkflowTaskFileIntake } from "herp-types/mobile";
+import type { IWorkflowTaskFileIntake } from "herp-core/mobile";
 import { HttpError, OfflineError } from "../session/sessionClient";
 
 /**

@@ -380,7 +380,7 @@ describe('adding a managed app', () => {
         ContainerRuntimeService.getInstance().setRuntime(failing);
         const app = AppService.getInstance();
 
-        const { provisioningId } = app.addManagedApp({ image: 'registry.his/herp/shipping:dev', name: 'shipping-svc' });
+        const { provisioningId } = app.addManagedApp({ image: 'registry.example.com/herp/shipping:dev', name: 'shipping-svc' });
         await app.awaitProvisioning(provisioningId);
 
         const provisioning = await app.getProvisioning(provisioningId);

@@ -3800,10 +3800,81 @@
                     ]
                   }
                 ]
+              },
+              {
+                "key": "paletteEntry",
+                "optional": false,
+                "fieldType": "document",
+                "label": "Palette entry",
+                "description": "An entry of the search palette that opens a panel of this app",
+                "nested": [
+                  {
+                    "key": "name",
+                    "optional": false,
+                    "fieldType": "string",
+                    "label": "Name",
+                    "description": "Unique among the palette entries of the app"
+                  },
+                  {
+                    "key": "label",
+                    "optional": false,
+                    "fieldType": "string",
+                    "label": "Label",
+                    "description": "What the palette lists before the typed text"
+                  },
+                  {
+                    "key": "description",
+                    "optional": true,
+                    "fieldType": "string",
+                    "label": "Description"
+                  },
+                  {
+                    "key": "icon",
+                    "optional": true,
+                    "fieldType": "string",
+                    "label": "Icon",
+                    "description": "Material icon name"
+                  },
+                  {
+                    "key": "entry",
+                    "optional": false,
+                    "fieldType": "string",
+                    "label": "Entry",
+                    "description": "Bundle path of the panel relative to the app's UI root, e.g. widgets/palette.js"
+                  },
+                  {
+                    "key": "export",
+                    "optional": true,
+                    "fieldType": "string",
+                    "label": "Export",
+                    "description": "Name of the module export holding the panel component; default when empty"
+                  },
+                  {
+                    "key": "command",
+                    "optional": true,
+                    "fieldType": "string",
+                    "label": "Command",
+                    "description": "Short word the palette lists after a slash, e.g. note for /note"
+                  },
+                  {
+                    "key": "weight",
+                    "optional": true,
+                    "fieldType": "number",
+                    "label": "Weight",
+                    "description": "Where the palette lists the entry, higher lists higher: 0 to 800, 500 when empty"
+                  }
+                ]
               }
             ]
           }
         ]
+      },
+      {
+        "key": "blocks",
+        "optional": true,
+        "fieldType": "unknown",
+        "label": "Blocks",
+        "description": "The document types this app renders and the block types they are made of"
       }
     ]
   },
@@ -4113,6 +4184,13 @@
         "description": "Suspend new runs (triggers and manual starts); configuration and existing jobs are kept"
       },
       {
+        "key": "cancellable",
+        "optional": true,
+        "fieldType": "boolean",
+        "label": "Cancellable",
+        "description": "The people a task of a run is assigned to may cancel it, e.g. after starting the workflow by mistake. Cancelling ends the whole run; records it already created stay. Applies to tasks created after the change"
+      },
+      {
         "key": "concurrency",
         "optional": true,
         "fieldType": "document",
@@ -4123,6 +4201,7 @@
             "optional": false,
             "fieldType": "enumeration",
             "label": "Policy",
+            "description": "Queue, join a waiting run: like the queue, but a start joins a run of its key that the same trigger started and that has not begun yet. That run keeps the data of the first start, so use it for workflows that load what they work on",
             "isList": false,
             "nested": [
               {
@@ -4137,6 +4216,20 @@
             "fieldType": "string",
             "label": "Key",
             "description": "Expression resolving to a scope key (e.g. the triggering content); the policy applies per key"
+          }
+        ]
+      },
+      {
+        "key": "priority",
+        "optional": true,
+        "fieldType": "enumeration",
+        "label": "Priority",
+        "description": "Background runs wait while normal runs wait and never take the last runner slot. The runs they start and the workflows their writes trigger run in the background too, e.g. recalculating many records after a change",
+        "isList": false,
+        "nested": [
+          {
+            "key": "items",
+            "optional": false
           }
         ]
       },

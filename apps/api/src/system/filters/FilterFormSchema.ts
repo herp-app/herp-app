@@ -1,7 +1,7 @@
 import type { ISchema, ISchemaValidationOptions } from "../schemas/ISchema.js";
 import type { IFilter } from "./Filter.js";
 import type { IField } from "../fields/Field.js";
-import { compositeFilterFormParts, isCompositeFieldType, isCompositeFilterFormPart } from "herp-types";
+import { compositeFilterFormParts, isCompositeFieldType, isCompositeFilterFormPart } from "herp-core";
 import Schema from "../schemas/Schema.js";
 import { eachFieldDeep } from "../schemas/SchemaUtils.js";
 import Filter from "./Filter.js";

@@ -127,7 +127,7 @@ const widgetPreset: IPresetTypes = {
         label: "Label position",
         description: "Where the label sits. Unset: the widget type or the container decides.",
         // No default: an unset value must let the type default and the container
-        // proposal apply (see resolveLabelPlacement in herp-types).
+        // proposal apply (see resolveLabelPlacement in herp-core).
         optional: true,
         items: labelPlacementItems(),
     },

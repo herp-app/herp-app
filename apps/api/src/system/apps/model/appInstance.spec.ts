@@ -38,7 +38,7 @@ describe('appInstance', () => {
     const dev = { host: 'localhost', port: 6103 };
     const live = {
         host: 'integrator', port: 8080, managed: true, alias: 'integrator',
-        image: 'registry.his/integrator:1.0.0', containerId: 'c1', containerStatus: 'running',
+        image: 'registry.example.com/integrator:1.0.0', containerId: 'c1', containerStatus: 'running',
     };
 
 

@@ -44,19 +44,20 @@ export const CATEGORIES = {
 
 /**
  * Every app: its folder (where manifest.yml lies), its Material Symbols glyph, its category and
- * whether it goes into the marketplace. Shipping and website get an icon but are not finished yet.
+ * whether it goes into the marketplace. Shipping gets an icon but is not finished yet.
  */
 export const APPS = [
     { dir: "masterdata", glyph: "inventory_2", category: "data", marketplace: true },
     { dir: "ordermanagement", glyph: "receipt_long", category: "data", marketplace: true },
     { dir: "shipping", glyph: "local_shipping", category: "data", marketplace: false },
     { dir: "email", glyph: "mail", category: "communication", marketplace: true },
-    { dir: "website", glyph: "language", category: "communication", marketplace: false },
     { dir: "gateway", glyph: "api", category: "integration", marketplace: true },
     { dir: "integrator", glyph: "sync_alt", category: "integration", marketplace: true },
     { dir: "mcp", glyph: "hub", category: "integration", marketplace: true },
+    { dir: "mcp-admin", glyph: "build", category: "integration", marketplace: true },
     { dir: "ai", glyph: "auto_awesome", category: "ai", marketplace: true },
     { dir: "pdf", glyph: "picture_as_pdf", category: "documents", marketplace: true },
+    { dir: "invoice", glyph: "euro", category: "documents", marketplace: true },
     { dir: "webdav", glyph: "folder_shared", category: "documents", marketplace: true },
     { dir: "backup/server", glyph: "backup", category: "operations", marketplace: true },
 ];

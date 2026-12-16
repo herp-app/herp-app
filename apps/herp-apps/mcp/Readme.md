@@ -155,31 +155,31 @@ reference, and leaves a keyValue's key out), and so does each `populate` path. A
 more is refused when it runs.
 
 Example task (create it as an AI Task document on your instance — tasks are instance
-content, this generic app ships none; the examples below use the shipping app's
-entities):
+content, this generic app ships none; the examples below use the order of the
+ordermanagement app):
 
 ```
-label:         Search Parcels          (tool name: searchParcels)
-description:   Search parcels by free text, e.g. a receiver name or city. Returns
-               the receiver, the costs and the carrier.
-targetBundle:  Shipping
-targetEntity:  Parcel
-outputFields:  receiver, parcelCosts, carrier
-populate:      carrier
+label:         Search Orders           (tool name: searchOrders)
+description:   Search orders by free text, e.g. a customer name or a note. Returns
+               the order number, the status, the delivery date and the customer.
+targetBundle:  Ordermanagement
+targetEntity:  Order
+outputFields:  orderNumber, status, deliveryDate, customer
+populate:      customer
 kind:          Search — result limit 3
 ```
 
 A `list` example — exact instead of fuzzy:
 
 ```
-label:         List Carriers           (tool name: listCarriers)
-description:   List shipping carriers filtered exactly. Use this instead of the
-               search when the user names a carrier or asks for active ones.
-targetBundle:  Shipping
-targetEntity:  Shipping Carrier
-outputFields:  label, machineName, inUse
-kind:          List — filter fields machineName, inUse; result limit 10;
-               sort by label, ascending
+label:         List Orders             (tool name: listOrders)
+description:   List orders filtered exactly. Use this instead of the search when
+               the user names an order number or asks for the orders of a status.
+targetBundle:  Ordermanagement
+targetEntity:  Order
+outputFields:  orderNumber, status, deliveryDate, customer._label
+kind:          List — filter fields orderNumber, status; result limit 10;
+               sort by deliveryDate, ascending
 ```
 
 Filter values go to herp as text, and herp converts them to the field's type, so a model

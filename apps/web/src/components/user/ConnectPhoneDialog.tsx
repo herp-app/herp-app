@@ -1,4 +1,5 @@
-import type { IPairingStatus, IPairingTokenRequest, IPairingTokenResponse, ISchema, IValues } from "herp-types";
+import type { IPairingStatus, IPairingTokenRequest, IPairingTokenResponse } from "herp-core";
+import type { ISchema, IValues } from "herp-types";
 import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle } from "herp-ui";
 import type { FormActionRef } from "../forms/FormAction";
 import type { IFormOverrides } from "../forms/FormInterfaces";

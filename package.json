@@ -4,6 +4,9 @@
   "description": "The software solution to digitalize your company",
   "main": "index.js",
   "packageManager": "pnpm@10.14.0",
+  "engines": {
+    "node": "^24.21.0"
+  },
   "scripts": {
     "test": "turbo run test",
     "test:coverage": "turbo run test:coverage",
@@ -11,7 +14,7 @@
     "build": "turbo run build",
     "type-check": "turbo run type-check",
     "lint": "turbo run lint",
-    "lint:css": "stylelint --allow-empty-input \"packages/herp-ui/{src,gallery}/**/*.css\" \"apps/web/src/**/*.module.css\" \"apps/herp-apps/*/src/**/*.module.css\" \"packages/herp-widget/examples/**/*.css\""
+    "lint:css": "stylelint --allow-empty-input \"packages/herp-ui/{src,gallery}/**/*.css\" \"apps/web/src/**/*.module.css\" \"apps/herp-apps/*/src/**/*.module.css\" \"apps/herp-ee/*/src/**/*.module.css\" \"packages/herp-widget/examples/**/*.css\""
   },
   "repository": {
     "type": "git",

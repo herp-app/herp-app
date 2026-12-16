@@ -12,14 +12,15 @@ purpose — don't force one scheme onto both.
 | --- | --- | --- | --- | --- |
 | **herp core** | `apps/api` + `apps/web`, bundled into **one** image | Changesets → `package.json` (api & web in lockstep) → build injects into `manifest.yml` | operators / users, in-product | Docker image |
 | **SDK packages** | `packages/herp-connect`, `packages/herp-app` | Changesets, independent semver | integrators | npm / registry |
-| **Apps** | every folder under `apps/` with a `manifest.yml` (backup, webdav, shipping, …) | Changesets → `package.json` → `syncAppManifests.mjs` writes it into `manifest.yml` | operators, in the install/update review | Docker image per app |
+| **Apps** | every folder under `apps/` with a `manifest.yml` (backup, webdav, invoice, …) | Changesets → `package.json` → `syncAppManifests.mjs` writes it into `manifest.yml` | operators, in the install/update review | Docker image per app |
 
 An app is its own release unit: it carries its own version, its own `releases/<version>.md` and its
 own image, and it is released whenever it changes — independently of the core. What makes a folder
 one is the `manifest.yml` next to its `package.json`; nothing has to be registered anywhere.
 
-The internal packages `herp-types`, `herp-context`, `herp-expressions`, `herp-times` are **not** released on
-their own — they are `workspace:*` dependencies compiled into the core and the SDKs.
+The packages below the SDKs have no release of their own with notes. `herp-types`, `herp-expressions`
+and `herp-times` go to npm because the SDKs depend on them; `herp-core`, `herp-context` and `herp-mcp`
+stay private and are compiled into the core and the apps.
 
 ## Day-to-day: add a changeset with every PR
 
@@ -122,10 +123,73 @@ written — the per-line split only shapes the in-product notes.
    The running core reads its version from `manifest.yml`
    (`apps/api/src/system/coreUpdate/CoreIdentityService.ts`); `package.json` is only the dev fallback.
 
-5. **Ship.** Build the Docker image, tag it and push to `registry.his`, then deploy.
-   See [DEPLOY.md](DEPLOY.md) for the core's image + compose steps, and
-   [../apps/herp-apps/backup/DEPLOY.md](../apps/herp-apps/backup/DEPLOY.md) for what shipping an app
-   looks like — build, push, then add or update it through the herp UI.
+5. **Ship.** Push to `main`, the pipeline below builds the images and puts them on Docker Hub.
+   Instances then find the new versions by themselves. [DEPLOY.md](DEPLOY.md) shows how to build an
+   image by hand.
+
+## The pipeline on GitHub
+
+Steps 1 to 3 stay by hand — the notes and the version numbers are editorial work. What follows them
+is mechanical, and that is what the workflows in `.github/workflows` do.
+
+`scripts/releaseMatrix.mjs` is the whole decision: it reads every unit's version out of the tree and
+asks the registries which of them are already served. Docker Hub answers for the images, npm for the
+packages, and only what is missing gets built. No tags, no commit parsing, nothing remembered
+between runs — a push that is not a release finds nothing to do, a half-failed release can be
+started again, and you can always ask the same question locally:
+
+```bash
+node scripts/releaseMatrix.mjs images
+node scripts/releaseMatrix.mjs packages
+```
+
+The backup client is the one image that is neither the core nor an app. Its version stands in
+`apps/herp-apps/backup/client/package.json` and in `CLIENT_VERSION` in its `src/config.ts`, raise
+both together.
+
+Packages with `private: true` (`herp-core`, `herp-mcp`, `herp-context`) never go to npm, and the
+enterprise apps in `apps/herp-ee` are not looked at.
+
+| Workflow | When | What it does |
+| --- | --- | --- |
+| `release-images.yml` | push to `main`, or by hand | Gate, then per unit one amd64 and one arm64 job that push by digest, then one manifest list carrying `<version>` and `latest` |
+| `release-packages.yml` | by hand | Packs and publishes the packages npm does not have |
+| `release-vscode.yml` | by hand | Regenerates the schema dump, builds the `.vsix` and publishes it when `publish` is ticked |
+| `pull-request.yaml` | every pull request | Build, type-check, tests, lint, the generated-files check and the phone app |
+
+`main` only ever receives release commits, which is why the push is the signal. The architectures
+are built in separate jobs on purpose: both in one job runs two web builds at once and dies on
+memory, and the native arm64 runner costs nothing on a public repository. The tags appear only in
+the merge job, so a half-finished release never leaves `latest` pointing at one architecture.
+
+While the repository is private a push to `main` does nothing (the plan job checks it), so nothing
+eats the small included Actions allowance by accident.
+
+### Set up once
+
+**Docker Hub.** Two repository secrets: `DOCKERHUB_USERNAME` is the personal login of someone who may
+create repositories in the organisation `herpapp`, `DOCKERHUB_TOKEN` a personal access token of that
+account with read and write. New repositories of the organisation have to be public by default.
+
+**npm.** No token is stored, npm trusts the workflow file itself. That trust is a setting of a
+package, so the very first version of each package goes out by hand:
+
+```bash
+pnpm install --frozen-lockfile
+pnpm --filter herp-ui tokens
+pnpm turbo run build --filter='./packages/**'
+npm login
+pnpm -r --filter './packages/**' publish --access public --no-git-checks
+```
+
+Then, for every package on npmjs.com under Settings → Trusted publishing: organisation `herp-app`,
+repository `herp-app`, workflow `release-packages.yml`, and tick that `npm publish` is allowed. npm
+drops a new entry that is not used within two days, so do this right before the next release of the
+packages.
+
+**VS Code marketplace.** No token either. On marketplace.visualstudio.com/manage open the publisher
+`herp`, then Trusted Publishing → Create: owner `herp-app`, repository `herp-app`, workflow
+`release-vscode.yml`.
 
 ## Where the pieces live
 
@@ -140,6 +204,10 @@ written — the per-line split only shapes the in-product notes.
 | `apps/api/scripts/buildManifest.mjs` | writes `build/manifest.yml` from the template + `package.json` version; fails on api/web version drift |
 | `scripts/buildReleaseNotes.mjs` | assembles `<unit>/releases/<version>.md` from the tagged changesets, for the core and every app |
 | `scripts/syncAppManifests.mjs` | writes each app's bumped `package.json` version into its `manifest.yml` |
+| `scripts/releaseMatrix.mjs` | asks Docker Hub and npm which versions in the tree are not published yet, and hands the rest to the build |
+| `.github/workflows/release-images.yml` | the image half of a release: gate, per-architecture build, manifest list |
+| `.github/workflows/release-packages.yml` | the npm half of a release |
+| `.github/workflows/release-vscode.yml` | the vscode extension |
 | `apps/api/releases/<version>.md` | in-product release notes, audience-split, shipped in the image |
 | `apps/herp-apps/<app>/manifest.yml` | an app's version of record — what it registers under and what updates compare |
 | `apps/herp-apps/<app>/releases/<version>.md` | an app's release notes, shown in its install/update review |

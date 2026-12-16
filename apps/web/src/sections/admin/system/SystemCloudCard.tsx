@@ -1,10 +1,18 @@
 import type { ChipProps } from "@mui/material";
 import { Alert, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from "herp-ui";
 import type {
-    CloudConnectEntitlementState, CloudConnectTunnelReason, CloudConnectTunnelState, ICloudConnectClaimRequest,
-    ICloudConnectStatus, ICloudConnectTunnelRequest, ISchema, IValues,
+    CloudConnectEntitlementState,
+    CloudConnectTunnelReason,
+    CloudConnectTunnelState,
+    ICloudConnectClaimRequest,
+    ICloudConnectStatus,
+    ICloudConnectTunnelRequest,
+} from "herp-core";
+import type {
+    ISchema,
+    IValues,
 } from "herp-types";
-import type { ICloudFeatures } from "herp-types/cloud";
+import type { ICloudFeatures } from "herp-core/cloud";
 import type { ReactNode } from "react";
 import type { FormActionRef } from "../../../components/forms/FormAction";
 import type { ErrorResponse } from "../../../utils/queryErrorNotification";
@@ -26,7 +34,7 @@ import {
 import CloudOffIcon from "@mui/icons-material/CloudOff";
 import CloudSyncIcon from "@mui/icons-material/CloudSync";
 import LinkIcon from "@mui/icons-material/Link";
-import { CLOUD_CLAIM_LABEL_MAX_LENGTH } from "herp-types/cloud";
+import { CLOUD_CLAIM_LABEL_MAX_LENGTH } from "herp-core/cloud";
 import Config from "../../../Config";
 import ToggleableDate from "../../../components/dates/ToggleableDate";
 import Form from "../../../components/forms/Form";

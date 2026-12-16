@@ -15,14 +15,14 @@
         "build:widgets": "vite build -c vite.widgets.config.ts"
     },
     "author": "Johannes Hoffmann",
-    "license": "",
+    "license": "FSL-1.1-ALv2",
     "devDependencies": {
         "@jest/globals": "^30.4.1",
         "@types/html-to-text": "9.0.4",
         "@types/jest": "^30.0.0",
         "@types/mailparser": "3.9.0",
         "@types/markdown-it": "14.1.2",
-        "@types/node": "^24.1.0",
+        "@types/node": "^24.10.9",
         "@types/react": "^18.3.15",
         "@vitejs/plugin-react": "^5.0.4",
         "herp-ui": "workspace:*",

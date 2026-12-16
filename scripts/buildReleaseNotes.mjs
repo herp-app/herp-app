@@ -33,9 +33,13 @@ const changesetDir = Path.join(root, '.changeset');
 const CORE_PACKAGES = ['api', 'web'];
 const BUMP_RANK = { patch: 1, minor: 2, major: 3 };
 
-/** Never walked: build output, and the private repo mounted at `apps/services-internal`, which
- *  `pnpm-workspace.yaml` excludes for the same reason — it releases itself. */
-const SKIP = ['node_modules', 'build', 'dist', '.git', 'services-internal'];
+/** Never walked: build output, and islands. An island is a folder with a `pnpm-workspace.yaml` of
+ *  its own (its own lockfile, often its own repository), which the herp workspace excludes for the
+ *  same reason — it releases itself. */
+const SKIP = ['node_modules', 'build', 'dist', '.git'];
+
+/** Whether a folder is an island: it carries its own pnpm workspace. */
+const isIsland = (dir) => existsSync(Path.join(dir, 'pnpm-workspace.yaml'));
 
 function parseChangeset(text) {
     const m = text.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
@@ -91,6 +95,7 @@ function discoverApps(directory, depth = 0) {
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
         if (!entry.isDirectory() || SKIP.includes(entry.name)) continue;
         const dir = Path.join(directory, entry.name);
+        if (isIsland(dir)) continue;
         if (existsSync(Path.join(dir, 'package.json')) && existsSync(Path.join(dir, 'manifest.yml'))) {
             const name = JSON.parse(readFileSync(Path.join(dir, 'package.json'), 'utf8')).name;
             found.push({ label: name, packages: [name], dir });

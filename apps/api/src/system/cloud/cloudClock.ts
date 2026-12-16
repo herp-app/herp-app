@@ -1,4 +1,9 @@
-import { CLOUD_MAX_CLOCK_OFFSET_MS } from 'herp-types/cloud';
+import { CLOUD_MAX_CLOCK_OFFSET_MS } from 'herp-core/cloud';
+
+/**
+ * @file The corrected clock of Cloud Connect: the offset to each peer's time, so signed tokens fall
+ * into the window the peer accepts.
+ */
 
 /** Whose clock: cloud-api's (claim, disconnect, entitlement) or the relay's (tunnel handshake). */
 export type CloudClockSource = 'api' | 'relay';

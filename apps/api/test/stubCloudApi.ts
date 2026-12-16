@@ -3,7 +3,7 @@ import type { KeyObject } from 'node:crypto';
 import * as Http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import jwt from 'jsonwebtoken';
-import { CLOUD_API_ROUTES, CLOUD_ERROR_STATUS, CLOUD_JWT_ALGORITHM, CLOUD_TOKEN_TYPES, isCloudInstanceId } from 'herp-types/cloud';
+import { CLOUD_API_ROUTES, CLOUD_ERROR_STATUS, CLOUD_JWT_ALGORITHM, CLOUD_TOKEN_TYPES, isCloudInstanceId } from 'herp-core/cloud';
 import type {
     CloudErrorCode,
     CloudPublicJwk,
@@ -12,7 +12,7 @@ import type {
     ICloudErrorBody,
     ICloudFeatures,
     ICloudInstanceTokenClaims,
-} from 'herp-types/cloud';
+} from 'herp-core/cloud';
 import type { ICloudAnchor } from '../src/system/cloud/cloudAnchor.js';
 import { cloudJwkThumbprint, cloudPublicJwkOf } from '../src/system/cloud/cloudKeys.js';
 import { decodeJwt } from './cloudContract.js';

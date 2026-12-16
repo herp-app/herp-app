@@ -1,4 +1,4 @@
-import type { CloudConnectErrorCode, ICloudConnectErrorBody } from 'herp-types';
+import type { CloudConnectErrorCode, ICloudConnectErrorBody } from 'herp-core';
 import { CloudApiError } from './CloudApiClient.js';
 import { CloudIdentityError } from './CloudIdentityService.js';
 

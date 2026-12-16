@@ -1,7 +1,7 @@
 import type { IValues } from '../fields/BaseCollection.js';
 import type { IRole } from './Role.js';
 import type { IUser } from './User.js';
-import type { IPairingStatus } from 'herp-types';
+import type { IPairingStatus } from 'herp-core';
 import { DEFAULT_USER_ROLE_HID, DEFAULT_USER_ROLE_TITLE, hidHex, isHidHex, toHid, typeMemberOf } from 'herp-types';
 import MongoAdapter from '../../adapters/MongoAdapter.js';
 import ContentSchema from '../content/ContentSchema.js';

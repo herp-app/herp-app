@@ -31,7 +31,8 @@ import { validateAppMigrations } from './applyAppMigrations.js';
  * names what to add to its requires. The scope of the run says which units each unit may build on,
  * and whether the lines refuse the run (an install, an update) or are handed to `warn` (a
  * reconcile). What the other apps of the run deliver before it counts as a known target. A call
- * without a scope checks no unit. The real email, pdf and shipping migrations pass.
+ * without a scope checks no unit. The real email and pdf migrations pass. So do the migrations of a
+ * package that fills a field and renames it in a later version.
  */
 
 /** A tracking entity of the safety package, with a field of tracking: what only tracking delivers. */
@@ -401,24 +402,44 @@ describe('the units of the migrations an app ships', () => {
                 expect({ name, lines: await refusedLines(app.migrations, app.configurations, await realScope(app)) }).toEqual({ name, lines: [] });
             }
         });
+    });
 
-        it('lets the migrations of shipping through on an instance that still holds the field active of carriers', async () => {
+    // The vehicles of the fleet package had a field active. Version 1.1.0 fills it and 1.2.0
+    // renames it to inUse, the name the package delivers it under.
+    describe('in a package that fills a field and renames it in a later version', () => {
+        const FLEET_APP = 'App.6b211e09ac0f14031552adf9';
+        const FLEET = 'Bundle.6b211e09a871b52972c48035';
+        const VEHICLE = 'Entity.6b211e0af58508a5038884e7';
+        const IN_USE = 'Field__boolean.6b211e0ad3714c32b504d192';
+        const configurations: Array<ServiceConfiguration> = [
+            { _hid: FLEET, type: 'bundle', name: 'fleet', label: 'Fleet' },
+            { _hid: VEHICLE, type: 'entity', bundle: FLEET, name: 'vehicle', label: 'Vehicle', fields: { inUse: IN_USE } },
+            { _hid: IN_USE, type: 'field', fieldType: 'boolean', bundle: FLEET, name: 'inUse', label: 'In use', optional: false, defaultValue: true },
+        ];
+        const migrations: Array<IAppMigration> = [
+            {
+                bundle: 'fleet', version: '1.1.0', label: 'Backfill active on existing vehicles',
+                operations: [{ action: 'setDefault', params: { entity: 'vehicle', bundle: 'fleet', name: 'active', default: true } }],
+            },
+            {
+                bundle: 'fleet', version: '1.2.0', label: 'Rename the field active to inUse',
+                operations: [{ action: 'renameField', params: { entity: 'vehicle', bundle: 'fleet', entityHid: VEHICLE, from: 'active', to: 'inUse' } }],
+            },
+        ];
+
+        it('lets the migrations of the fleet package through on an instance that still holds the field active of vehicles', async () => {
             // An update from a version below 1.2.0 finds active, which the package delivers as
             // inUse under the same hid. A fresh instance lacks it, and its setDefault is refused
             // there by name, as the name check of a setDefault knows no later rename.
-            const shipping = realPackage('shipping');
-            const carrier = shipping.configurations.find((document) => document.type === 'entity' && document.name === 'shippingCarrier');
-            const inUse = shipping.configurations.find((document) => document.type === 'field' && document.name === 'inUse');
             await tree.seed({
-                'shipping/shipping.bundle.yml': yaml.dump({ _hid: shipping.bundle, type: 'bundle', name: 'shipping', label: 'Shipping' }),
-                'shipping/entities/shippingCarrier.entity.yml': yaml.dump({
-                    _hid: carrier?._hid, type: 'entity', bundle: shipping.bundle, name: 'shippingCarrier', label: 'Shipping Carrier', fields: { active: inUse?._hid },
-                }),
-                'shipping/fields/carrier/active.field.yml': yaml.dump({ _hid: inUse?._hid, type: 'field', fieldType: 'boolean', bundle: shipping.bundle, name: 'active', label: 'Active' }),
+                'fleet/fleet.bundle.yml': yaml.dump({ _hid: FLEET, type: 'bundle', name: 'fleet', label: 'Fleet' }),
+                'fleet/entities/vehicle.entity.yml': yaml.dump({ _hid: VEHICLE, type: 'entity', bundle: FLEET, name: 'vehicle', label: 'Vehicle', fields: { active: IN_USE } }),
+                'fleet/fields/vehicle/active.field.yml': yaml.dump({ _hid: IN_USE, type: 'field', fieldType: 'boolean', bundle: FLEET, name: 'active', label: 'Active' }),
             });
-            expect(shipping.migrations.map((migration) => migration.operations.map((operation) => operation.action))).toEqual([['setDefault'], ['renameField']]);
+            const plan = await planInContext({ configurations }, FLEET, 'update', undefined, otherApps({ runner: FLEET_APP, apps: [] }));
+            expect(migrations.map((migration) => migration.operations.map((operation) => operation.action))).toEqual([['setDefault'], ['renameField']]);
 
-            expect(await refusedLines(shipping.migrations, shipping.configurations, await realScope(shipping))).toEqual([]);
+            expect(await refusedLines(migrations, configurations, plan.scope)).toEqual([]);
         });
     });
 });

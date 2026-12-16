@@ -1,4 +1,4 @@
-import type { MobileTaskButton } from "herp-types/mobile";
+import type { MobileTaskButton } from "herp-core/mobile";
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { Keyboard, LayoutAnimation, Platform, StyleSheet, View, type KeyboardEvent, type LayoutChangeEvent, type ViewInstance } from "react-native";
 import { useLiquidGlass } from "../components/GlassSurface";

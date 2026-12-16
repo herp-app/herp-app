@@ -3,7 +3,7 @@ import type {
     LayoutSlotElementVariantKey,
 } from 'herp-types';
 import { slotElementVariantKey } from 'herp-types';
-import { containerSlotKey, containerSlotsOf, parseContainerSlotKey, resolvePlacementSlots } from 'herp-types/utils';
+import { containerSlotKey, containerSlotsOf, parseContainerSlotKey, resolvePlacementSlots } from 'herp-core';
 import type { IElementPlacerState, IPlacedElement } from './ElementPlacer';
 import { getHid } from '../../../../../utils/helper';
 import { getSlotElementKind, normalizeSlotElementRefs } from '../../../../../components/layout/elementUtils';

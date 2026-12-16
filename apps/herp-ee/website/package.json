@@ -1,0 +1,26 @@
+{
+  "name": "herp-app-website",
+  "version": "0.0.11",
+  "description": "Reads site and page entities from hERP and pushes them to herp-website-proxy.",
+  "type": "module",
+  "main": "build/index.js",
+  "private": true,
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node build/index.js"
+  },
+  "author": "Johannes Hoffmann",
+  "license": "SEE LICENSE IN ../LICENSE.md",
+  "devDependencies": {
+    "@types/node": "^24.10.9",
+    "tsx": "^4.20.6",
+    "typescript": "~5.9.2"
+  },
+  "dependencies": {
+    "herp-connect": "workspace:*",
+    "herp-app": "workspace:*",
+    "herp-types": "workspace:*",
+    "herp-website-blocks": "link:../../../../../herp-website/herp-website-blocks"
+  }
+}

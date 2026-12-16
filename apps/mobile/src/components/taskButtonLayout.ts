@@ -1,4 +1,4 @@
-import type { MobileTaskButton, MobileTaskButtonColor } from "herp-types/mobile";
+import type { MobileTaskButton, MobileTaskButtonColor } from "herp-core/mobile";
 import { textColorOn } from "../theme/colors";
 import { toVectorIconName } from "../theme/icons";
 

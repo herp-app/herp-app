@@ -1,8 +1,9 @@
 import type { FastifyInstance } from 'fastify';
 import Fastify from 'fastify';
-import type { CloudConnectEntitlementState, SystemLogVariant } from 'herp-types';
-import { CLOUD_TUNNEL_HOST, CLOUD_TUNNEL_LIMITS } from 'herp-types/cloud';
-import type { ICloudErrorBody, ICloudResponse } from 'herp-types/cloud';
+import type { CloudConnectEntitlementState } from 'herp-core';
+import type { SystemLogVariant } from 'herp-types';
+import { CLOUD_TUNNEL_HOST, CLOUD_TUNNEL_LIMITS } from 'herp-core/cloud';
+import type { ICloudErrorBody, ICloudResponse } from 'herp-core/cloud';
 import { ManualScheduler } from '../../../../test/manualScheduler.js';
 import CloudAuditLog from '../CloudAuditLog.js';
 import type { ICloudAuditEntry } from '../CloudAuditLog.js';

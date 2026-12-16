@@ -1,5 +1,5 @@
-import { CLOUD_METHODS, CLOUD_TRANSFER_REQUEST_HEADERS, isCloudTransferId } from 'herp-types/cloud';
-import type { ICloudTransferOpen } from 'herp-types/cloud';
+import { CLOUD_METHODS, CLOUD_TRANSFER_REQUEST_HEADERS, isCloudTransferId } from 'herp-core/cloud';
+import type { ICloudTransferOpen } from 'herp-core/cloud';
 import { isCloudMethod, isCloudVia, readCloudHeaders, readCloudTarget } from './envelopeParser.js';
 import { CloudTunnelError } from './tunnelErrors.js';
 

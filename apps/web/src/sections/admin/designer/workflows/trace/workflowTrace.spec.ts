@@ -6,6 +6,8 @@ import {
     formatDurationMs,
     hasUnresolvedLeftovers,
     iterationPathLabel,
+    JOB_STATUS_COLOR,
+    jobDurationMs,
     jobLeftovers,
     lastRunCanvasNodeId,
     runDurationMs,
@@ -188,5 +190,27 @@ describe("leftovers of a run that left records behind", () => {
         });
         expect(jobLeftovers({ nodeRuns: [], leftovers: { cause: "crashed", effects: [{ nodeId: "order" }] } }))
             .toEqual({ cause: "crashed", items: [{ nodeId: "order", message: "" }], omitted: 0 });
+    });
+});
+
+describe("a job in a run list", () => {
+    it("lasts from its start (or creation) to its end, and has no duration while it runs", () => {
+        expect(jobDurationMs({ createdAt: "2026-12-16T10:00:00.000Z", startedAt: "2026-12-16T10:00:02.000Z", endedAt: "2026-12-16T10:00:05.500Z" })).toBe(3500);
+        expect(jobDurationMs({ createdAt: "2026-12-16T10:00:00.000Z", endedAt: "2026-12-16T10:00:01.000Z" })).toBe(1000);
+        expect(jobDurationMs({ createdAt: "2026-12-16T10:00:00.000Z", startedAt: "2026-12-16T10:00:02.000Z" })).toBeUndefined();
+        expect(jobDurationMs({ createdAt: "not a date", endedAt: "2026-12-16T10:00:01.000Z" })).toBeUndefined();
+    });
+
+    it("shows its status in one colour per status: waiting amber, done green, failed and undone red", () => {
+        expect(JOB_STATUS_COLOR).toEqual({
+            pending: "default",
+            running: "info",
+            suspended: "warning",
+            compensating: "warning",
+            done: "success",
+            failed: "error",
+            cancelled: "default",
+            compensated: "error",
+        });
     });
 });

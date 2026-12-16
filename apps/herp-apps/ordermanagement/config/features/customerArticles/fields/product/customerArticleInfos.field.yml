@@ -23,7 +23,6 @@ reference:
   type: Content__ordermanagement__customerArticleInfo
   field: Field__reference.61f29df17afd9f0d7c938638
   fieldKey: product
-defaultDisplayWidget: FieldWidget.6b1babe58d88f075c9eaa72d
 
 ---
 _hid: FieldWidget.6a8ff8f76ab16fe69a746c22
@@ -35,22 +34,6 @@ label: Customer Article Info Widget
 forField: Field__multiple.6a8ff8f751f82b1842d273ad
 widgetType: FieldWidgetType.62bab7138aa7ae27d6c61e85
 configuration:
-  display: Display.6b1babe3ab71448c7147912d
-  itemDesign: card
   createForm: Form.6a8ff8f8ecfcb63954bd8846
   editForm: Form.6a8ff8f8ecfcb63954bd8846
   createDefaults: {}
-
----
-# On the product page: each customer article info as a card.
-_hid: FieldWidget.6b1babe58d88f075c9eaa72d
-type: fieldWidget
-bundle: Bundle.6179165c20b32aa362bfba11
-feature: Feature.6b12a077a7a6cc90c1e87e74
-name: productCustomerArticleInfoCardDisplay
-label: Customer Article Info Card
-forField: Field__referenceBackwards.6a8ff8f7693aa7b8c3181eea
-widgetType: FieldWidgetType.6a0000000000000000000083
-configuration:
-  displayLabel: disable
-  display: Display.6b1babe3ab71448c7147912d

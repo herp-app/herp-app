@@ -13,7 +13,7 @@ import type {
 /**
  * @file Designer-side view of the shared workflow wire types (herp-types) — the
  * descriptor payload of `GET /api/workflows/nodeTypes` and the job trace
- * records of REST (`/workflows/jobs`) and the live SharedDocument projection
+ * records of REST (`/workflows/jobs/:id`) and the live SharedDocument projection
  * (`/workflowJob/<jobId>`). Only designer-LOCAL extras live here (e.g. the
  * durable flags revalidation re-derives node errors from); the wire shapes
  * themselves have one source of truth.

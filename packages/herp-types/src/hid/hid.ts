@@ -3,7 +3,7 @@
  * as regexes. It builds a hid from a type and an id part and reads a hid string back (is it one,
  * its type, its id part, the type of a hid or a bare type name). It also builds and reads the parts
  * of a type, the family and the member around `TYPE_SEPARATOR`, and the field types. The file has
- * no imports, so every entry of herp-types (also `herp-types/mobile`) can load it.
+ * no imports, so every entry of herp-types (also `herp-types/slim`) can load it.
  */
 
 /**

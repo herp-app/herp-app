@@ -1,5 +1,5 @@
 import type { IFilter, IFilterFields } from "herp-types";
-import { FILTER_STARTS_WITH_OPERATOR, buildStartsWithRegex, parseStartsWithRegexPrefix } from "herp-types";
+import { FILTER_STARTS_WITH_OPERATOR, buildStartsWithRegex, parseStartsWithRegexPrefix } from "herp-core";
 import { hasExpressions } from "herp-expressions";
 import { createCondition, createGroup, isFilterCondition, isFilterGroup, type FilterCondition, type FilterGroup, type FilterNode } from "./types";
 

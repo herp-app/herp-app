@@ -1,6 +1,6 @@
 {
   "name": "herp-app-webdav",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "Serves herp content as a WebDAV filesystem: the folder tree is an app setting with its own editor widget, files are Assets.",
   "type": "module",
   "main": "build/index.js",
@@ -15,12 +15,12 @@
     "type-check": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.jest.json --noEmit && tsc -p tsconfig.widgets.json --noEmit"
   },
   "author": "Johannes Hoffmann",
-  "license": "",
+  "license": "FSL-1.1-ALv2",
   "devDependencies": {
     "@jest/globals": "^30.4.1",
     "@tanstack/react-query": "^4.41.0",
     "@types/jest": "^30.0.0",
-    "@types/node": "^24.1.0",
+    "@types/node": "^24.10.9",
     "@types/react": "^18.3.15",
     "@types/react-dom": "18.0.6",
     "@vitejs/plugin-react": "^5.0.4",

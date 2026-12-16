@@ -74,7 +74,7 @@ Built from the repository root — the app depends on the `herp-app` / `herp-con
 `herp-types` workspace packages, so the workspace is the build context:
 
 ```
-docker build -f apps/herp-apps/backup/server/Dockerfile -t registry.his/herp/backup:dev .
+docker build -f apps/herp-apps/backup/server/Dockerfile -t herpapp/backup:dev .
 ```
 
 The image's `WORKDIR` is `/repo/apps/herp-apps/backup/server`: that is where the core

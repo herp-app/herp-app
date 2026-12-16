@@ -1,18 +1,20 @@
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import type WebSocket from 'ws';
-import type { CloudConnectEntitlementState } from 'herp-types';
+import type { CloudConnectEntitlementState } from 'herp-core';
 import {
     CLOUD_TRANSFER_TIMING,
     CLOUD_TUNNEL_BYTE_BUDGETS,
     CLOUD_TUNNEL_HOST,
     CLOUD_TUNNEL_LIMITS,
-    cloudAppPrefixOf,
     cloudRequestTarget,
-    isCloudAppPrefix,
     isCloudTransferRoute,
     parseCloudBearer,
+} from 'herp-core/cloud';
+import {
+    cloudAppPrefixOf,
+    isCloudAppPrefix,
 } from 'herp-types/cloud';
-import type { CloudRequestHeader, CloudTransferOpenAnswer, CloudTransferRequestHeader, ICloudRequest, ICloudResponse, ICloudTransferOpen } from 'herp-types/cloud';
+import type { CloudRequestHeader, CloudTransferOpenAnswer, CloudTransferRequestHeader, ICloudRequest, ICloudResponse, ICloudTransferOpen } from 'herp-core/cloud';
 import CloudAuditLog from '../CloudAuditLog.js';
 import type { CloudAuditOutcome } from '../CloudAuditLog.js';
 import { systemCloudScheduler } from '../cloudScheduler.js';

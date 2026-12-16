@@ -3,6 +3,7 @@
   "displayName": "Herp Config Tools",
   "description": "Hover, go-to-definition, autocomplete and _hid generation for Herp YAML configurations",
   "version": "0.1.0",
+  "license": "FSL-1.1-ALv2",
   "private": true,
   "publisher": "herp",
   "engines": {

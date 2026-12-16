@@ -1,6 +1,11 @@
 import type { IField, ISchema } from "herp-types";
-import { sortedSchemaEntries } from "herp-types";
+import { sortedSchemaEntries } from "herp-core";
 import { nextOwnEntryOrder, reorderOwnEntries } from "./entryModel";
+
+/**
+ * @file Spec of the order of dynamic schema entries: rewriting it after a drop and the order of a
+ * new entry.
+ */
 
 /**
  * Locks the explicit-order contract of the schema manager: a drop rewrites

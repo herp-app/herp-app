@@ -1,0 +1,87 @@
+# What this is: the npm half of a release — the packages an app developer needs
+# (herp-app and everything it pulls in). It plans the same way the images do: npm itself is asked
+# which versions are already there, and only the rest is published.
+#
+# Started by hand. There is no npm token: npm trusts this workflow file of this repository (trusted
+# publishing), GitHub signs who is calling, and the packages carry a provenance signature once the
+# repository is public. Every package has to name this workflow as its trusted publisher on
+# npmjs.com first, docs/RELEASING.md has the steps. Renaming this file breaks that trust.
+#
+# `pnpm pack` rewrites the `workspace:*` ranges to real versions, which is what makes the separate
+# packages install cleanly for someone outside this repository.
+name: Release packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "Only these packages, comma separated (herp-app,herp-types). Empty means everything npm does not have."
+        required: false
+        type: string
+      dry_run:
+        description: "Only report what would be published"
+        required: false
+        default: true
+        type: boolean
+
+concurrency:
+  group: release-packages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: "24"
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      count: ${{ steps.plan.outputs.count }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - id: plan
+        run: node scripts/releaseMatrix.mjs packages --only "$ONLY" --github-output
+        env:
+          ONLY: ${{ inputs.only }}
+
+  publish:
+    needs: plan
+    if: needs.plan.outputs.count != '0' && inputs.dry_run != true
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # The proof of identity npm accepts instead of a token.
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          registry-url: "https://registry.npmjs.org"
+      - run: pnpm install --frozen-lockfile
+      # The packages are consumed from `lib`, so they have to be compiled before they go out. The
+      # token design (`tokens.css`) is generated, so herp-ui gets its own step.
+      - run: pnpm --filter herp-ui tokens
+      - run: pnpm turbo run build --filter='./packages/**'
+      # Exactly the planned packages. pnpm packs, because only it knows the workspace ranges, and npm
+      # publishes, because it speaks trusted publishing (from 11.5.1 on, Node 24 brings it).
+      - name: Publish what npm does not have
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/packed"
+          for name in $(jq -r '.[].name' <<< "$PLANNED"); do
+            pnpm --filter "$name" pack --pack-destination "$RUNNER_TEMP/packed"
+          done
+          for tarball in "$RUNNER_TEMP"/packed/*.tgz; do
+            npm publish "$tarball" --access public
+          done
+        env:
+          PLANNED: ${{ needs.plan.outputs.matrix }}

@@ -1,11 +1,12 @@
-import type { IField, ISchema, ScanCodeData, ScanCodeValue } from 'herp-types';
-import { SCAN_CODE_MAX_BYTES, buildScanTriggerCode, isScanTriggerKey } from 'herp-types';
+import type { IField, ISchema } from 'herp-types';
+import type { ScanCodeData, ScanCodeValue } from 'herp-core';
+import { SCAN_CODE_MAX_BYTES, buildScanTriggerCode, isScanTriggerKey } from 'herp-core';
 import { getHid } from '../../../../../utils/helper';
 
 /**
  * @file Pure core of the scan trigger's QR code builder: turns the payload values entered in the
  * builder's form into the flat payload of a herp scan code, writes the code text with the shared
- * herp-types `buildScanTriggerCode`, and decides whether the code may be downloaded (saved
+ * herp-core `buildScanTriggerCode`, and decides whether the code may be downloaded (saved
  * workflow, valid key, every required value present and encodable, no field errors, at most
  * SCAN_CODE_MAX_BYTES). Also names the download files.
  */

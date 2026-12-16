@@ -1,7 +1,12 @@
-import type { IWorkflow as IWorkflowBase, IWorkflowNode, IWorkflowEdge, IWorkflowConcurrency, Hid } from "herp-types";
+import type { IWorkflow as IWorkflowBase, IWorkflowNode, IWorkflowEdge, IWorkflowConcurrency, WorkflowPriority, Hid } from "herp-types";
 import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
 import BaseCollection from "../fields/BaseCollection.js";
 import WorkflowSchema from "./WorkflowSchema.js";
+
+/**
+ * @file A workflow configuration document: its graph (nodes, edges) and the settings its jobs run
+ * with (concurrency, priority, timeout, runAs, debug, …), read by the trigger service and the engine.
+ */
 
 /**
  * API-side workflow config: references are stored as hids. Mirrors the
@@ -61,6 +66,11 @@ export default class Workflow extends BaseCollection {
 
     public get concurrency(): IWorkflowConcurrency | undefined {
         return this.values.concurrency;
+    }
+
+    /** When the jobs run (see WorkflowPriority); absent = normal. */
+    public get priority(): WorkflowPriority {
+        return this.values.priority === "background" ? "background" : "normal";
     }
 
     /** Job timeout in seconds of active execution time. */

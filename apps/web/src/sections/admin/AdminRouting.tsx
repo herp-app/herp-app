@@ -29,6 +29,7 @@ import AssetsSection from "./assets/AssetsSection";
 import AssetTypesSection from "./assetTypes/AssetTypesSection";
 import AssetTypeForm from "./assetTypes/AssetTypeForm";
 import WorkflowsSection from "./WorkflowsSection";
+import WorkflowRunsSection from "./workflowRuns/WorkflowRunsSection";
 import AppManage from "./apps/manage/AppManage";
 import LogViewer from "./systemLogMessages/LogViewer";
 import VocabulariesSection from "./vocabularies/VocabulariesSection";
@@ -116,6 +117,8 @@ export default function AdminRouting (props: Props) {
             return <WorkflowDesigner />
         case "workflowAdd":
             return <WorkflowDesigner />
+        case "workflowRuns":
+            return <WorkflowRunsSection />
 
         case "systemLogMessages":
             return <LogViewer />
