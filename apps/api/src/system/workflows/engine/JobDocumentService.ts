@@ -32,6 +32,7 @@ export const PROJECTED_KEYS = [
     "bundle",
     "status",
     "concurrencyKey",
+    "priority",
     "context",
     "nodeRuns",
     "waitState",

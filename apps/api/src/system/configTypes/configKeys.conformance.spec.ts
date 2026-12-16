@@ -300,7 +300,7 @@ const FIELD_WIDGET_DOCUMENT: IValues = {
 
 const WORKFLOW_DOCUMENT: IValues = {
     _hid: fixtureHid('Workflow', 'workflow'), type: 'workflow', bundle: SYSTEM_BUNDLE, name: 'parcels', label: 'Parcels', description: 'Reminds of a parcel', icon: 'bolt', debug: true, disabled: true,
-    cancellable: true, concurrency: { policy: 'drop' }, timeout: 30, runAs: fixtureHid('Content__system__users', 'user'),
+    cancellable: true, concurrency: { policy: 'drop' }, priority: 'background', timeout: 30, runAs: fixtureHid('Content__system__users', 'user'),
     nodes: [{ id: 'start', nodeType: 'NodeTypeMeta.60bd8989fbb09614608860b6' }, { id: 'end', nodeType: 'NodeTypeMeta.60bebe3cbe2e9d6da93ce844' }, { id: 'done', nodeType: 'NodeTypeMeta.60bebe3cbe2e9d6da93ce844' }],
     edges: [{ from: 'start', to: 'end' }, { from: 'start', to: 'done' }],
 };
@@ -620,7 +620,7 @@ const RULE_QUIRKS: Record<string, Record<string, IRuleQuirk>> = {
     fieldWidget: { description: CLEARED_DESCRIPTION, deleted: LIVE_ON_CREATE },
     workflow: {
         description: clearedAs('workflowEmpty'), icon: clearedAs('workflowEmpty'), debug: clearedAs('workflowEmpty'), disabled: clearedAs('workflowEmpty'),
-        cancellable: clearedAs('workflowEmpty'), concurrency: clearedAs('workflowEmpty'), timeout: clearedAs('workflowEmpty'), runAs: clearedAs('workflowEmpty'),
+        cancellable: clearedAs('workflowEmpty'), concurrency: clearedAs('workflowEmpty'), priority: clearedAs('workflowEmpty'), timeout: clearedAs('workflowEmpty'), runAs: clearedAs('workflowEmpty'),
         nodes: clearedAs('workflowEmpty'), edges: clearedAs('workflowEmpty'),
         deleted: LIVE_ON_CREATE,
     },

@@ -1,4 +1,4 @@
-import type { IWorkflowNode, IWorkflowEdge, WorkflowConcurrencyPolicy } from "herp-types";
+import type { IWorkflowNode, IWorkflowEdge, WorkflowConcurrencyPolicy, WorkflowPriority } from "herp-types";
 import { isHidOfType } from "herp-types";
 import TestSetup from "../../../test/TestSetup.js";
 import { expectFeatureKeyField, minimalDocumentOf } from "../../../test/configTypes/featureKeyField.js";
@@ -8,7 +8,7 @@ import WorkflowSchema from "./WorkflowSchema.js";
 
 /**
  * @file Tests of WorkflowSchema. They build full and minimal workflow configs, refuse broken nodes,
- * edges and policies, and keep edge branches right when edges are reordered. A workflow of a bundle
+ * edges, policies and priorities, and keep edge branches right when edges are reordered. A workflow of a bundle
  * names the feature it belongs to in the key `feature`: the one check of the key
  * (test/configTypes/featureKeyField.ts) holds the schema to all it owes the key.
  */
@@ -95,6 +95,17 @@ describe("WorkflowSchema Tests", () => {
         const data = validWorkflow();
         data.concurrency!.policy = "sequentialish" as WorkflowConcurrencyPolicy;
         expect(() => schema.build(data)).toThrow();
+    });
+
+    it("builds the coalesce policy and the background priority, and the normal priority without one", () => {
+        const workflow = schema.build({ ...validWorkflow(), concurrency: { policy: "coalesce", key: "{{context(trigger:data/article)}}" }, priority: "background" });
+        expect(workflow.concurrency).toEqual({ policy: "coalesce", key: "{{context(trigger:data/article)}}" });
+        expect(workflow.priority).toBe("background");
+        expect(schema.build(validWorkflow()).priority).toBe("normal");
+    });
+
+    it("rejects an unknown priority", () => {
+        expect(() => schema.build({ ...validWorkflow(), priority: "urgent" as WorkflowPriority })).toThrow();
     });
 
     it("rejects a node without an id", () => {

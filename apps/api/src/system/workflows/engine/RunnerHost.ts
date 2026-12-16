@@ -7,17 +7,24 @@ import { logLeftovers } from "./jobLeftovers.js";
 import WorkflowTaskService from "../tasks/WorkflowTaskService.js";
 import SystemLogMessageService from "../../systemLogMessages/SystemLogMessageService.js";
 import { consoleError } from "../../utils/helper.js";
+import { runWithJobCause } from "../../utils/jobCause.js";
 
 /**
  * @file The embedded workflow runner: polls, claims and executes jobs with a heartbeat, wakes
  * due delays, reclaims stale claims and ends a crashed execution (failed, keeping its progress;
- * effects it had taken stay flagged as its leftovers and go to the system log).
+ * effects it had taken stay flagged as its leftovers and go to the system log). Normal jobs are
+ * claimed first; background jobs only while none waits, and never in the last slot, so mass work
+ * never holds up what people do. Each job runs as its own cause (jobCause.ts): its writes and
+ * signals start background runs when it runs in the background. A normal job waiting for an older
+ * background job of its key (queue, coalesce) lends it its priority.
  */
 
 const POLL_INTERVAL_MS = 5_000;
 const HEARTBEAT_INTERVAL_MS = 10_000;
 const STALE_CLAIM_MS = 60_000;
 const MAX_CONCURRENT_JOBS = 4;
+/** Background jobs never take the last slot: a normal job always finds one free. */
+const MAX_BACKGROUND_JOBS = MAX_CONCURRENT_JOBS - 1;
 
 /**
  * The embedded runner: claims jobs from the store and executes them. The
@@ -42,6 +49,8 @@ class RunnerHost {
     private readonly _instanceId = randomUUID();
     private _pollTimer?: NodeJS.Timeout;
     private _running = new Set<string>();
+    /** The running jobs of `_running` that run in the background. */
+    private _runningBackground = new Set<string>();
     private _draining = false;
     private _pokeRequested = false;
 
@@ -88,14 +97,20 @@ class RunnerHost {
                 await JobStore.getInstance().wakeDueDelays();
                 const deferred: string[] = [];
                 while (this._running.size < MAX_CONCURRENT_JOBS) {
-                    const job = await JobStore.getInstance().claimNext(this._instanceId, deferred);
+                    const job = await JobStore.getInstance().claimNext(this._instanceId, deferred, {
+                        background: this._runningBackground.size < MAX_BACKGROUND_JOBS,
+                    });
                     if (!job) { break; }
                     if (await this._deferForQueuePolicy(job)) {
                         deferred.push(job._id);
                         continue;
                     }
                     this._running.add(job._id);
-                    void this._executeClaimed(job).finally(() => this._running.delete(job._id));
+                    if (job.priority === "background") { this._runningBackground.add(job._id); }
+                    void this._executeClaimed(job).finally(() => {
+                        this._running.delete(job._id);
+                        this._runningBackground.delete(job._id);
+                    });
                 }
             } while (this._pokeRequested);
         } catch (e) {
@@ -130,18 +145,27 @@ class RunnerHost {
         }
     }
 
-    /** Queue (chained) policy: a claimed job yields while an OLDER sibling on
-     *  the same concurrency key is still active. Ties on createdAt break by
-     *  _id so two same-millisecond jobs cannot both defer to each other. */
+    /** Queue (chained) and coalesce policy: a claimed job yields while an
+     *  OLDER sibling on the same concurrency key is still active. Ties on
+     *  createdAt break by _id so two same-millisecond jobs cannot both defer
+     *  to each other. A normal job lends its priority to the older siblings
+     *  it waits for, so a background one cannot hold it up until the runner
+     *  is idle. */
     private async _deferForQueuePolicy(job: IWorkflowJobRecord): Promise<boolean> {
-        if (job.workflowSnapshot.concurrency?.policy !== "queue") { return false; }
+        const policy = job.workflowSnapshot.concurrency?.policy;
+        if (policy !== "queue" && policy !== "coalesce") { return false; }
         const siblings = await JobStore.getInstance().findActive(job.workflowHid, job.concurrencyKey);
-        const olderActive = siblings.some(s => s._id !== job._id && (
+        const older = siblings.filter(s => s._id !== job._id && (
             s.createdAt.getTime() < job.createdAt.getTime()
             || (s.createdAt.getTime() === job.createdAt.getTime() && s._id < job._id)
         ));
-        if (!olderActive) { return false; }
+        if (older.length === 0) { return false; }
         await JobStore.getInstance().release(job._id);
+        if (job.priority !== "background") {
+            for (const sibling of older) {
+                if (sibling.priority === "background") { await JobStore.getInstance().raisePriority(sibling._id); }
+            }
+        }
         return true;
     }
 
@@ -155,7 +179,11 @@ class RunnerHost {
         }, HEARTBEAT_INTERVAL_MS);
         heartbeat.unref?.();
         try {
-            await Engine.getInstance().executeJob(job, this._instanceId);
+            // The job is the cause of what it does: its writes and signals know it and its priority.
+            await runWithJobCause(
+                { job: job._id, background: job.priority === "background" },
+                () => Engine.getInstance().executeJob(job, this._instanceId),
+            );
         } catch (e) {
             consoleError(`RunnerHost: job ${job._id} crashed`, e);
             // Progress-preserving terminal write: the engine persisted after

@@ -7,6 +7,7 @@ import Workflow from "./Workflow.js";
 import FieldService from "../fields/FieldService.js";
 import FieldBoolean from "../fields/fields/FieldBoolean.js";
 import FieldNumber from "../fields/fields/FieldNumber.js";
+import FieldEnumeration from "../fields/fields/FieldEnumeration.js";
 import FieldString from "../fields/fields/FieldString.js";
 import FieldReference from "../fields/fields/FieldReference.js";
 import FieldDocument from "../fields/fields/FieldDocument.js";
@@ -16,7 +17,7 @@ import { FEATURE_KEY } from "herp-types";
 
 /**
  * @file The schema of workflow configuration documents: workflow settings (trigger policy,
- * runAs, debug, cancellable, timeout, …), the node list and the control-flow edges.
+ * priority, runAs, debug, cancellable, timeout, …), the node list and the control-flow edges.
  *
  * `feature` is the protected system field right after `bundle`. It names the feature of its bundle
  * the workflow belongs to, and a document of the core holds no such key. A load keeps the key, and
@@ -107,15 +108,36 @@ export default class WorkflowSchema extends Schema {
                     items: {
                         parallel: "Parallel",
                         queue: "Queue (chained)",
+                        coalesce: "Queue, join a waiting run",
                         cancelRunning: "Cancel running",
                         drop: "Drop new",
                     },
+                    description: "Queue, join a waiting run: like the queue, but a start joins a run of its key that the same trigger "
+                        + "started and that has not begun yet. That run keeps the data of the first start, so use it for workflows "
+                        + "that load what they work on",
                 },
                 key: {
                     type: "field", bundle: BUNDLE, fieldType: "string", name: "key", label: "Key",
                     description: "Expression resolving to a scope key (e.g. the triggering content); the policy applies per key",
                     optional: true,
                 },
+            },
+        }));
+
+        // Mass work in the background: the runner prefers normal jobs and keeps a slot free for them.
+        this.setField("priority", new FieldEnumeration({
+            type: "field",
+            bundle: BUNDLE,
+            fieldType: "enumeration",
+            name: "priority",
+            label: "Priority",
+            description: "Background runs wait while normal runs wait and never take the last runner slot. "
+                + "The runs they start and the workflows their writes trigger run in the background too, "
+                + "e.g. recalculating many records after a change",
+            optional: true,
+            items: {
+                normal: "Normal",
+                background: "Background",
             },
         }));
 

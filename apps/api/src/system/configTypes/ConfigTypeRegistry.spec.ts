@@ -731,7 +731,7 @@ describe('ConfigTypeRegistry', () => {
         const params = registry.toParams('workflow', values, 'safety');
         expect(params.runAs).toBe(`Content__system__users.${HEX}`);
         expect(params.nodes).toBe(nodes);
-        expect(Object.keys(params)).toEqual(['_hid', 'name', 'bundle', 'bundleHid', 'label', 'description', 'icon', 'debug', 'disabled', 'cancellable', 'concurrency', 'timeout', 'runAs', 'nodes', 'edges']);
+        expect(Object.keys(params)).toEqual(['_hid', 'name', 'bundle', 'bundleHid', 'label', 'description', 'icon', 'debug', 'disabled', 'cancellable', 'concurrency', 'priority', 'timeout', 'runAs', 'nodes', 'edges']);
         // Looked up in WorkflowConfigService's loaded workflows; its slot reloads through the service, not the step handed for it.
         const workflow = { _hid: `Workflow.${HEX}` } as unknown as ReturnType<WorkflowConfigService['getWorkflowById']>;
         const lookup = jest.spyOn(WorkflowConfigService.getInstance(), 'getWorkflowById').mockImplementation((hid) => (hid === `Workflow.${HEX}` ? workflow : undefined));

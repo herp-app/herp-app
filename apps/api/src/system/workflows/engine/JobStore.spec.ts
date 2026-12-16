@@ -1,6 +1,8 @@
 import { jest } from "@jest/globals";
+import type { WorkflowPriority } from "herp-types";
 import type { IWorkflow } from "../Workflow.js";
 import type { IJobContext, INodeRun } from "./types.js";
+import MongoAdapter from "../../../adapters/MongoAdapter.js";
 import TestSetup from "../../../../test/TestSetup.js";
 import SystemLogMessageService from "../../systemLogMessages/SystemLogMessageService.js";
 import NodeTypeService from "./NodeTypeService.js";
@@ -11,7 +13,8 @@ import JobStore from "./JobStore.js";
  * fenced compensation transition and terminal writes, suspend/resume delivery, cancellation, the
  * once-guard query (including the unresolved leftovers of an incomplete compensation, and of a
  * job cancelled while waiting or crashed while running after taking effect), their admin
- * resolution and retention.
+ * resolution and retention, and the priority of a job: normal jobs are claimed before background
+ * jobs, a runner without a free background slot leaves them waiting.
  */
 
 const emptyContext = (): IJobContext => ({ trigger: {}, nodes: {}, vars: {}, workflow: {} });
@@ -470,5 +473,51 @@ node "order": ${ORDER}`),
         const hid = workflowSnapshot("wfa")._hid.toString();
         expect((await JobStore.getInstance().findActive(hid)).length).toBe(2);
         expect((await JobStore.getInstance().findActive(hid, "Content.A")).length).toBe(1);
+    });
+
+    describe("priority", () => {
+        const createWithPriority = (name: string, priority: WorkflowPriority) =>
+            JobStore.getInstance().create({
+                workflow: workflowSnapshot(name), context: emptyContext(), triggerNodeRun: triggerRun(),
+                triggeredByHid: "u1", priority,
+            });
+
+        it("claims a waiting normal job before an older background job, the background job once no normal one waits", async () => {
+            const background = await createWithPriority("wfa", "background");
+            const normal = await createWithPriority("wfb", "normal");
+
+            expect(background.priority).toBe("background");
+            expect((await JobStore.getInstance().claimNext("runner-1"))?._id).toBe(normal._id);
+            expect((await JobStore.getInstance().claimNext("runner-1"))?._id).toBe(background._id);
+        });
+
+        it("leaves background jobs waiting for a runner without a free background slot", async () => {
+            const background = await createWithPriority("wfa", "background");
+
+            expect(await JobStore.getInstance().claimNext("runner-1", [], { background: false })).toBeUndefined();
+            expect((await JobStore.getInstance().getById(background._id))?.status).toBe("pending");
+        });
+
+        it("counts a job stored without a priority as normal", async () => {
+            const background = await createWithPriority("wfa", "background");
+            const legacy = await createJob("wfb");
+            await MongoAdapter.getInstance().getNativeDb().collection<{ _id: string }>("workflow__jobs")
+                .updateOne({ _id: legacy._id }, { $unset: { priority: "" } });
+
+            expect(legacy.priority).toBe("normal");
+            expect((await JobStore.getInstance().claimNext("runner-1", [], { background: false }))?._id).toBe(legacy._id);
+            expect((await JobStore.getInstance().getById(background._id))?.status).toBe("pending");
+        });
+
+        it("raises a waiting background job to normal, never one that runs", async () => {
+            const waiting = await createWithPriority("wfa", "background");
+            const running = await createWithPriority("wfb", "background");
+            await JobStore.getInstance().claimNext("runner-1", [waiting._id]);
+
+            expect(await JobStore.getInstance().raisePriority(waiting._id)).toBe(true);
+            expect(await JobStore.getInstance().raisePriority(running._id)).toBe(false);
+            expect((await JobStore.getInstance().getById(waiting._id))?.priority).toBe("normal");
+            expect((await JobStore.getInstance().getById(running._id))?.priority).toBe("background");
+        });
     });
 });

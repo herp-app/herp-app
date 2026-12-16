@@ -1,10 +1,10 @@
-import type { IWorkflowIterationStep, IWorkflowJobLeftovers, WorkflowJobLogLevel, WorkflowJobStatus, WorkflowNodeRunStatus } from "herp-types";
+import type { IWorkflowIterationStep, IWorkflowJobLeftovers, WorkflowJobLogLevel, WorkflowJobStatus, WorkflowNodeRunStatus, WorkflowPriority } from "herp-types";
 import type { IWorkflow } from "../Workflow.js";
 
 /**
- * @file Engine-internal job model: the persisted `workflow__jobs` record, its node runs (the
- * trace, incl. the loop iteration path of child runs), the layered job context, the wait state
- * of a suspended job and the leftovers of an incomplete compensation (or of a job cancelled or
+ * @file Engine-internal job model: the persisted `workflow__jobs` record (incl. its priority), its
+ * node runs (the trace, incl. the loop iteration path of child runs), the layered job context, the
+ * wait state of a suspended job and the leftovers of an incomplete compensation (or of a job cancelled or
  * crashed after taking effect). Size limits of what a job stores: jobStateSize.ts.
  */
 
@@ -102,6 +102,10 @@ export interface IWorkflowJobRecord {
     status: JobStatus;
     /** Resolved concurrency key (policy applies per key), if configured. */
     concurrencyKey?: string;
+    /** When the runner claims the job: background jobs only while no normal job waits, and never
+     *  in the last runner slot. Its workflow's priority, else background when a background job
+     *  caused it. Absent on jobs stored before priorities existed = normal. */
+    priority?: WorkflowPriority;
     context: IJobContext;
     nodeRuns: INodeRun[];
     waitState?: IWaitState;

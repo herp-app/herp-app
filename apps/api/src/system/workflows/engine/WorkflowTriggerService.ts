@@ -1,4 +1,4 @@
-import type { IWorkflowNode } from "herp-types";
+import type { IWorkflowNode, WorkflowPriority } from "herp-types";
 import { SCAN_CODE_MAX_BYTES, WORKFLOW_JOB_META_PATHS, WORKFLOW_NODE_TYPES, parseContentHid } from "herp-types";
 import type EventLog from "../../eventLogs/EventLog.js";
 import type User from "../../user/User.js";
@@ -33,6 +33,7 @@ import ContentResolver from "../../../resolvers/ContentResolver.js";
 import { hidOf } from "../../utils/helper.js";
 import { consoleError } from "../../utils/helper.js";
 import { stripSensitive } from "../../utils/sensitiveValues.js";
+import { currentJobCause } from "../../utils/jobCause.js";
 import DataError from "../../systemLogMessages/DataError.js";
 import NotFoundError from "../../systemLogMessages/NotFoundError.js";
 import ValidationError from "../../schemas/ValidationError.js";
@@ -47,8 +48,11 @@ import ValidationError from "../../schemas/ValidationError.js";
  * disabled workflow a DataError (409), an invalid scan payload a ValidationError (400), a
  * once-per-record start blocked by unresolved leftovers (records an earlier run left behind: its
  * undo failed, or it was cancelled or crashed after creating them) a DataError (409).
- * It only creates jobs under the workflow's concurrency policy; permissions are checked by
- * WorkflowResolver, execution belongs to the runners.
+ * It only creates jobs under the workflow's concurrency policy (coalesce: a start joins the
+ * waiting job of its key from the same trigger, user and tenant, and is answered with it) and gives each job its
+ * priority: background for a background workflow, and for the content events and signals of a
+ * background job (their cause), else normal. Permissions are checked by WorkflowResolver,
+ * execution belongs to the runners.
  */
 
 const CONTENT_TRIGGER_ID = WORKFLOW_NODE_TYPES.triggerContentEvent;
@@ -63,6 +67,24 @@ export interface IStartBySignalResult {
     dropped: Array<{ workflow: string; name: string }>;
     failed: Array<{ workflow: string; name: string; error: string }>;
 }
+/** How a job is created besides its trigger occurrence. */
+interface ICreateJobOptions {
+    /** Last gate before the insert (after the concurrency-policy decision
+     *  and the actor guard): claims external per-occurrence state, e.g.
+     *  the scheduled-query refire guard. false → skip the create. Runs
+     *  BEFORE store.create on purpose: a job lost to a crash in between
+     *  is accepted, a duplicate (reminder mail) is not. */
+    beforeCreate?: () => Promise<boolean>;
+    /** A background job caused the start (its write, its signal): the job runs in the background too. */
+    causedInBackground?: boolean;
+}
+
+/** A job that waits and has not begun: pending with nothing done but its trigger (a job the queue
+ *  released counts, one that woke up, was resumed or lost its runner midway does not). */
+function notBegun(job: IWorkflowJobRecord): boolean {
+    return job.status === "pending" && job.nodeRuns.length === 1 && !job.waitState && !job.resume;
+}
+
 const CRON_TRIGGER_ID = WORKFLOW_NODE_TYPES.triggerCron;
 const SCHEDULED_QUERY_TRIGGER_ID = WORKFLOW_NODE_TYPES.triggerScheduledQuery;
 
@@ -335,8 +357,9 @@ class WorkflowTriggerService {
                     // state even across instances. Only actual job creations
                     // count toward the fire limit — guarded records are
                     // skipped for free.
-                    const job = await this._createJob(workflow, node, occurrence, undefined,
-                        () => stateStore.tryMarkFired({ workflowHid, nodeId, contentHid, contentUpdatedAt }));
+                    const job = await this._createJob(workflow, node, occurrence, undefined, {
+                        beforeCreate: () => stateStore.tryMarkFired({ workflowHid, nodeId, contentHid, contentUpdatedAt }),
+                    });
                     if (job) { fired++; }
                     if (fired >= fireLimit) {
                         const remaining = result.length - (skip + index + 1);
@@ -388,6 +411,8 @@ class WorkflowTriggerService {
         const data = (event.values.payload?.data ?? {}) as Record<string, unknown>;
         // A write that asked to start no workflow (see IContentEvent.skipWorkflowTriggering).
         if (data.skipWorkflowTriggering === true) { return; }
+        // A write of a background job starts its workflows in the background too.
+        const causedInBackground = (data.cause as { background?: unknown } | undefined)?.background === true;
         const occurrence: IContentEventOccurrence = {
             action: event.values.action ?? "",
             bundle: bundleName,
@@ -406,7 +431,7 @@ class WorkflowTriggerService {
                 if (node.nodeType !== CONTENT_TRIGGER_ID) { continue; }
                 try {
                     if (!trigger.matches((node.config ?? {}) as IContentEventTriggerConfig, occurrence)) { continue; }
-                    await this._createJob(workflow, node, occurrence, occurrence.actor);
+                    await this._createJob(workflow, node, occurrence, occurrence.actor, { causedInBackground });
                 } catch (e) {
                     // One workflow's broken config (e.g. failing concurrency
                     // key expression) must not abort the fan-out for the rest.
@@ -482,7 +507,7 @@ class WorkflowTriggerService {
                 beforeCreate = () => this._onceGuardBlock(args.workflow, node, contentId).then(found => found === undefined);
             }
         }
-        return this._createJob(args.workflow, node, occurrence, args.userHid, beforeCreate);
+        return this._createJob(args.workflow, node, occurrence, args.userHid, { beforeCreate });
     }
 
     /**
@@ -532,6 +557,8 @@ class WorkflowTriggerService {
                 + "it is already part of this chain of workflows");
         }
 
+        // The runs a background job starts run in the background too.
+        const causedInBackground = currentJobCause()?.background === true;
         for (const { workflow, node } of listeners) {
             const occurrence: Record<string, unknown> = {
                 // Cloned: the runs of several listeners must never share one object.
@@ -544,7 +571,7 @@ class WorkflowTriggerService {
             };
             const entry = { workflow: workflow._hid.toString(), name: workflow.name };
             try {
-                const job = await this._createJob(workflow, node, occurrence, args.actorHid);
+                const job = await this._createJob(workflow, node, occurrence, args.actorHid, { causedInBackground });
                 if (job) {
                     result.started.push({ ...entry, job: job._id });
                 } else {
@@ -675,10 +702,10 @@ class WorkflowTriggerService {
         triggerNode: IWorkflowNode,
         occurrence: Record<string, unknown>,
         actorHid: string | undefined,
-        beforeCreate?: () => Promise<boolean>,
+        options: ICreateJobOptions = {},
     ): Promise<IWorkflowJobRecord | undefined> {
         const next = this._creationChain.then(() =>
-            this._createJobSerialized(workflow, triggerNode, occurrence, actorHid, beforeCreate));
+            this._createJobSerialized(workflow, triggerNode, occurrence, actorHid, options));
         // Keep the chain alive on failures; the caller still sees the error.
         this._creationChain = next.catch(() => undefined);
         return next;
@@ -689,15 +716,14 @@ class WorkflowTriggerService {
         triggerNode: IWorkflowNode,
         occurrence: Record<string, unknown>,
         actorHid: string | undefined,
-        /** Last gate before the insert (after the concurrency-policy decision
-         *  and the actor guard): claims external per-occurrence state, e.g.
-         *  the scheduled-query refire guard. false → skip the create. Runs
-         *  BEFORE store.create on purpose: a job lost to a crash in between
-         *  is accepted, a duplicate (reminder mail) is not. */
-        beforeCreate?: () => Promise<boolean>,
+        options: ICreateJobOptions,
     ): Promise<IWorkflowJobRecord | undefined> {
+        const { beforeCreate } = options;
         const store = JobStore.getInstance();
         const concurrencyKey = this._resolveConcurrencyKey(workflow, occurrence);
+        const priority: WorkflowPriority = workflow.priority === "background" || options.causedInBackground ? "background" : "normal";
+        /** coalesce: the waiting job of the key this start joins instead of creating one. */
+        let joined: IWorkflowJobRecord | undefined;
 
         // Concurrency policy: parallel is the default and needs no check.
         // The others are decided against the active siblings on the same key.
@@ -705,6 +731,15 @@ class WorkflowTriggerService {
         if (policy !== "parallel") {
             const active = await store.findActive(String(workflow._hid), concurrencyKey);
             if (policy === "drop" && active.length > 0) { return undefined; }
+            if (policy === "coalesce") {
+                // Only a run this start would equal: the same trigger, the same user it runs as, the same tenant.
+                const runsAs = workflow.runAs ? String(workflow.runAs) : actorHid;
+                joined = active.find(sibling => notBegun(sibling)
+                    && sibling.nodeRuns[0]?.nodeId === triggerNode.id
+                    && (sibling.runAsHid ?? sibling.triggeredByHid) === runsAs
+                    // A stored job holds null where the start holds nothing.
+                    && (sibling.context.trigger.tenant ?? null) === (occurrence.tenant ?? null));
+            }
             if (policy === "cancelRunning") {
                 for (const sibling of active) {
                     if (!(await store.requestCancel(sibling._id))) { continue; }
@@ -715,8 +750,8 @@ class WorkflowTriggerService {
                     }
                 }
             }
-            // queue: create as pending; the runner defers it while an older
-            // sibling is active (checked at claim time).
+            // queue, coalesce: create as pending; the runner defers it while an
+            // older sibling is active (checked at claim time).
         }
 
         const runAsHid = workflow.runAs;
@@ -727,6 +762,15 @@ class WorkflowTriggerService {
         }
 
         if (beforeCreate && !(await beforeCreate())) { return undefined; }
+
+        if (joined) {
+            // A normal start does not wait for the runner to be idle.
+            if (priority === "normal" && joined.priority === "background" && await store.raisePriority(joined._id)) {
+                RunnerHost.getInstance().poke();
+                return { ...joined, priority: "normal" };
+            }
+            return joined;
+        }
 
         const now = new Date();
         const context: IJobContext = {
@@ -763,6 +807,7 @@ class WorkflowTriggerService {
             concurrencyKey,
             runAsHid: runAsHid ? String(runAsHid) : undefined,
             triggeredByHid,
+            priority,
         });
         // Live-view side channel (fire-and-forget, publish never throws):
         // in practice a no-op — nobody can observe a job before its id exists.

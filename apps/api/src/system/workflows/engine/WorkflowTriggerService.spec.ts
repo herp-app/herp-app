@@ -9,11 +9,15 @@ import NodeTypeService from "./NodeTypeService.js";
 import JobStore from "./JobStore.js";
 import WorkflowResolver from "../../../resolvers/WorkflowResolver.js";
 import type { IUser } from "herp-types";
+import type { IJobCause } from "../../utils/jobCause.js";
+import { runWithJobCause } from "../../utils/jobCause.js";
 
 /**
  * @file Specs of WorkflowTriggerService: content events start the jobs of matching content triggers
- * (not for a write that asked for no workflow triggers), the concurrency policies, disabled
- * workflows and the manual starts with their permission gates.
+ * (not for a write that asked for no workflow triggers), the concurrency policies (coalesce: a
+ * start joins the waiting run of its key from the same trigger), the priority of a job (from its
+ * workflow, or inherited from the background job that caused it), disabled workflows and the
+ * manual starts with their permission gates.
  */
 
 const ACTOR = "Content__system__users.60225da27a5b7d4bff0bf776";
@@ -67,17 +71,20 @@ describe("WorkflowTriggerService (content events → jobs)", () => {
         } as unknown as IWorkflow, "test");
     }
 
-    function emitContentCreate(entity: string, contentHid: string) {
+    /** A content create, optionally written by a running job (its cause). */
+    function emitContentCreate(entity: string, contentHid: string, cause?: IJobCause) {
         EventLogService.getInstance().emit({
             source: ["content", "trg", entity, contentHid],
             action: "create",
             name: "content:create",
             payload: {
                 content: contentHid,
-                data: { after: { _hid: contentHid, amount: 5 }, actor: ACTOR },
+                data: { after: { _hid: contentHid, amount: 5 }, actor: ACTOR, ...(cause ? { cause } : {}) },
             },
         });
     }
+
+    const jobsOf = (workflow: Workflow) => JobStore.getInstance().list({ workflowHid: workflow._hid.toString() });
 
     it("creates a job for a matching content event, seeded with the occurrence", async () => {
         const workflow = await createWorkflow({});
@@ -271,5 +278,120 @@ describe("WorkflowTriggerService (content events → jobs)", () => {
         expect(job?.context.trigger.data).toEqual({ amount: 3 });
         expect(job?.runAsHid).toBeUndefined();
         expect(job?.triggeredByHid).toBe(ACTOR);
+    });
+
+    describe("priority", () => {
+        it("starts background jobs for a background workflow, normal ones for any other", async () => {
+            const background = await createWorkflow({ priority: "background" });
+            const normal = await createWorkflow({});
+            emitContentCreate("orders", "Content__trg__orders.30");
+            await settle();
+
+            expect((await jobsOf(background)).map((job) => job.priority)).toEqual(["background"]);
+            expect((await jobsOf(normal)).map((job) => job.priority)).toEqual(["normal"]);
+        });
+
+        it("starts background jobs for the writes of a background job, normal ones for the writes of a normal job", async () => {
+            const workflow = await createWorkflow({});
+            emitContentCreate("orders", "Content__trg__orders.31", { job: "WorkflowJob.6b2200000000000000000001", background: true });
+            emitContentCreate("orders", "Content__trg__orders.32", { job: "WorkflowJob.6b2200000000000000000002", background: false });
+            await settle();
+
+            const priorities = Object.fromEntries((await jobsOf(workflow)).map((job) => [job.context.trigger.contentHid, job.priority]));
+            expect(priorities).toEqual({ "Content__trg__orders.31": "background", "Content__trg__orders.32": "normal" });
+        });
+
+        it("starts background runs for the signals of a background job, normal ones for the signals of a normal job", async () => {
+            const workflow = await createWorkflow({
+                nodes: [{ id: "s1", nodeType: "workflow/trigger/startedByWorkflow", config: { signal: "recalculate" } }],
+                edges: [],
+            });
+            const send = (cause: IJobCause) => runWithJobCause(cause, () => WorkflowTriggerService.getInstance().startBySignal({
+                signal: "recalculate", data: {}, actorHid: ACTOR,
+                caller: { workflow: "Workflow.6b2200000000000000000a01", job: cause.job, chain: [] },
+            }));
+
+            const fromBackground = await send({ job: "WorkflowJob.6b2200000000000000000003", background: true });
+            const fromNormal = await send({ job: "WorkflowJob.6b2200000000000000000004", background: false });
+
+            expect((await JobStore.getInstance().getById(fromBackground.started[0].job))?.priority).toBe("background");
+            expect((await JobStore.getInstance().getById(fromNormal.started[0].job))?.priority).toBe("normal");
+            expect(await jobsOf(workflow)).toHaveLength(2);
+        });
+    });
+
+    describe("coalesce policy", () => {
+        it("joins a start to the waiting run of its key, and starts a run for another key", async () => {
+            const workflow = await createWorkflow({
+                concurrency: { policy: "coalesce", key: "{{context(trigger:contentHid)}}" },
+            });
+            emitContentCreate("orders", "Content__trg__orders.40");
+            emitContentCreate("orders", "Content__trg__orders.40");
+            emitContentCreate("orders", "Content__trg__orders.41");
+            await settle();
+
+            expect((await jobsOf(workflow)).map((job) => job.concurrencyKey).sort())
+                .toEqual(["Content__trg__orders.40", "Content__trg__orders.41"]);
+        });
+
+        it("answers a joined start with the waiting run", async () => {
+            const workflow = await createWorkflow({
+                concurrency: { policy: "coalesce", key: "fixed" },
+                nodes: [{ id: "m1", nodeType: "workflow/trigger/manual" }],
+                edges: [],
+            });
+            const first = await WorkflowTriggerService.getInstance().triggerManually({ workflow, userHid: ACTOR });
+            const second = await WorkflowTriggerService.getInstance().triggerManually({ workflow, userHid: ACTOR });
+
+            expect(second?._id).toBe(first?._id);
+            expect(await jobsOf(workflow)).toHaveLength(1);
+        });
+
+        it("joins only a waiting run of the same user and tenant", async () => {
+            const workflow = await createWorkflow({
+                concurrency: { policy: "coalesce", key: "fixed" },
+                nodes: [{ id: "m1", nodeType: "workflow/trigger/manual" }],
+                edges: [],
+            });
+            const service = WorkflowTriggerService.getInstance();
+            const first = await service.triggerManually({ workflow, userHid: ACTOR });
+            const otherUser = await service.triggerManually({ workflow, userHid: "Content__system__users.60225da27a5b7d4bff0bf777" });
+            const otherTenant = await service.triggerManually({ workflow, userHid: ACTOR, tenant: "Tenant.6b17f0a1c0ffee0000000001" });
+
+            expect(new Set([first?._id, otherUser?._id, otherTenant?._id]).size).toBe(3);
+            expect(await jobsOf(workflow)).toHaveLength(3);
+        });
+
+        it("lends a normal start's priority to the waiting background run it joins", async () => {
+            const workflow = await createWorkflow({
+                concurrency: { policy: "coalesce", key: "{{context(trigger:contentHid)}}" },
+            });
+            emitContentCreate("orders", "Content__trg__orders.42", { job: "WorkflowJob.6b2200000000000000000005", background: true });
+            await settle();
+            emitContentCreate("orders", "Content__trg__orders.42");
+            await settle();
+
+            expect((await jobsOf(workflow)).map((job) => job.priority)).toEqual(["normal"]);
+        });
+
+        it("queues a start behind a run that already started, and beside a waiting run of another trigger", async () => {
+            const workflow = await createWorkflow({
+                concurrency: { policy: "coalesce", key: "fixed" },
+                nodes: [
+                    { id: "m1", nodeType: "workflow/trigger/manual", config: { key: "one" } },
+                    { id: "m2", nodeType: "workflow/trigger/manual", config: { key: "two" } },
+                ],
+                edges: [],
+            });
+            const service = WorkflowTriggerService.getInstance();
+            const first = await service.triggerManually({ workflow, userHid: ACTOR, triggerKey: "one" });
+            const other = await service.triggerManually({ workflow, userHid: ACTOR, triggerKey: "two" });
+            expect(other?._id).not.toBe(first?._id);
+
+            expect((await JobStore.getInstance().claimNext("runner-1"))?._id).toBe(first?._id);
+            const again = await service.triggerManually({ workflow, userHid: ACTOR, triggerKey: "one" });
+            expect(again?._id).not.toBe(first?._id);
+            expect(await jobsOf(workflow)).toHaveLength(3);
+        });
     });
 });

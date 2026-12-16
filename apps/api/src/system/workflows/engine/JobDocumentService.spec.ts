@@ -150,6 +150,7 @@ describe("jobProjection", () => {
         const document = projectJobDocument(jobRecord({
             debug: true,
             concurrencyKey: "k1",
+            priority: "background",
             runAsHid: "Content__system__users.60225da27a5b7d4bff0bf776",
             triggeredByHid: "Content__system__users.60225da27a5b7d4bff0bf776",
             timeoutSeconds: 60,

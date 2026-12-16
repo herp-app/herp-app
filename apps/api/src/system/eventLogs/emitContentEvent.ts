@@ -2,13 +2,15 @@ import { hidType } from "herp-types";
 import EventLogService from "./EventLogService.js";
 import SchemaService from "../schemas/SchemaService.js";
 import { changedSensitivePaths, stripSensitive } from "../utils/sensitiveValues.js";
+import { currentJobCause } from "../utils/jobCause.js";
 import type { IValues } from "../fields/BaseCollection.js";
 import type SchemaBase from "../schemas/SchemaBase.js";
 
 /**
  * @file The one emitter of the content bus: the change event of a content write, without the values
  * of sensitive fields, carrying what its consumers read (versions, workflow triggers, sockets,
- * search), including the write's requests to record no version or start no workflow.
+ * search), including the write's requests to record no version or start no workflow, and the
+ * workflow job that made the write (its cause, see jobCause.ts).
  */
 
 /** The three generic content-change actions the content bus knows. */
@@ -57,6 +59,10 @@ export interface IContentEvent {
  * record's own sensitive paths whose value the write changed — names only,
  * never a value; the key is absent when there are none.
  *
+ * A write made while a workflow job runs carries that job and its priority as
+ * `payload.data.cause`: the workflows it triggers run in the background when
+ * the job does.
+ *
  * Every write path that bypasses ContentResolver (system-layer writes like
  * comments or vocabulary terms) must emit through this helper so its writes
  * look exactly like resolver-side ones on the bus.
@@ -66,6 +72,7 @@ export function emitContentEvent(event: IContentEvent): void {
     const redactedPaths = changedSensitivePaths(schema, event.before, event.after);
     const before = event.before !== undefined ? stripSensitive(schema, event.before) : undefined;
     const after = stripSensitive(schema, event.after);
+    const cause = currentJobCause();
 
     EventLogService.getInstance().emit({
         source: ["content", event.bundle, event.entity, event.hid],
@@ -81,6 +88,7 @@ export function emitContentEvent(event: IContentEvent): void {
                 ...(event.skipVersion ? { skipVersion: true } : {}),
                 ...(event.skipWorkflowTriggering ? { skipWorkflowTriggering: true } : {}),
                 ...(redactedPaths.length > 0 ? { redactedPaths } : {}),
+                ...(cause ? { cause: { job: cause.job, background: cause.background } } : {}),
             },
         },
     });

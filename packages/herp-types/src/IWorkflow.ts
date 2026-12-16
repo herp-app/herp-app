@@ -18,10 +18,26 @@ import type { IWorkflowTaskFileIntake } from "./utils/workflowTaskCapture.js";
  * concurrency key when one is configured, else workflow-wide):
  *   - parallel:      unlimited concurrent jobs (default)
  *   - queue:         new jobs wait until the running one finishes (chained)
+ *   - coalesce:      like queue, but a start joins a job of its key that the
+ *                    same trigger started and that has not begun yet; that job
+ *                    keeps the trigger data of the first start, so it suits
+ *                    workflows that load what they work on (e.g. recalculating
+ *                    the record the key names)
  *   - cancelRunning: a new job cancels the currently running one
  *   - drop:          new triggers are discarded while a job runs or waits
  */
-export type WorkflowConcurrencyPolicy = 'parallel' | 'queue' | 'cancelRunning' | 'drop';
+export type WorkflowConcurrencyPolicy = 'parallel' | 'queue' | 'coalesce' | 'cancelRunning' | 'drop';
+
+/**
+ * When the jobs of a workflow run:
+ *   - normal:     as soon as a runner slot is free (default)
+ *   - background: only while no normal job waits, and never in the last
+ *                 runner slot. The runs a background job starts and the
+ *                 workflows its writes trigger run in the background too, so
+ *                 mass work (recalculating many records after a change)
+ *                 never holds up what people do.
+ */
+export type WorkflowPriority = 'normal' | 'background';
 
 export interface IWorkflowConcurrency {
     policy: WorkflowConcurrencyPolicy;
@@ -122,6 +138,8 @@ export interface IWorkflow extends IValues {
      *  run. Read when a task is created, so a change applies to new tasks only. */
     cancellable?: boolean;
     concurrency?: IWorkflowConcurrency;
+    /** When the jobs run; absent = normal (see WorkflowPriority). */
+    priority?: WorkflowPriority;
     /** Job timeout in seconds of active execution time (suspended/waiting time
      *  is excluded). */
     timeout?: number;
@@ -379,6 +397,8 @@ export interface IWorkflowJobWire {
     workflowName: string;
     bundle: string;
     status: WorkflowJobStatus;
+    /** When the runner claims the job; absent on jobs stored before priorities existed = normal. */
+    priority?: WorkflowPriority;
     nodeRuns: IWorkflowNodeRunWire[];
     debug: boolean;
     error?: string;
