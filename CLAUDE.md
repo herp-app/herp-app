@@ -58,7 +58,7 @@ paths:
 
 # herp-ui Development Rules
 
-- herp-ui is herp's own component kit, replacing MUI. packages/herp-ui/README.md has the conventions, component checklist and status table; packages/herp-ui/HANDOVER.md has the scope, the sweep and the open issues. Read them before larger changes.
+- herp-ui is herp's own component kit, replacing MUI. packages/herp-ui/README.md has the conventions, component checklist and status table. Read it before larger changes.
 - Behaviour (focus, keyboard, ARIA, popups, positioning) comes only from Base UI (`@base-ui/react`) or, for date/time and tree, React Aria Components. Never hand-build interactive behaviour, and never re-export Base UI / React Aria components, parts or types: consumers only see herp-ui's own props. Base UI docs: node_modules/@base-ui/react/docs/react/.
 - herp-ui never imports MUI (`@mui/*`) or Emotion (`@emotion/*`): no `sx`, no `InputProps`, no ThemeProvider or theme context.
 - A component is `src/components/<Name>/<Name>.tsx` + `<Name>.module.css`, written with `React.forwardRef` + `displayName` (React 18). It has its own small typed `<Name>Props`: native attributes via `Omit<…>`, string-union variants, boolean states, `className` on the root for layout only, and no outer margin on the root. Keep the names yml uses (typography variants, wrapper variants, badge colour keys).
