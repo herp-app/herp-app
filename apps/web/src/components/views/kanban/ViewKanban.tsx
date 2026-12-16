@@ -7,11 +7,11 @@ import { viewSelectedAtom, viewSelectionAtom, viewSettingsAtom, clearViewSelecti
 import ViewKanbanBoard from "./ViewKanbanBoard";
 import ViewKanbanSidebar from "./ViewKanbanSidebar";
 import ViewKanbanRailStrip from "./ViewKanbanRailStrip";
-import { Box } from "@mui/material";
 import { useMemo, useState } from "react";
 import ViewKanbanSort from "./ViewKanbanSort";
 import { getKanbanOrderFieldName } from "./ViewKanbanUtils";
-import { isOfType } from "../../../utils/helper";
+import { getHid, isOfType } from "../../../utils/helper";
+import { useIsTabPageView } from "../viewRecordBinding";
 import { ViewKanbanSettings } from "./ViewKanbanSettings";
 import ViewPagination from "./../ViewPagination";
 import targetStyles from "../../../ui/section/PageAreaTargets.module.css";
@@ -23,7 +23,9 @@ import styles from "./ViewKanban.module.css";
  * card chosen it shows that record, the form as its first section ("Edit") and then the sections of
  * the form layout's own rail (e.g. the activity), in the state the person left the rail in. Without
  * a chosen card (and in selection mode) the rail stays as its strip, as on a form or a display. A
- * view without `editForm` has no rail.
+ * view without `editForm` has no rail. As the page of a tab the board fills the page and its columns
+ * may scroll one by one. Embedded in a dashboard or a display it grows with its cards, because
+ * nothing gives it a height there.
  */
 
 type Props = {
@@ -54,7 +56,9 @@ function ViewKanbanView(props: {kanban: IViewKanban, view: IView, disableActions
     // selection is a set of checked cards, not "the card being edited".
     const open = selected.length === 1 && !selectionMode ? true : false;
     const clearSelection = useSetAtom(clearViewSelectionAtom);
-    const scrollColumnsSeparately = settings && isOfType<IViewKanbanSettings>(settings, "type", "kanbanSettings") && settings.scrollColumnsSeparately !== undefined ? settings.scrollColumnsSeparately : true;
+    const fill = useIsTabPageView(getHid(view._hid));
+    // Columns can only scroll one by one in a board with a height, so an embedded board never does.
+    const scrollColumnsSeparately = fill && (settings && isOfType<IViewKanbanSettings>(settings, "type", "kanbanSettings") && settings.scrollColumnsSeparately !== undefined ? settings.scrollColumnsSeparately : true);
     const editForm = kanban.editForm;
     const contentId = selected.length === 1 ? selected[0] : undefined;
 
@@ -80,7 +84,7 @@ function ViewKanbanView(props: {kanban: IViewKanban, view: IView, disableActions
             {!disableSorting && <ViewKanbanSort orderFieldKey={orderFieldKey} />}
             <ViewKanbanSettings />
             {showSelectionToggle && <ViewSelectionToggle />}
-            <Box flex={1} />
+            <div className={styles.spacer} />
             {!disablePagination && <ViewPagination />}
         </>
     ) : null;
@@ -92,22 +96,23 @@ function ViewKanbanView(props: {kanban: IViewKanban, view: IView, disableActions
     // The place of the rail right of the board; the rail renders itself into it.
     const [railPlace, setRailPlace] = useState<HTMLDivElement | null>(null);
 
-    return <div className={styles.root}>
+    return <div className={styles.root} data-layout={fill ? "fill" : "flow"}>
         <div className={styles.board}>
-            <Box>
+            <div>
                 <ViewSelectionBar />
                 {showFilterBar && <ViewFilter
                     filterSchema={view.filterSchema!}
                     disableFilter={disableFilter || !view.filterSchema}
                     filterAddons={filterAddons}
                 />}
-            </Box>
+            </div>
 
             <div className={styles.boardBody}>
                 <ViewKanbanBoard
                     kanban={kanban}
                     scrollColumnsSeparately={scrollColumnsSeparately}
                     orderFieldKey={orderFieldKey}
+                    fill={fill}
                 />
             </div>
         </div>

@@ -1,7 +1,6 @@
 import type { IValues, IViewCardList, IViewProps } from "herp-types";
-import { Text } from "herp-ui";
+import { Skeleton, Text } from "herp-ui";
 import type { ReactNode } from "react";
-import { Box, Skeleton } from "@mui/material";
 import { useAtomValue } from "jotai";
 import Display from "../../displays/Display";
 import T from "../../translation/Translation";
@@ -13,9 +12,11 @@ import ViewCardListCard from "./ViewCardListCard";
 import useTabNavigate from "../../../app/tabs/useTabNavigate";
 import { canOpenInNewTab } from "../../../app/tabs/newTabClick";
 import { getHid } from "../../../utils/helper";
+import styles from "./ViewCardList.module.css";
 
 /**
- * @file Grid of the card-list view: one card per item.
+ * @file Grid of the card-list view: one card per item. It fills its parent and scrolls inside it
+ * (`fill`, a tab's page), or stays in the flow and grows with its cards (embedded).
  */
 
 /** Code-only slot overrides for card displays: a factory per `slotId` that
@@ -26,16 +27,18 @@ export type CardSlotComponents = Record<string, (item: IValues) => ReactNode>;
 type Props = {
     cardList: IViewCardList;
     slotComponents?: CardSlotComponents;
+    /** Fill the positioned parent and scroll inside it. Without, the grid grows with its cards. */
+    fill?: boolean;
 } & IViewProps;
 
 /**
  * The card grid itself: a flat `columnsCount`-wide CSS grid. Every item is
  * rendered through the bound `display` (same mechanism as ViewKanbanBoard),
- * with no column grouping. Scrolls inside the positioned parent supplied by
- * ViewCardList.
+ * with no column grouping. With `fill` it scrolls inside the positioned
+ * parent supplied by ViewCardList.
  */
 export default function ViewCardListGrid(props: Props) {
-    const { cardList, disableActions, slotComponents } = props;
+    const { cardList, disableActions, slotComponents, fill = false } = props;
     const data = useAtomValue(viewDataAtom);
     const configuration = useAtomValue(viewConfigAtom);
     const dataFetching = useAtomValue(viewDataFetchingAtom);
@@ -51,30 +54,17 @@ export default function ViewCardListGrid(props: Props) {
     // the render so the live preview shows a hint instead of crashing on
     // `display.layouts`.
     if (!cardList.display) {
-        return <Box sx={{ p: 4, textAlign: "center" }}>
+        return <div className={styles.hint}>
             <Text variant="body2" color="muted">
                 <T>Pick a card display to preview this view.</T>
             </Text>
-        </Box>;
+        </div>;
     }
 
-    return <Box sx={{
-        position: "absolute",
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        overflow: "auto",
-        p: 2,
-    }}>
-        <Box sx={{
-            display: "grid",
-            gridTemplateColumns: `repeat(${columnsCount}, minmax(0, 1fr))`,
-            gap: 2,
-            alignItems: "start",
-        }}>
+    return <div className={styles.scroll} data-layout={fill ? "fill" : "flow"}>
+        <div className={styles.grid} style={{ gridTemplateColumns: `repeat(${columnsCount}, minmax(0, 1fr))` }}>
             {dataFetching && Array.from({ length: columnsCount * 2 }).map((_, i) => (
-                <Skeleton key={i} variant="rectangular" height={160} sx={{ borderRadius: 1 }} />
+                <Skeleton key={i} variant="rounded" height={160} />
             ))}
 
             {!dataFetching && data && data.data.map((item: IValues) => (
@@ -94,26 +84,20 @@ export default function ViewCardListGrid(props: Props) {
                             ? Object.fromEntries(Object.entries(slotComponents).map(([id, fn]) => [id, fn(item)]))
                             : undefined}
                     />
-                    {cardList.itemActions && cardList.itemActions.length > 0 && !disableActions && <Box
-                        sx={{
-                            position: "absolute",
-                            right: 1,
-                            top: 1,
-                        }}
-                    >
+                    {cardList.itemActions && cardList.itemActions.length > 0 && !disableActions && <div className={styles.itemActions}>
                         <ViewKanbanItemActions
                             actions={cardList.itemActions}
                             item={item}
                         />
-                    </Box>}
+                    </div>}
                 </ViewCardListCard>
                 </div>
                 </EntryContextMenu>
             ))}
 
-            {!dataFetching && data && data.data.length === 0 && <Box sx={{ gridColumn: "1 / -1", p: 4, textAlign: "center" }}>
+            {!dataFetching && data && data.data.length === 0 && <div className={styles.empty}>
                 <Text variant="body2" color="muted"><T>No entries</T></Text>
-            </Box>}
-        </Box>
-    </Box>;
+            </div>}
+        </div>
+    </div>;
 }

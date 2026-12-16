@@ -1,0 +1,37 @@
+/** @file Layout of the kanban board. As a tab's page it fills its parent, reaches into the section's padding and scrolls inside it. Embedded, it stays in the flow, grows with its cards and scrolls only sideways. */
+
+.scroll {
+    overflow-x: auto;
+}
+
+.scroll[data-layout="fill"] {
+    position: absolute;
+    inset: 0 calc(-1 * var(--herp-space-2)) calc(-1 * var(--herp-space-2));
+    overflow: auto;
+}
+
+.scroll[data-layout="fill"] .track {
+    padding-inline: var(--herp-space-2);
+}
+
+.track[data-scroll-columns] {
+    height: 100%;
+}
+
+.columns {
+    display: flex;
+    height: 100%;
+}
+
+.loading {
+    display: flex;
+    flex-grow: 1;
+    align-items: stretch;
+    height: 100%;
+}
+
+.itemActions {
+    position: absolute;
+    top: var(--herp-space-1);
+    right: var(--herp-space-1);
+}

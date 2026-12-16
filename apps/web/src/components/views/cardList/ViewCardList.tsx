@@ -1,11 +1,19 @@
 import type { IView, IViewCardList, IViewProps } from "herp-types";
-import { Box } from "@mui/material";
 import ViewFilter from "../viewFilter/ViewFilter";
 import ViewKanbanSort from "../kanban/ViewKanbanSort";
 import ViewPagination from "../ViewPagination";
 import ViewSelectionBar from "../viewSelection/ViewSelectionBar";
 import ViewSelectionToggle from "../viewSelection/ViewSelectionToggle";
 import ViewCardListGrid, { type CardSlotComponents } from "./ViewCardListGrid";
+import { useIsTabPageView } from "../viewRecordBinding";
+import { getHid } from "../../../utils/helper";
+import styles from "./ViewCardList.module.css";
+
+/**
+ * @file The card-list view: the filter bar with sort and pagination above a grid of cards. As the
+ * page of a tab it fills the page and its cards scroll inside it. Embedded in a dashboard or a
+ * display it grows with its cards, because nothing gives it a height there.
+ */
 
 type Props = {
     view: IView;
@@ -38,6 +46,7 @@ export default function ViewCardList(props: Props) {
 
 function ViewCardListView(props: { cardList: IViewCardList; view: IView; disableActions?: boolean; slotComponents?: CardSlotComponents }) {
     const { cardList, view, disableActions, slotComponents } = props;
+    const fill = useIsTabPageView(getHid(view._hid));
 
     // Block-level toggles. Absent reads as "feature enabled" so existing
     // ymls keep their behaviour (mirrors ViewKanban).
@@ -55,7 +64,7 @@ function ViewCardListView(props: { cardList: IViewCardList; view: IView; disable
         <>
             {!disableSorting && <ViewKanbanSort />}
             {showSelectionToggle && <ViewSelectionToggle />}
-            <Box flex={1} />
+            <div className={styles.spacer} />
             {!disablePagination && <ViewPagination />}
         </>
     ) : null;
@@ -64,25 +73,18 @@ function ViewCardListView(props: { cardList: IViewCardList; view: IView; disable
     // need a host (e.g. filter disabled but pagination still on).
     const showFilterBar = !!view.filterSchema || !!filterAddons;
 
-    return <Box sx={{
-        display: "flex",
-        flexDirection: "column",
-        height: "100%",
-    }}>
-        <Box>
+    return <div className={styles.root} data-layout={fill ? "fill" : "flow"}>
+        <div>
             <ViewSelectionBar />
             {showFilterBar && <ViewFilter
                 filterSchema={view.filterSchema!}
                 disableFilter={disableFilter || !view.filterSchema}
                 filterAddons={filterAddons}
             />}
-        </Box>
+        </div>
 
-        <Box sx={{
-            flex: 1,
-            position: "relative",
-        }}>
-            <ViewCardListGrid cardList={cardList} disableActions={disableActions} slotComponents={slotComponents} />
-        </Box>
-    </Box>;
+        <div className={styles.body}>
+            <ViewCardListGrid cardList={cardList} disableActions={disableActions} slotComponents={slotComponents} fill={fill} />
+        </div>
+    </div>;
 }

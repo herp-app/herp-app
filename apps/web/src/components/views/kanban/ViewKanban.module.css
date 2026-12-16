@@ -1,13 +1,17 @@
 /**
- * @file Layout of the kanban view: the board with its filter bar on the left, scrolling by itself,
- * and the place of the view's sidebar rail on the right (the rail renders itself into it, see
- * LayoutSidebarRail). The view fills the padding of its section, as the page of a tab does, so the
- * rail reaches the edges. What is inside the rail is styled in recordRail/RecordRail.module.css.
+ * @file Layout of the kanban view: the board with its filter bar on the left and the place of the
+ * view's sidebar rail on the right (the rail renders itself into it, see LayoutSidebarRail). As the
+ * page of a tab the view fills the padding of its section, so the rail reaches the edges, and the
+ * board scrolls by itself. Embedded in a dashboard or a display it stays in the flow and grows with
+ * its cards. What is inside the rail is styled in recordRail/RecordRail.module.css.
  */
 
 .root {
     position: relative;
     display: flex;
+}
+
+.root[data-layout="fill"] {
     height: calc(100% + 2 * var(--herp-space-2));
     margin: calc(-1 * var(--herp-space-2));
 }
@@ -17,6 +21,9 @@
     flex: 1 1 auto;
     flex-direction: column;
     min-width: 0;
+}
+
+.root[data-layout="fill"] .board {
     height: 100%;
     padding: var(--herp-space-2);
     overflow: auto;
@@ -24,5 +31,12 @@
 
 .boardBody {
     position: relative;
+}
+
+.root[data-layout="fill"] .boardBody {
+    flex: 1;
+}
+
+.spacer {
     flex: 1;
 }

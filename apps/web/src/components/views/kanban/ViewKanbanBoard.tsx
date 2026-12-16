@@ -1,6 +1,6 @@
 import type { IValues, IViewKanban, IViewProps } from "herp-types";
 import { enumerationItems } from "herp-types";
-import { Box, Skeleton } from "@mui/material"
+import { Skeleton } from "herp-ui";
 import React, { useMemo, useRef } from "react";
 import Display from "../../displays/Display";
 import { useAtomValue, useSetAtom } from "jotai";
@@ -14,19 +14,24 @@ import KanbanDndContext from "./KanbanDndContext";
 import Axios from "axios";
 import Config from "../../../Config";
 import { getHid } from "../../../utils/helper";
+import styles from "./ViewKanbanBoard.module.css";
 
 /**
  * @file Board of the kanban view: one column per configured column value (labelled by its item), with its cards.
+ * It fills its parent and scrolls inside it (`fill`, a tab's page), or stays in the flow, grows with
+ * its cards and scrolls only sideways (embedded).
  */
 
 type Props = {
     kanban: IViewKanban;
     scrollColumnsSeparately?: boolean;
-    orderFieldKey: string
+    orderFieldKey: string;
+    /** Fill the positioned parent and scroll inside it. Without, the board grows with its cards. */
+    fill?: boolean;
 } & IViewProps;
 
 export default function ViewKanbanBoard(props: Props) {
-    const { kanban, disableActions, scrollColumnsSeparately, orderFieldKey } = props;
+    const { kanban, disableActions, scrollColumnsSeparately, orderFieldKey, fill = false } = props;
     const data = useAtomValue(viewDataAtom);
     const configuration = useAtomValue(viewConfigAtom);
     const dataFetching = useAtomValue(viewDataFetchingAtom);
@@ -83,30 +88,13 @@ export default function ViewKanbanBoard(props: Props) {
         columnFieldKey={columnFieldKey}
         customOrderMode={customOrderMode}
     >
-    <Box
-        sx={{
-            overflow: "auto",
-            position: "absolute",
-            top: 0,
-            right: -16,
-            bottom: -16,
-            left: -16,
-        }}
-    >
-        <Box
-            sx={{
-                minWidth: columns.length * columnWidth,
-                height: scrollColumnsSeparately ? "100%" : "auto",
-                paddingLeft: 2,
-                paddingRight: 2,
-            }}
-        >    
-            <Box
-                sx={{
-                    height: "100%",
-                    display: "flex",
-                }}
-            >
+    <div className={styles.scroll} data-layout={fill ? "fill" : "flow"}>
+        <div
+            className={styles.track}
+            data-scroll-columns={scrollColumnsSeparately ? "" : undefined}
+            style={{ minWidth: columns.length * columnWidth }}
+        >
+            <div className={styles.columns}>
                 {columns.map(column => {
                     return <ViewKanbanColumn
                         {...props}
@@ -116,20 +104,13 @@ export default function ViewKanbanBoard(props: Props) {
                         columnWidth={columnWidth}
                         scrollColumnsSeparately={scrollColumnsSeparately}
                     >
-                        {dataFetching && <Box
-                            sx={{
-                                alignItems: "stretch",
-                                flexGrow: 1,
-                                display: "flex",
-                                height: "100%",
-                            }}
-                        >
-                            <Skeleton 
-                                variant="rectangular" 
+                        {dataFetching && <div className={styles.loading}>
+                            <Skeleton
+                                variant="rectangular"
                                 width="100%"
                                 height="auto"
                             />
-                        </Box>}
+                        </div>}
                         {!dataFetching && data && data.data.filter(item => item[columnFieldKey] === column.name).map((item: IValues) => {
 
                             return <React.Fragment key={getHid(item._hid)}>
@@ -141,18 +122,12 @@ export default function ViewKanbanBoard(props: Props) {
                                     hasActions={!!kanban.itemActions && kanban.itemActions.length > 0 && !disableActions}
                                 >
                                             <Display schema={configuration.entity.fields} values={item} layouts={kanban.cardDisplay.layouts} defaultLabelPlacement={kanban.cardDisplay?.defaultLabelPlacement} />
-                                            {kanban.itemActions && kanban.itemActions.length > 0 && !disableActions && <Box
-                                                sx={{
-                                                    position: "absolute",
-                                                    right: 1,
-                                                    top: 1,
-                                                }}
-                                            >
+                                            {kanban.itemActions && kanban.itemActions.length > 0 && !disableActions && <div className={styles.itemActions}>
                                             <ViewKanbanItemActions
                                                 actions={kanban.itemActions}
                                                 item={item}
                                             />
-                                            </Box>}
+                                            </div>}
                                 </ViewKanbanCard>
                                 </div>
                                 </EntryContextMenu>
@@ -161,9 +136,9 @@ export default function ViewKanbanBoard(props: Props) {
                     </ViewKanbanColumn>
                 })}
 
-            </Box>
-        </Box>
-    </Box>
+            </div>
+        </div>
+    </div>
     </KanbanDndContext>
 }
 
