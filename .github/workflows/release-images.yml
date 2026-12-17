@@ -62,31 +62,11 @@ jobs:
         env:
           ONLY: ${{ inputs.only }}
 
-  # The same gate the release was cut under, run once for the whole release rather than per image.
-  # tools/ does not compile (legacy) and the backup client has no tests, so the scope is the units
-  # that are actually shipped.
+  # The same gate a pull request has to pass, run once for the whole release rather than per image.
   gate:
     needs: plan
     if: needs.plan.outputs.count != '0' && inputs.dry_run != true && inputs.skip_gate != true
-    runs-on: ubuntu-latest
-    env:
-      CI: true
-      MONGOMS_DISABLE_POSTINSTALL: "1"
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      # sqlite3 stands on the workspace's ignoredBuiltDependencies, so pnpm never runs its install
-      # script, not even with `pnpm rebuild`. Without the binding the integrator tests all fail.
-      - run: cd node_modules/.pnpm/sqlite3@*/node_modules/sqlite3 && npm run install
-      # Two steps, and few suites at once: api and web each bring a worker per core, and every api
-      # worker starts its own MongoDB. All of it together runs a runner out of memory.
-      - run: pnpm turbo run build type-check --concurrency=2 --filter=./apps/api --filter=./apps/web --filter='./packages/**' --filter='./apps/herp-apps/**' --filter='!herp-backup-client'
-      - run: pnpm turbo run test --concurrency=1 --filter=./apps/api --filter=./apps/web --filter='./packages/**' --filter='./apps/herp-apps/**' --filter='!herp-backup-client'
+    uses: ./.github/workflows/gate.yml
 
   # One job per unit and architecture, each pushed by digest only. Building both platforms in one
   # job runs two web builds at once and dies on memory; and the native arm64 runner is free for a

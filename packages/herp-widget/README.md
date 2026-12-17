@@ -1,3 +1,7 @@
+<p align="center">
+  <a href="https://herp.app"><img src="https://raw.githubusercontent.com/herp-app/herp-app/main/docs/assets/herp-logo.png" alt="herp" width="96" height="96"></a>
+</p>
+
 # herp-widget
 
 Field widgets an app ships as ESM bundles. The herp web app loads them at runtime and renders them

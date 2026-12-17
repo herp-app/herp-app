@@ -2,10 +2,7 @@
 # self-hosted runner this used to need is gone — and on the Node version the images are built with,
 # so a failure here is a failure in production too.
 #
-# The scope of the gate is the units that are shipped: `tools/` does not compile any more (legacy
-# code against an old axios), the backup client has no tests, and the website app in `apps/herp-ee`
-# links a package from a repository of its own, so a run over the whole workspace
-# would always be red for reasons that have nothing to do with the change under review.
+# Build, type-check and tests are the gate in gate.yml, the same one a release has to pass.
 name: Pull request
 
 on: [pull_request]
@@ -24,25 +21,7 @@ env:
 
 jobs:
   gate:
-    runs-on: ubuntu-latest
-    env:
-      CI: true
-      MONGOMS_DISABLE_POSTINSTALL: "1"
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      # sqlite3 stands on the workspace's ignoredBuiltDependencies, so pnpm never runs its install
-      # script, not even with `pnpm rebuild`. Without the binding the integrator tests all fail.
-      - run: cd node_modules/.pnpm/sqlite3@*/node_modules/sqlite3 && npm run install
-      # Two steps, and few suites at once: api and web each bring a worker per core, and every api
-      # worker starts its own MongoDB. All of it together runs a runner out of memory.
-      - run: pnpm turbo run build type-check --concurrency=2 --filter=./apps/api --filter=./apps/web --filter='./packages/**' --filter='./apps/herp-apps/**' --filter='!herp-backup-client'
-      - run: pnpm turbo run test --concurrency=1 --filter=./apps/api --filter=./apps/web --filter='./packages/**' --filter='./apps/herp-apps/**' --filter='!herp-backup-client'
+    uses: ./.github/workflows/gate.yml
 
   lint:
     runs-on: ubuntu-latest

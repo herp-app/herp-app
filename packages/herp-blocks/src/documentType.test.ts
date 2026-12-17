@@ -85,7 +85,7 @@ describe("defineDocumentType", () => {
 
     it("takes the name of an app with dots and of one without", () => {
         assert.equal(defineDocumentType()({ _hid: HID, name: "webdav/listing", label: "Listing", capabilities: [], blocks: { text } }).name, "webdav/listing");
-        assert.equal(defineDocumentType()({ _hid: HID, name: "calculator.his-print-service.de/offer", label: "Offer", capabilities: [], blocks: { text } }).name, "calculator.his-print-service.de/offer");
+        assert.equal(defineDocumentType()({ _hid: HID, name: "my-shop.example.com/offer", label: "Offer", capabilities: [], blocks: { text } }).name, "my-shop.example.com/offer");
     });
 
     it("refuses a name that is not <app name>/<name>", () => {

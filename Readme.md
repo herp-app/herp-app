@@ -1,3 +1,7 @@
+<p align="center">
+  <a href="https://herp.app"><img src="docs/assets/herp-logo.png" alt="herp" width="96" height="96"></a>
+</p>
+
 # herp
 
 herp is like a CMS for your company. You describe your data and your processes, and herp gives you the forms, lists, search and automation for them. It works for the office and for manufacturing.
