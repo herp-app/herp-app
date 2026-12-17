@@ -1,12 +1,12 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { MOBILE_CONNECTION_MAX_BYTES, parseMobileConnection } from "./mobileConnection.js";
-import type { IMobileConnection, IMobileConnectionSettings, IMobileConnectionTarget } from "../IMobile.js";
+import type { IMobileConnection, IMobileConnectionTarget } from "../IMobile.js";
 
 /**
  * @file Unit tests of `parseMobileConnection`: accepted and refused QR payloads, URL strictness,
- * http only with `allowHttp`, size and field limits, and a round trip through the web's
- * `buildConnectionString`.
+ * http only with `allowHttp`, size and field limits. The round trip through the web's
+ * `buildConnectionString` is tested in the web app, next to that function.
  */
 
 const TOKEN = "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcde";
@@ -34,27 +34,6 @@ const EXPECTED: IMobileConnectionTarget = {
     origin: "https://herp.his",
     pageUrl: "https://herp.his/mobile.html",
 };
-
-/** Signature of the web's `buildConnectionString` (apps/web/src/components/user/connectionString.ts). */
-type BuildConnectionString = (
-    settings: IMobileConnectionSettings | undefined,
-    token: string,
-    location: { hostname: string; origin: string },
-    backendUri: string,
-) => IMobileConnection;
-
-function isBuildConnectionString(value: unknown): value is BuildConnectionString {
-    return typeof value === "function";
-}
-
-async function loadWebBuilder(): Promise<BuildConnectionString> {
-    // Loaded at runtime from the web's source (its `herp-types` import is type-only), so the round
-    // trip tracks the real builder without the package depending on the web app.
-    const module: Record<string, unknown> = await import(new URL("../../../../apps/web/src/components/user/connectionString.ts", import.meta.url).href);
-    const build = module.buildConnectionString;
-    assert.ok(isBuildConnectionString(build), "buildConnectionString not found");
-    return build;
-}
 
 describe("parseMobileConnection", () => {
     it("accepts a valid connection string and derives the addresses", () => {
@@ -185,27 +164,5 @@ describe("parseMobileConnection", () => {
         assert.ok(parsed);
         assert.equal(parsed.apiBase, "https://herp.his/api");
         assert.equal(parsed.pageUrl, "https://herp.his/mobile.html");
-    });
-
-    it("round-trips the web's connection string", async () => {
-        const build = await loadWebBuilder();
-        const location = { hostname: "herp.his", origin: "https://herp.his" };
-
-        const configured = build({ name: " herp HIS ", ssid: " HIS-Office ", localUrl: "https://herp.his/api/" }, TOKEN, location, "/api");
-        assert.deepEqual(parseMobileConnection(JSON.stringify(configured)), EXPECTED);
-
-        const fallback = build(undefined, TOKEN, location, "/api");
-        assert.deepEqual(parseMobileConnection(JSON.stringify(fallback)), {
-            v: 1,
-            name: "herp.his",
-            token: TOKEN,
-            apiBase: "https://herp.his/api",
-            origin: "https://herp.his",
-            pageUrl: "https://herp.his/mobile.html",
-        });
-
-        const dev = build({ localUrl: "http://192.168.0.15:5050/api" }, TOKEN, location, "/api");
-        assert.equal(parseMobileConnection(JSON.stringify(dev)), undefined, "release builds refuse http");
-        assert.equal(parseMobileConnection(JSON.stringify(dev), { allowHttp: true })?.apiBase, "http://192.168.0.15:5050/api");
     });
 });
