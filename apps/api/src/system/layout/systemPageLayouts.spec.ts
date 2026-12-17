@@ -1,5 +1,5 @@
 import { hidPattern } from 'herp-types';
-import { layoutTreeSlotIds, pageAreaViolations, sidebarRailSlotIds, sidebarRailViolations } from 'herp-types/utils';
+import { layoutTreeSlotIds, pageAreaViolations, sidebarRailSlotIds, sidebarRailViolations } from 'herp-core';
 import { SYSTEM_PAGE_LAYOUTS } from './systemPageLayouts.js';
 
 /**
@@ -12,7 +12,7 @@ import { SYSTEM_PAGE_LAYOUTS } from './systemPageLayouts.js';
 
 const byName = (name: string) => {
     const layout = SYSTEM_PAGE_LAYOUTS.find((entry) => entry.name === name);
-    if (!layout) throw new Error(`no system page layout ${name}`);
+    if (!layout) { throw new Error(`no system page layout ${name}`); }
     return layout;
 };
 

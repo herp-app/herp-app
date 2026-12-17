@@ -89,7 +89,7 @@ export function buildSlotOverrideFields(hids: ISlotOverrideHids): {
                     label: "Source",
                     optional: true,
                     items: { content: "Content", form: "Form", user: "User" },
-                                } as IFieldEnumeration,
+                } as IFieldEnumeration,
             },
         } as IFieldDocument,
         // The container placement this placement sits in: the container's `_hid` and one of its
