@@ -1,6 +1,6 @@
 {
   "name": "herp-app-website",
-  "version": "0.0.11",
+  "version": "0.0.12",
   "description": "Reads site and page entities from hERP and pushes them to herp-website-proxy.",
   "type": "module",
   "main": "build/index.js",

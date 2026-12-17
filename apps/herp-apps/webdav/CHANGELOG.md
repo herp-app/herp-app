@@ -1,5 +1,13 @@
 # herp-app-webdav
 
+## 1.2.1
+
+### Patch Changes
+
+- Updated dependencies [50ed67b]
+  - herp-app@1.4.2
+  - herp-expressions@0.2.1
+
 ## 1.2.0
 
 ### Minor Changes

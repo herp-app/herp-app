@@ -1,6 +1,6 @@
 {
     "name": "herp-app-invoice",
-    "version": "0.2.0",
+    "version": "0.2.1",
     "description": "Invoices and credit notes with their positions, the e-invoice (ZUGFeRD / XRechnung), the invoice PDF and its delivery.",
     "main": "build/index.js",
     "type": "module",
