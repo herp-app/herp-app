@@ -1,10 +1,9 @@
 # What this is: the gate, the checks everything has to pass before it is merged or released. Pull
 # requests and the image release both call it, so they can never check different things.
 #
-# The scope is the units that are shipped: `tools/` does not compile any more (legacy code against an
-# old axios), the backup client has no tests, and the website app in `apps/herp-ee` links a package
-# from a repository of its own, so a run over the whole workspace would always be red for reasons
-# that have nothing to do with the change under review.
+# The scope is the units that are shipped: the backup client has no tests, and the website app in
+# `apps/herp-ee` links a package from a repository of its own, so a run over the whole workspace would
+# always be red for reasons that have nothing to do with the change under review.
 #
 # api and web hold almost all of the tests. One after the other they take hours on a small runner,
 # so each of them is cut into shards that run side by side. A new spec lands in a shard by itself.

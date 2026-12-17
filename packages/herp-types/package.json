@@ -25,11 +25,6 @@
       "import": "./lib/types.js",
       "require": "./lib/types.js"
     },
-    "./bundle": {
-      "types": "./lib/bundle.d.ts",
-      "import": "./lib/bundle.js",
-      "require": "./lib/bundle.js"
-    },
     "./utils": {
       "types": "./lib/utils/index.d.ts",
       "import": "./lib/utils/index.js",
