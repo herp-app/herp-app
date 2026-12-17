@@ -1,6 +1,6 @@
 {
   "name": "herp-widget",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
@@ -52,8 +52,8 @@
     "@mui/material": "^5",
     "@tanstack/react-query": "^4",
     "@vitejs/plugin-react": "^5",
-    "herp-times": "workspace:^0.1.0",
-    "herp-ui": "workspace:^0.2.0",
+    "herp-times": "workspace:^0.1.1",
+    "herp-ui": "workspace:^0.2.1",
     "react": "^18",
     "vite": "^7"
   },

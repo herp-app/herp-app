@@ -8,7 +8,7 @@ bundle: Bundle.691304f599c1f62ba23b1d61
 
 # The version the core compares against what is installed: it decides whether an update is pending
 # and which migrations that update covers. Raise it in the same commit that adds the release notes.
-version: 0.1.0
+version: 0.1.1
 
 # What the app asks to be allowed to do. The operator sees this list before installing.
 permissions:

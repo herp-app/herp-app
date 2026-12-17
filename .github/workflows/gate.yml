@@ -1,0 +1,78 @@
+# What this is: the gate, the checks everything has to pass before it is merged or released. Pull
+# requests and the image release both call it, so they can never check different things.
+#
+# The scope is the units that are shipped: the backup client has no tests, and the website app in
+# `apps/herp-ee` links a package from a repository of its own, so a run over the whole workspace would
+# always be red for reasons that have nothing to do with the change under review.
+#
+# api and web hold almost all of the tests. One after the other they take hours on a small runner,
+# so each of them is cut into shards that run side by side. A new spec lands in a shard by itself.
+name: Gate
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: "24"
+  CI: true
+  MONGOMS_DISABLE_POSTINSTALL: "1"
+  # Without this turbo holds the output of a task back until the task is done, and a long suite looks
+  # as if it hangs.
+  TURBO_LOG_ORDER: stream
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Two at a time: more of them at once run a runner out of memory.
+      - run: pnpm turbo run build type-check --concurrency=2 --filter=./apps/api --filter=./apps/web --filter='./packages/**' --filter='./apps/herp-apps/**' --filter='!herp-backup-client'
+
+  # The packages and the apps: many small suites, one after the other.
+  packages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # sqlite3 stands on the workspace's ignoredBuiltDependencies, so pnpm never runs its install
+      # script, not even with `pnpm rebuild`. Without the binding the integrator tests all fail.
+      - run: cd node_modules/.pnpm/sqlite3@*/node_modules/sqlite3 && npm run install
+      - run: pnpm turbo run test --concurrency=1 --filter='./packages/**' --filter='./apps/herp-apps/**' --filter='!herp-backup-client'
+
+  # The suites of the core. Only the packages they import are built, the rest runs from source. Both
+  # test runners take the shard as the same argument.
+  core:
+    strategy:
+      # A red shard must not hide what the others find.
+      fail-fast: false
+      matrix:
+        unit: [api, web]
+        shard: [1, 2, 3, 4]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm turbo run build --concurrency=2 --filter="${{ matrix.unit }}^..."
+      - run: pnpm --filter ${{ matrix.unit }} run test --shard=${{ matrix.shard }}/4

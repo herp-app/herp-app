@@ -205,6 +205,7 @@ packages.
 | `scripts/buildReleaseNotes.mjs` | assembles `<unit>/releases/<version>.md` from the tagged changesets, for the core and every app |
 | `scripts/syncAppManifests.mjs` | writes each app's bumped `package.json` version into its `manifest.yml` |
 | `scripts/releaseMatrix.mjs` | asks Docker Hub and npm which versions in the tree are not published yet, and hands the rest to the build |
+| `.github/workflows/gate.yml` | build, type-check and tests, called by every pull request and by the image release. The api and web tests run in shards side by side |
 | `.github/workflows/release-images.yml` | the image half of a release: gate, per-architecture build, manifest list |
 | `.github/workflows/release-packages.yml` | the npm half of a release |
 | `.github/workflows/release-vscode.yml` | the vscode extension |

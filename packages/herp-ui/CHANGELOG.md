@@ -1,5 +1,11 @@
 # herp-ui
 
+## 0.2.1
+
+### Patch Changes
+
+- 50ed67b: 📖 Every package has a README on npm, with what it is for and an example.
+
 ## 0.2.0
 
 ### Minor Changes

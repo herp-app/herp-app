@@ -1,6 +1,6 @@
 {
   "name": "herp-mcp",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "private": true,
   "type": "module",
   "description": "Shared plumbing of herp apps that serve MCP: stateless Streamable HTTP, the key header route and tool results.",

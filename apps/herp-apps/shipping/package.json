@@ -1,6 +1,6 @@
 {
     "name": "herp-app-shipping",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "description": "Delivery notes for orders. Parcels, carriers and labels come later.",
     "main": "build/index.js",
     "type": "module",

@@ -1,6 +1,6 @@
 {
   "name": "herp-app",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "type": "module",
   "description": "SDK for herp apps: registers the app, reads its manifest and shipped configuration, and serves its endpoints and pages.",
   "main": "./lib/index.js",

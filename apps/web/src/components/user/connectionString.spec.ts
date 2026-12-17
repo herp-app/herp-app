@@ -1,10 +1,11 @@
+import { parseMobileConnection } from "herp-core/mobile";
 import { describe, expect, it } from "vitest";
 import { buildConnectionString, checkConnection, type ConnectionLocation } from "./connectionString";
 
 /**
  * @file Unit tests of the connection string: configured settings, relative and cross-host api
- * addresses, trailing slashes, missing name/ssid, and the phone-parser check incl. http warnings
- * and oversize values.
+ * addresses, trailing slashes, missing name/ssid, the round trip through the phone's parser, and the
+ * phone-parser check incl. http warnings and oversize values.
  */
 
 const location: ConnectionLocation = { hostname: "herp.his", origin: "https://herp.his" };
@@ -63,6 +64,39 @@ describe("buildConnectionString", () => {
         expect(unset).not.toHaveProperty("cloud");
         expect(unset.token).toBe(token);
         expect(unset.v).toBe(1);
+    });
+});
+
+describe("round trip through the phone's parser", () => {
+    const page: ConnectionLocation = { hostname: "herp.example.com", origin: "https://herp.example.com" };
+    const addresses = {
+        apiBase: "https://herp.example.com/api",
+        origin: "https://herp.example.com",
+        pageUrl: "https://herp.example.com/mobile.html",
+    };
+
+    it("keeps the configured name, ssid and address, without the spaces around them", () => {
+        const connection = buildConnectionString(
+            { name: " Example herp ", ssid: " Office ", localUrl: "https://herp.example.com/api/" },
+            token,
+            page,
+            "/api",
+        );
+
+        expect(parseMobileConnection(JSON.stringify(connection))).toEqual({ v: 1, name: "Example herp", ssid: "Office", token, ...addresses });
+    });
+
+    it("gives the page's own address without settings", () => {
+        const connection = buildConnectionString(undefined, token, page, "/api");
+
+        expect(parseMobileConnection(JSON.stringify(connection))).toEqual({ v: 1, name: "herp.example.com", token, ...addresses });
+    });
+
+    it("is refused over http by release builds and read by development builds", () => {
+        const connection = JSON.stringify(buildConnectionString({ localUrl: "http://192.168.1.20:5050/api" }, token, page, "/api"));
+
+        expect(parseMobileConnection(connection)).toBeUndefined();
+        expect(parseMobileConnection(connection, { allowHttp: true })?.apiBase).toBe("http://192.168.1.20:5050/api");
     });
 });
 

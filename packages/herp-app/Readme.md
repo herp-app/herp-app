@@ -1,3 +1,7 @@
+<p align="center">
+  <a href="https://herp.app"><img src="https://raw.githubusercontent.com/herp-app/herp-app/main/docs/assets/herp-logo.png" alt="herp" width="96" height="96"></a>
+</p>
+
 # herp-app
 
 The SDK a herp app is built on. An app is a self-contained process in its own container: it
@@ -5,9 +9,9 @@ never extends the herp API — it talks to the core through generic endpoints wi
 is handed at install, and everything it *ships* (configuration, migrations, release notes) is
 declared by files, not by code.
 
-The best reference is a real one: [apps/herp-apps/invoice](../../apps/herp-apps/invoice) is a
+The best reference is a real one: [apps/herp-apps/invoice](https://github.com/herp-app/herp-app/tree/main/apps/herp-apps/invoice) is a
 complete app whose manifest and Dockerfile document the contract inline. A minimal runnable
-example lives in [examples/simple_app](./examples/simple_app).
+example lives in [examples/simple_app](https://github.com/herp-app/herp-app/tree/main/packages/herp-app/examples/simple_app).
 
 ## What an app is made of
 
@@ -475,7 +479,7 @@ empty search with your "Continue" row, and the panel is unmounted as with the ba
 `close()`). Going back to the search or `close()` unmounts it, so keep what
 must survive that (a conversation) in the panel's own storage, for example sessionStorage. Whether
 the app is ready to answer is the panel's business: it shows its own message. The example in
-[examples/simple_app](./examples/simple_app) has an entry with a small panel written as a plain
+[examples/simple_app](https://github.com/herp-app/herp-app/tree/main/packages/herp-app/examples/simple_app) has an entry with a small panel written as a plain
 ES module.
 
 ## Reading your settings
@@ -740,7 +744,7 @@ document types you know from your code, so most apps do not need it.
 `WORKDIR` is where the core looks: it reads `manifest.yml` and the shipped folders out of the
 image — without running it — from the image's working directory, and it bind-mounts the app's
 persistent `configuration/` folder there. Copy the manifest and the shipped folders into the
-`WORKDIR`, and read [apps/herp-apps/invoice/Dockerfile](../../apps/herp-apps/invoice/Dockerfile)
+`WORKDIR`, and read [apps/herp-apps/invoice/Dockerfile](https://github.com/herp-app/herp-app/blob/main/apps/herp-apps/invoice/Dockerfile)
 for the layering that makes rebuilds fast.
 
 ## The loop

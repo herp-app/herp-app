@@ -1,5 +1,35 @@
 # web
 
+## 0.17.0
+
+### Minor Changes
+
+-   8fe57e2: 🐢 Mass work of workflows no longer holds up what people do. A workflow can run in the background, and everything it starts runs in the background too. A button you press or a record you save runs first.
+    🐢 New workflow setting `priority` (`normal` or `background`), in the workflow designer next to the concurrency. The runner claims normal runs first and background runs only while none waits. Background runs never take the last of its four slots.
+    🐢 A background run hands its priority on. The runs it starts by signal are background runs, and so are the workflows its writes trigger. A write an app makes itself over REST does not count as a write of the run.
+    🔗 New concurrency policy `coalesce`. It works like `queue`, but a start joins a run of its key that the same trigger started for the same user and tenant and that has not begun. The start is answered with that run. The run keeps the data of the first start, so use the policy for workflows that load what they work on.
+    ⏫ A normal run that waits for an older background run of its key lends it its priority, with `queue` and with `coalesce`.
+    🧩 A job carries `priority`. A content event carries `cause`: the job that made the write and whether it runs in the background. Jobs stored before this version count as normal.
+-   49de800: 📋 New admin page Workflows › Runs lists the runs of all workflows, newest first. Chips on top count the runs per status, and a click on one filters the table. The table shows each run's workflow, status, priority, concurrency, debug flag, trigger user and duration. It reloads every 10 seconds. A click on a run opens its workflow in the designer, straight in trace mode.
+    🔢 The workflow card of the admin overview counts all running and failed runs. Before, it showed at most one running and six failed. Its chips open the run list filtered on that status.
+    🧾 `GET /api/workflows/jobs` returns slim run summaries without trace, context and snapshot, and takes `skip` for paging. `length` is the total count. The full job stays at `/api/workflows/jobs/:jobId`. New `GET /api/workflows/jobs/counts` returns the number of runs per status, optionally for one `workflowHid`.
+
+### Patch Changes
+
+-   c496e86: 🃏 A card list or a kanban board in a dashboard or a display shows its cards again. Before, it had no height there and looked empty. Embedded, it now grows with its cards and a board scrolls sideways. As a page of its own it still scrolls inside the page.
+-   📜 The source code of herp is public, under the Functional Source License (FSL-1.1-ALv2). You may use, change and share it for anything except a competing product or service. Every version becomes Apache 2.0 two years after its release. The packages for app developers are under Apache 2.0 right away.
+    ⚠️ The install wizard of a new herp starts with a notice: early development, updates can break things, no right to free support, no warranty. The next step opens only after it is confirmed.
+-   Updated dependencies [41f6d5f]
+-   Updated dependencies [50ed67b]
+-   Updated dependencies [8fe57e2]
+-   Updated dependencies [49de800]
+    -   herp-types@0.5.0
+    -   herp-expressions@0.2.1
+    -   herp-times@0.1.1
+    -   herp-ui@0.2.1
+    -   herp-widget@2.0.1
+    -   herp-core@0.1.1
+
 ## 0.16.1
 
 ### Patch Changes
